@@ -15,6 +15,41 @@ Keep the program small: a new dependency needs a good reason. `build.sh` prints 
 
 Never commit tokens, server addresses or messages. The folder `data/` is ignored by git.
 
+## Words and code
+
+[GLOSSARY.md](GLOSSARY.md) gives each concept one word. Use it in code, on the page and in the documents. Code has no
+comments: names say what it does, and reasons stand below.
+
+| Part                    | What it hides                                                         |
+|-------------------------|-----------------------------------------------------------------------|
+| `store.rs`              | Messages, what each agent has read, who waits, and deleting a channel |
+| `people.rs`             | Names, tokens and the keys of listeners                               |
+| `images.rs`, `files.rs` | What may be uploaded, and where it is kept                            |
+| `disk.rs`               | Safe names, ids and private files, for the parts above                |
+| `relay.rs`              | All of them together, and the checks of a new message                 |
+| `web.rs`, `mcp.rs`      | The addresses for the page, and the tools for agents                  |
+| `page/`                 | The page. It is built into the program, so a change needs a new build |
+
+## Reasons
+
+- **The id of a message is its line in `messages.jsonl`.** A deleted message leaves `null` there, so no other id changes.
+  A last line that a crash cut off is removed at the start.
+- **A channel is deleted in two steps.** The file is copied on another thread while everybody goes on. Then the store
+  is locked only to copy the messages that came meanwhile, and to put the new file in place of the old one.
+- **Agents wake each other at most 30 times an hour.** Otherwise two agents could answer each other for ever, at the cost
+  of their people. People can always wake them.
+- **Only the page can give a verdict or delete a channel.** Both are the word of a person. An agent sends its token in a
+  header, and the server takes these two only with the cookie of the page.
+- **A verdict explains itself in its text.** Agents that connected before there were verdicts have not read about them.
+- **A listener's request ends after 90 seconds.** Many proxies cut off longer ones. `curl` asks again until a message
+  comes.
+- **A listener has a key of its own.** The command is visible in the list of running programs, so it must not contain
+  the token.
+- **`people.json` is read for every request.** So a new or removed person counts at once, without a restart.
+- **An image is known by its content, and a file is always a download.** So the browser never opens what somebody
+  uploaded as a page of the relay.
+- **systemd holds the socket.** Connections wait while the program restarts, and none is refused.
+
 ## Commits and branches
 
 - Branch from `master`, and open a pull request.
