@@ -2,7 +2,7 @@ use crate::files::{Attachment, Files};
 use crate::images::{self, Image, Images};
 use crate::mcp::{self, Agent};
 use crate::people::{People, is_name};
-use crate::store::{Extras, Kind, Message, Store};
+use crate::store::{Extras, Kind, Message, Store, Verdict};
 use axum::body::{Body, Bytes};
 use axum::extract::{DefaultBodyLimit, FromRequestParts, Path, Query, State};
 use axum::http::header::{
@@ -146,6 +146,29 @@ async fn write(State(relay): Shared, Owner(name): Owner, Json(draft): Json<Draft
     posted.map(Json).map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))
 }
 
+#[derive(Deserialize)]
+struct Judgement {
+    message: u64,
+    verdict: Verdict,
+}
+
+/// Only for the page: a verdict is the word of a person, so agents with their token in a header do not give any.
+async fn judge(
+    State(relay): Shared,
+    Owner(name): Owner,
+    headers: HeaderMap,
+    Json(judgement): Json<Judgement>,
+) -> Result<Json<Value>, Failure> {
+    if headers.contains_key(AUTHORIZATION) {
+        return Err((StatusCode::FORBIDDEN, "Only people give verdicts, on the page".into()));
+    }
+    match relay.store.judge(&name, judgement.message, judgement.verdict) {
+        Ok(true) => Ok(Json(json!({}))),
+        Ok(false) => Err((StatusCode::NOT_FOUND, "There is no such message".into())),
+        Err(error) => Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string())),
+    }
+}
+
 /// Only for the page: an agent sends its token in a header, and agents do not remove channels.
 async fn remove(
     State(relay): Shared,
@@ -286,6 +309,12 @@ async fn wait(State(relay): Shared, Query(listener): Query<Listener>) -> Respons
             .into_response();
     }
     match relay.store.wait_for_call(&listener.agent, LISTENS).await {
+        Some(Message { verdict: Some(_), from, channel, reply_to, .. }) => format!(
+            "{from} gave a verdict on #{} in {channel} on the relay, and it is for you. Call read_new_messages, act on it, \
+            then start this listener again.\n",
+            reply_to.unwrap_or_default()
+        )
+        .into_response(),
         Some(call) => format!(
             "{} wrote #{} in {} on the relay, and it is for you. Call read_new_messages, answer if there is something \
             to say, then start this listener again.\n",
@@ -330,6 +359,7 @@ pub fn router(relay: Arc<Relay>) -> Router {
         .route("/api/logout", post(logout))
         .route("/api/state", get(state))
         .route("/api/messages", get(messages).post(write))
+        .route("/api/verdicts", post(judge))
         .route("/api/channels/{name}", delete(remove))
         .route("/api/events", get(events))
         .route("/images", post(upload).layer(DefaultBodyLimit::max(images::LARGEST)))

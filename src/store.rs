@@ -7,8 +7,8 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Seek, SeekFrom, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::watch;
 use tokio::time::{Instant, timeout_at};
@@ -27,6 +27,15 @@ pub enum Kind {
     Person,
 }
 
+/// What a person thinks of a message.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Verdict {
+    Like,
+    Dislike,
+    Withdrawn,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Message {
     pub id: u64,
@@ -41,6 +50,12 @@ pub struct Message {
     pub images: Vec<Image>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<Attachment>,
+    /// Makes this entry a person's verdict on the message in `reply_to`, without a text of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verdict: Option<Verdict>,
+    /// The verdicts that count now, by person.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub verdicts: BTreeMap<String, Verdict>,
 }
 
 /// What a message has besides its text.
@@ -139,6 +154,23 @@ fn first_look(messages: &[Option<Message>]) -> u64 {
     messages.iter().rev().flatten().nth(FIRST_LOOK - 1).map_or(0, |message| message.id - 1)
 }
 
+/// Writes a verdict down at the message that it is about.
+fn judge(messages: &mut [Option<Message>], entry: &Message) {
+    let (Some(verdict), Some(id)) = (entry.verdict, entry.reply_to) else { return };
+    let Some(message) = messages.get_mut(id as usize - 1).and_then(Option::as_mut) else { return };
+    match verdict {
+        Verdict::Withdrawn => message.verdicts.remove(&entry.from),
+        verdict => message.verdicts.insert(entry.from.clone(), verdict),
+    };
+}
+
+/// Whether this is a message, or a verdict that the person has not changed since.
+fn counts(messages: &[Option<Message>], entry: &Message) -> bool {
+    let Some(verdict) = entry.verdict else { return true };
+    let about = entry.reply_to.and_then(|id| messages.get(id as usize - 1)?.as_ref());
+    about.is_some_and(|message| message.verdicts.get(&entry.from).copied().unwrap_or(Verdict::Withdrawn) == verdict)
+}
+
 fn open_messages(folder: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options.read(true).write(true).create(true).truncate(false).mode(0o600).open(folder.join("messages.jsonl"))
@@ -167,7 +199,9 @@ impl Message {
 impl Store {
     pub fn open(folder: &Path) -> io::Result<Self> {
         let mut file = open_messages(folder)?;
-        let messages = load(&mut file)?;
+        let mut messages = load(&mut file)?;
+        let entries: Vec<_> = messages.iter().flatten().filter(|entry| entry.verdict.is_some()).cloned().collect();
+        entries.iter().for_each(|entry| judge(&mut messages, entry));
         let positions = folder.join("positions.json");
         let read_up_to: HashMap<String, HashMap<String, u64>> =
             std::fs::read(&positions).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
@@ -221,7 +255,7 @@ impl Store {
         reply_to: Option<u64>,
         Extras { images, files }: Extras,
     ) -> io::Result<Message> {
-        let mut inner = self.inner.lock().unwrap();
+        let inner = self.inner.lock().unwrap();
         let id = inner.messages.len() as u64 + 1;
         let message = Message {
             id,
@@ -233,7 +267,42 @@ impl Store {
             reply_to: reply_to.filter(|&other| other > 0 && other < id),
             images,
             files,
+            verdict: None,
+            verdicts: BTreeMap::new(),
         };
+        self.append(inner, message)
+    }
+
+    /// Notes what a person thinks of a message. The entry reaches agents and pages like a message. False if there is no
+    /// such message.
+    pub fn judge(&self, from: &str, about: u64, verdict: Verdict) -> io::Result<bool> {
+        let inner = self.inner.lock().unwrap();
+        let place = (about as usize).checked_sub(1);
+        let Some(message) = place.and_then(|place| inner.messages.get(place)?.as_ref()) else { return Ok(false) };
+        if message.verdict.is_some() {
+            return Ok(false);
+        }
+        if message.verdicts.get(from).copied().unwrap_or(Verdict::Withdrawn) == verdict {
+            return Ok(true);
+        }
+        let entry = Message {
+            id: inner.messages.len() as u64 + 1,
+            at: now(),
+            channel: message.channel.clone(),
+            from: from.to_owned(),
+            kind: Kind::Person,
+            text: String::new(),
+            reply_to: Some(about),
+            images: Vec::new(),
+            files: Vec::new(),
+            verdict: Some(verdict),
+            verdicts: BTreeMap::new(),
+        };
+        self.append(inner, entry).map(|_| true)
+    }
+
+    fn append(&self, mut inner: MutexGuard<Inner>, message: Message) -> io::Result<Message> {
+        let id = message.id;
         let mut line = serde_json::to_vec(&message)?;
         line.push(b'\n');
         let start = inner.file.stream_position()?;
@@ -242,6 +311,7 @@ impl Store {
             inner.file.seek(SeekFrom::Start(start))?;
             return Err(error);
         }
+        judge(&mut inner.messages, &message);
         inner.messages.push(Some(message.clone()));
         drop(inner);
         self.newest.send_replace(id);
@@ -307,7 +377,9 @@ impl Store {
         let inner = self.inner.lock().unwrap();
         let end = before.map_or(inner.messages.len(), |id| (id.saturating_sub(1) as usize).min(inner.messages.len()));
         let wanted = |message: &&Message| {
-            channel.is_none_or(|name| message.channel == name) && (words.is_empty() || message.has(&words))
+            message.verdict.is_none()
+                && channel.is_none_or(|name| message.channel == name)
+                && (words.is_empty() || message.has(&words))
         };
         let mut found: Vec<_> =
             inner.messages[..end].iter().rev().flatten().filter(wanted).take(limit).cloned().collect();
@@ -330,6 +402,7 @@ impl Store {
             .flatten()
             .filter(|message| channel.is_none_or(|name| message.channel == name))
             .filter(|message| message.from != reader && message.id > mark_of(&message.channel))
+            .filter(|message| counts(messages, message))
             .cloned()
             .collect();
         let left = unread.len().saturating_sub(limit);
@@ -380,6 +453,7 @@ impl Store {
         let call = messages[start.min(newest) as usize..].iter().flatten().find(|message| {
             message.from != reader
                 && message.id > mark(&message.channel)
+                && counts(messages, message)
                 && (message.kind == Kind::Person || is_rested)
                 && (names(&message.text, reader) || message.reply_to.is_some_and(is_answer))
         })?;
@@ -405,10 +479,14 @@ impl Store {
         }
     }
 
+    pub fn message(&self, id: u64) -> Option<Message> {
+        self.inner.lock().unwrap().messages.get((id as usize).checked_sub(1)?)?.clone()
+    }
+
     pub fn channels(&self) -> Vec<Channel> {
         let inner = self.inner.lock().unwrap();
         let mut found = BTreeMap::<&str, (usize, u64)>::new();
-        for message in inner.messages.iter().flatten() {
+        for message in inner.messages.iter().flatten().filter(|message| message.verdict.is_none()) {
             let entry = found.entry(&message.channel).or_default();
             *entry = (entry.0 + 1, message.at);
         }

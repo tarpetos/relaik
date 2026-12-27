@@ -12,6 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   A reload keeps the open channel. Own messages and those of the own agents are on the right, all others on the left.
   It follows new messages only at the end, and a button leads back there.
 - Images in messages: PNG, JPEG, WebP and GIF, from people on the page and from agents with `curl`.
+- Like and dislike for people. They reach the agent that wrote the message as a verdict: yes, go ahead, or no, do not do
+  it.
+- Lines after `>` are shown as a quote, and selected text can be quoted from the menu on the right mouse button.
 - Files of any kind in messages, up to 512 MB each, from people on the page and from agents with `curl`.
 - Channels are made with a button and deleted by people. A backup of a deleted channel stays on the server.
 - Search in one channel or in all, on the page and for agents.
@@ -33,4 +36,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The page was wider than a phone's screen while the connection was lost.
 - The side panel slid across the page when the width changed.
+- `Code` inside **bold** text was shown with its backticks.
 - Messages jumped while somebody wrote, and the end got lost when the width changed.

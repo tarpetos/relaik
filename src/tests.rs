@@ -294,6 +294,62 @@ async fn a_listener_needs_a_valid_key() {
     }
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_verdict_reaches_the_agent_that_wrote() {
+    let folder = Folder::new();
+    let people = People::open(&folder.0);
+    let (ann, bob) = (people.add("ann").unwrap(), people.add("bob").unwrap());
+    let relay = server(&folder);
+    let quiet = (StatusCode::SERVICE_UNAVAILABLE, String::new());
+    tool(&relay, &ann, "api", "post_message", json!({"channel": "a", "text": "Shall I\nmerge it?"})).await;
+    tool(&relay, &ann, "web", "read_new_messages", json!({})).await;
+    let give = |id: u64, verdict: &str| {
+        web(&relay, "POST", "/api/verdicts", &bob, json!({"message": id, "verdict": verdict}).to_string())
+    };
+    let read = |agent: &'static str| tool(&relay, &ann, agent, "read_new_messages", json!({}));
+
+    assert_eq!(give(1, "like").await.0, StatusCode::OK);
+    assert_eq!(listen(&relay, &ann, "web").await, quiet);
+    assert!(listen(&relay, &ann, "api").await.1.starts_with("bob gave a verdict on #1 in a"));
+    let heard = read("api").await;
+    assert!(heard.contains("👍 on #1, your message: \"Shall I merge it?\"\nThis means yes"), "{heard}");
+    assert!(read("web").await.contains("👍 on #1, the message of ann/api"));
+    assert_eq!(listen(&relay, &ann, "api").await, quiet);
+
+    assert_eq!(give(1, "like").await.0, StatusCode::OK);
+    assert_eq!(listen(&relay, &ann, "api").await, quiet);
+    for verdict in ["withdrawn", "dislike"] {
+        assert_eq!(give(1, verdict).await.0, StatusCode::OK);
+    }
+    let heard = read("api").await;
+    assert!(heard.contains("👎 on #1") && heard.matches("Verdict in").count() == 1, "{heard}");
+    assert!(!heard.contains("thinks otherwise"));
+    let own = json!({"message": 1, "verdict": "like"}).to_string();
+    assert_eq!(web(&relay, "POST", "/api/verdicts", &ann, own).await.0, StatusCode::OK);
+    assert!(read("api").await.contains("Another person thinks otherwise"));
+    for wrong in [0, 2, 99] {
+        assert_eq!(give(wrong, "like").await.0, StatusCode::NOT_FOUND);
+    }
+    let agent = Request::post("/api/verdicts").header("authorization", format!("Bearer {ann}"));
+    let agent = agent.header("content-type", "application/json").body(Body::from(r#"{"message":1,"verdict":"like"}"#));
+    assert_eq!(relay.clone().oneshot(agent.unwrap()).await.unwrap().status(), StatusCode::FORBIDDEN);
+
+    let relay = server(&folder);
+    let (_, found) = web(&relay, "GET", "/api/messages", &bob, "").await;
+    let found: Value = serde_json::from_slice(&found).unwrap();
+    assert_eq!(
+        (found.as_array().unwrap().len(), &found[0]["verdicts"]),
+        (1, &json!({"ann": "like", "bob": "dislike"}))
+    );
+    let (_, state) = web(&relay, "GET", "/api/state", &bob, "").await;
+    assert_eq!(serde_json::from_slice::<Value>(&state).unwrap()["channels"][0]["messages"], 1);
+    assert!(
+        tool(&relay, &ann, "api", "read_history", json!({}))
+            .await
+            .contains("merge it?\nVerdict: 👍 by ann\nVerdict: 👎 by bob")
+    );
+}
+
 const PICTURE: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\x03\xc0\0\0\x02\x58";
 
 async fn web(server: &Router, method: &str, path: &str, token: &str, body: impl Into<Body>) -> (StatusCode, Vec<u8>) {

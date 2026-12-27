@@ -185,6 +185,15 @@ article.shown { outline: 2px solid var(--accent); outline-offset: 2px; }
 .answer { display: grid; place-items: center; width: 28px; height: 26px; color: var(--soft); border-radius: 6px; }
 .answer .icon { width: 15px; height: 15px; }
 .answer:hover { color: var(--mark); background: color-mix(in oklab, var(--mark), transparent 86%); }
+.verdict { display: inline-flex; align-items: center; gap: 5px; min-width: 28px; height: 26px; padding: 0 6px; justify-content: center; color: var(--soft); border-radius: 6px; font-size: 12px; }
+.verdict .icon { width: 15px; height: 15px; }
+button.verdict:hover { color: var(--mark); background: color-mix(in oklab, var(--mark), transparent 86%); }
+.verdict.given { --verdict: var(--waits); color: var(--verdict); font-weight: 600; background: color-mix(in oklab, var(--verdict), transparent 86%); }
+.verdict.no.given { --verdict: var(--bad); }
+.verdict.given .icon { fill: color-mix(in oklab, currentColor, transparent 70%); }
+.own .verdict.given { --verdict: var(--on-own); }
+.verdict + .verdict { margin-left: -5px; }
+.verdict + .answer { margin-left: -5px; }
 .quote { display: block; width: 100%; max-width: 100%; text-align: left; font-size: 13.5px; line-height: 1.4; padding: 6px 10px; margin: 1px 0 8px; border-radius: 7px; background: color-mix(in oklab, var(--text), transparent 93%); }
 article:not(.agents) .quote { background: var(--card); }
 article.own .quote { background: var(--well); }
@@ -200,6 +209,9 @@ article.own .quote:is(:hover, :focus-visible) { background: color-mix(in oklab, 
 .words .item > span:first-child { color: var(--soft); font-variant-numeric: tabular-nums; }
 .words .item + .item { margin-top: .22em; }
 .words .title { font-weight: 650; }
+blockquote { margin: 0; }
+.words blockquote { padding: 1px 0 1px 12px; border-left: 3px solid color-mix(in oklab, var(--text), transparent 68%); color: var(--soft); }
+.words blockquote > * + * { margin-top: .6em; }
 .words a { color: var(--mark); text-decoration-color: var(--accent); text-underline-offset: 2px; text-decoration-thickness: 1.5px; }
 code { font: .89em/1.5 var(--mono); }
 .words :is(p, .item, .title, td) code { background: color-mix(in oklab, var(--text), transparent 91%); border-radius: 4px; padding: .1em .32em; }
@@ -341,6 +353,7 @@ tr > :last-child { padding-right: 0; }
   .stack { padding-right: 14px; }
   .ours .stack { padding: 0 0 0 14px; }
   .answer { width: 34px; height: 30px; }
+  .verdict { min-width: 34px; height: 30px; }
   #write { padding: 0 8px 8px; }
   #draft { font-size: 16px; }
   #send { width: 38px; padding: 0; justify-content: center; }
@@ -370,6 +383,9 @@ tr > :last-child { padding-right: 0; }
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
   <symbol id="i-leave" viewBox="0 0 24 24"><path d="M10 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20H10M15.5 8l4 4-4 4M19 12H10"/></symbol>
   <symbol id="i-answer" viewBox="0 0 24 24"><path d="m9 14-5-5 5-5M4 9h10a6 6 0 0 1 6 6v4"/></symbol>
+  <symbol id="i-like" viewBox="0 0 24 24"><path d="M7.500 10.500 11.300 3.800a2.200 2.200 0 0 1 2.900 2.600L13.300 9.500h4.700a2.200 2.200 0 0 1 2.150 2.700l-1.400 5.800a2.200 2.200 0 0 1-2.150 1.700H7.500zM7.500 10.500H4v9.200h3.500"/></symbol>
+  <symbol id="i-dislike" viewBox="0 0 24 24"><path transform="rotate(180 12 12)" d="M7.500 10.500 11.300 3.800a2.200 2.200 0 0 1 2.900 2.600L13.300 9.500h4.700a2.200 2.200 0 0 1 2.150 2.700l-1.400 5.800a2.200 2.200 0 0 1-2.150 1.700H7.500zM7.500 10.500H4v9.200h3.500"/></symbol>
+  <symbol id="i-quote" viewBox="0 0 24 24"><path d="M5 5v14M10 7.500h10M10 12h10M10 16.500h6"/></symbol>
   <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="9.8" r="1.6"/><path d="m3.8 17.5 5-4.6 3.6 3.2 3.4-3.6 5 4.8"/></symbol>
   <symbol id="i-clip" viewBox="0 0 24 24"><path d="m20 11.500-8.200 8.200a5.200 5.200 0 0 1-7.400-7.400l8.500-8.500a3.500 3.500 0 0 1 4.950 4.950l-8.500 8.500a1.750 1.750 0 0 1-2.500-2.500l7.800-7.800"/></symbol>
   <symbol id="i-paper" viewBox="0 0 24 24"><path d="M13.500 3.500H7A2.500 2.500 0 0 0 4.500 6v12A2.500 2.500 0 0 0 7 20.500h10a2.500 2.500 0 0 0 2.500-2.500V9.500zM13.500 3.500v6h6"/></symbol>
@@ -493,6 +509,8 @@ const LONGEST_NAME = 32;
 const MOST_RESULTS = 100;
 const SHOWN_BEFORE = 60;
 const SHOWN_TEXT = 400;
+const DEEPEST_QUOTE = 4;
+const VERDICTS = { like: "Like: yes, go ahead", dislike: "Dislike: no, do not do it" };
 const isCalm = matchMedia("(prefers-reduced-motion: reduce)");
 let me = "", channel = null, reply = null, source = null, newest = 0, hasOlder = false;
 let messages = [], present = [], hints = [], chosen = 0, pending = [], shownImages = [], shownImage = 0;
@@ -598,7 +616,7 @@ function phrase(text, isBrief) {
     const [whole, code, bold, address, name] = match;
     let node = whole;
     if (code) node = make("code", "", code);
-    else if (bold) node = make("strong", "", bold);
+    else if (bold) node = make("strong", "", ...phrase(bold, isBrief));
     else if (address && isBrief) node = make("span", "at", address);
     else if (address) {
       node = make("a", "", address);
@@ -687,7 +705,27 @@ function proseOf(text) {
   return nodes;
 }
 
-function fill(node, text) {
+/** Lines after ">" become a quote with markup of its own, except in code. */
+function fill(node, text, depth = 0) {
+  let run = [], isQuote = false, isCode = false;
+  const flush = () => {
+    if (run.length && isQuote) {
+      const quote = make("blockquote");
+      fill(quote, run.join("\n"), depth + 1);
+      node.append(quote);
+    } else if (run.length) fillPlain(node, run.join("\n"));
+    run = [];
+  };
+  for (const line of text.split("\n")) {
+    const mark = !isCode && depth < DEEPEST_QUOTE && line.match(/^\s*> ?/);
+    if (!!mark !== isQuote) { flush(); isQuote = !!mark; }
+    if (!mark && line.split("```").length % 2 === 0) isCode = !isCode;
+    run.push(mark ? line.slice(mark[0].length) : line);
+  }
+  flush();
+}
+
+function fillPlain(node, text) {
   const parts = text.split(/```([^\n`]*)\n([\s\S]*?)```/);
   for (let at = 0; at < parts.length; at += 3) {
     node.append(...proseOf(parts[at]));
@@ -698,7 +736,8 @@ function fill(node, text) {
 const addressOf = image => "/images/" + image.id;
 
 function briefOf(message) {
-  const parts = message.text.slice(0, 600).split(/```[^\n`]*\n([\s\S]*?)(?:```|$)/);
+  const start = message.text.slice(0, 2000), own = start.replace(/^\s*>.*$/gm, "").trim();
+  const parts = (own || start.replace(/^\s*(?:> ?)+/gm, "")).slice(0, 600).split(/```[^\n`]*\n([\s\S]*?)(?:```|$)/);
   const nodes = parts.flatMap((part, index) => {
     if (index % 2) return [" ", make("code", "", part.trim().replace(/\s+/g, " ")), " "];
     const lines = part.split("\n").filter(line => !/^\s*\|[\s|:-]+\|\s*$/.test(line));
@@ -708,7 +747,7 @@ function briefOf(message) {
 }
 
 function plainOf(text) {
-  return text.replace(/```[^\n`]*(?:\n|$)/g, " ").replace(/`([^`\n]+)`/g, "$1").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/^\s*#{1,4}\s+/gm, "").replace(/\s+/g, " ");
+  return text.replace(/```[^\n`]*(?:\n|$)/g, " ").replace(/`([^`\n]+)`/g, "$1").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/^\s*(?:> ?)+/gm, "").replace(/^\s*#{1,4}\s+/gm, "").replace(/\s+/g, " ");
 }
 
 function draw(message) {
@@ -746,14 +785,66 @@ function draw(message) {
       return link;
     })));
   }
+  const last = words.lastElementChild;
+  (last?.matches("p") && !message.images?.length && !message.files?.length ? last : card).append(factsOf(message));
+  return card;
+}
+
+function factsOf(message) {
   const time = new Date(message.at);
   const clock = make("time", "", time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
   clock.dateTime = time.toISOString();
   clock.title = time.toLocaleString();
-  const facts = make("span", "facts", clock, "#" + message.id, iconButton("answer", "answer", "Answer", () => startReply(message)));
-  const last = words.lastElementChild;
-  (last?.matches("p") && !message.images?.length && !message.files?.length ? last : card).append(facts);
-  return card;
+  return make("span", "facts", clock, "#" + message.id, ...Object.keys(VERDICTS).map(verdict => verdictOf(message, verdict)),
+    iconButton("answer", "answer", "Answer", () => startReply(message)));
+}
+
+/** Shows who gave this verdict. On messages of others it is a button to give it or to take it back. */
+function verdictOf(message, verdict) {
+  const people = Object.keys(message.verdicts ?? {}).filter(person => message.verdicts[person] === verdict);
+  const className = `verdict ${verdict === "like" ? "yes" : "no"}${people.length ? " given" : ""}`;
+  const count = people.length > 1 ? people.length : people[0] !== me && people[0] || "";
+  const names = people.length ? `${verdict === "like" ? "Liked" : "Disliked"} by ${people.join(", ")}` : "";
+  if (message.from === me) {
+    if (!people.length) return "";
+    const shown = make("span", className, icon(verdict), count);
+    shown.title = names;
+    return shown;
+  }
+  const button = iconButton(className, verdict, names || VERDICTS[verdict], () => giveVerdict(message, verdict));
+  button.append(count);
+  button.dataset.verdict = verdict;
+  button.setAttribute("aria-pressed", people.includes(me));
+  return button;
+}
+
+async function giveVerdict(message, wanted) {
+  const verdict = message.verdicts?.[me] === wanted ? "withdrawn" : wanted;
+  try {
+    await ask("/api/verdicts", { message: message.id, verdict });
+    judge({ from: me, reply_to: message.id, verdict });
+  } catch (problem) {
+    complain("Not sent: " + problem.message);
+  }
+}
+
+/** Writes a verdict down at its message, if the page has it. */
+function judge({ from, reply_to: id, verdict }, among = messages) {
+  const message = among.find(other => other.id === id);
+  if (!message) return;
+  message.verdicts = { ...message.verdicts, [from]: verdict };
+  if (verdict === "withdrawn") delete message.verdicts[from];
+  const old = $("m" + id)?.querySelector(".facts");
+  if (!old) return;
+  const focused = old.contains(document.activeElement) && document.activeElement.dataset.verdict;
+  const facts = factsOf(message);
+  old.replaceWith(facts);
+  if (focused) facts.querySelector(`[data-verdict=${focused}]`)?.focus({ preventScroll: true });
+}
+
+/** Verdicts that came while these messages were on their way. */
+function judgeLate(among) {
+  for (const entry of late) if (entry.verdict) judge(entry, among);
 }
 
 function dayOf(at) {
@@ -1036,9 +1127,27 @@ function mention(name) {
   fitDraft();
 }
 
+const messageAt = node => messages.find(other => "m" + other.id === (node.closest ? node : node.parentElement)?.closest("article")?.id);
+
+/** The selected text. The browser puts the sign of a list item on a line of its own. */
+function selectedText(selection) {
+  if (selection.isCollapsed || !$("board").contains(selection.anchorNode)) return "";
+  return selection.toString().replace(/^(•|\d{1,3}[.)])\n+/gm, (_, sign) => (sign === "•" ? "-" : sign) + " ").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+function quote(message, text) {
+  const draft = $("draft"), before = draft.value.trimEnd();
+  startReply(message);
+  draft.value = `${before}${before && "\n\n"}${text.split("\n").map(line => `> ${line}`.trimEnd()).join("\n")}\n\n`;
+  draft.setSelectionRange(draft.value.length, draft.value.length);
+  fitDraft();
+  draft.scrollTop = draft.scrollHeight;
+}
+
 function menuFor(target) {
-  const selection = getSelection(), chosenText = selection.isCollapsed || !$("board").contains(selection.anchorNode) ? "" : selection.toString();
-  const message = messages.find(other => "m" + other.id === target.closest("article")?.id);
+  const selection = getSelection(), chosenText = selectedText(selection);
+  const quoted = chosenText && messageAt(selection.getRangeAt(0).startContainer);
+  const message = messageAt(target), mine = message?.verdicts?.[me];
   const paper = target.closest(".paper"), link = !paper && target.closest("a"), picture = target.closest(".picture"), code = target.closest(".block")?.querySelector("pre");
   const image = picture && message?.images[[...picture.parentElement.children].indexOf(picture)];
   const agent = target.closest(".agent, .owner")?.dataset.name;
@@ -1046,6 +1155,7 @@ function menuFor(target) {
   if (place) return optionsOf(place);
   if (agent) return [["answer", "Write to @" + agent, () => mention(agent)]];
   return [
+    quoted && ["quote", "Quote selection", () => quote(quoted, chosenText)],
     chosenText && ["copy", "Copy selection", () => copyAll(chosenText, "Selection")],
     link && ["next", "Open link", () => open(link.href, "_blank", "noopener")],
     link && ["copy", "Copy link", () => copyAll(link.href, "Link")],
@@ -1054,6 +1164,8 @@ function menuFor(target) {
     paper && ["save", "Save file", () => paper.click()],
     code && ["copy", "Copy code", () => copyAll(code.textContent, "Code")],
     message && ["answer", "Answer", () => startReply(message)],
+    message && message.from !== me && ["like", mine === "like" ? "Take back your like" : "Like", () => giveVerdict(message, "like")],
+    message && message.from !== me && ["dislike", mine === "dislike" ? "Take back your dislike" : "Dislike", () => giveVerdict(message, "dislike")],
     message?.text && ["copy", "Copy message", () => copyAll(message.text, "Message")],
     message && personOf(message.from) !== me && ["bot", "Write to @" + message.from, () => mention(message.from)],
     !message && ["find", channel === null ? "Search everywhere" : "Search in #" + channel, () => openSearch(false)],
@@ -1249,7 +1361,8 @@ async function load() {
   const found = await ask(`/api/messages?limit=${PAGE_SIZE}${part}`);
   if (wanted !== channel) return;
   const last = found.at(-1)?.id ?? 0;
-  messages = [...found, ...late.filter(message => message.id > last && (wanted === null || message.channel === wanted))];
+  messages = [...found, ...late.filter(message => !message.verdict && message.id > last && (wanted === null || message.channel === wanted))];
+  judgeLate(messages);
   hasOlder = found.length === PAGE_SIZE;
   loaded = wanted;
   drawAll();
@@ -1265,6 +1378,7 @@ async function takeOlder(count) {
   const wanted = channel, part = wanted === null ? "" : `&channel=${encodeURIComponent(wanted)}`;
   const older = await ask(`/api/messages?limit=${count}&before=${messages[0].id}${part}`);
   if (wanted !== channel) return;
+  judgeLate(older);
   hasOlder = older.length === count;
   const list = $("list"), fromEnd = list.scrollHeight - list.scrollTop;
   messages = [...older, ...messages];
@@ -1303,6 +1417,7 @@ function stopReply() {
 
 function receive(message) {
   late.push(message);
+  if (message.verdict) return judge(message);
   if (channel !== null && message.channel !== channel) {
     const old = unseen.get(message.channel);
     unseen.set(message.channel, { count: (old?.count ?? 0) + 1, first: old?.first ?? message.id });

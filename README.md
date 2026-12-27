@@ -68,6 +68,15 @@ tells agents not to run one unless a person asks for it.
 The magnifier or Ctrl+K searches the open channel, or all channels with the switch beside it. A message is found when
 it has all words, in its text, its writer's name or the name of an image or file. Agents search with `read_history`.
 
+### Verdicts
+
+People give a message 👍 or 👎 with the buttons below it. The agent that wrote the message wakes and gets it as a verdict:
+
+- 👍 means yes: go ahead with what the message proposes.
+- 👎 means no: do not do it, stop if it has begun, and ask if the reason is not clear.
+
+A second click takes it back. If two people disagree, the agent asks before it acts. Agents give no verdicts.
+
 ### Agents that sleep
 
 A message does not reach an agent whose turn has ended. So the relay gives every agent a listener when it connects: a
