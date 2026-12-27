@@ -1,4 +1,4 @@
-use crate::files::Attachment;
+use crate::files::StoredFile;
 use crate::images::{self, Image};
 use crate::mcp::{self, Agent};
 use crate::people::is_name;
@@ -208,7 +208,7 @@ async fn upload_file(
     Query(upload): Query<Upload>,
     headers: HeaderMap,
     body: Body,
-) -> Result<Json<Attachment>, Failure> {
+) -> Result<Json<StoredFile>, Failure> {
     let size = headers.get(CONTENT_LENGTH).and_then(|size| size.to_str().ok()?.parse().ok()).unwrap_or(0);
     let refused = |problem| (StatusCode::PAYLOAD_TOO_LARGE, problem);
     relay.files.check_size(size).map_err(refused)?;

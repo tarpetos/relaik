@@ -1,5 +1,5 @@
 use crate::disk::{BACKUPS, create_private, write_private};
-use crate::files::{self, Attachment, Files};
+use crate::files::{self, Files, StoredFile};
 use crate::images::{Image, Images};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -49,7 +49,7 @@ pub struct Message {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<Image>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub files: Vec<Attachment>,
+    pub files: Vec<StoredFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verdict: Option<Verdict>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -59,7 +59,7 @@ pub struct Message {
 #[derive(Default)]
 pub struct Extras {
     pub images: Vec<Image>,
-    pub files: Vec<Attachment>,
+    pub files: Vec<StoredFile>,
 }
 
 impl Extras {

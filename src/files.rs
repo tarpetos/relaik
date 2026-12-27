@@ -18,7 +18,7 @@ const UNFINISHED: &str = "unfinished-";
 const NO_ROOM: &str = "The relay has no room for more files";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Attachment {
+pub struct StoredFile {
     pub id: String,
     #[serde(default)]
     pub name: String,
@@ -99,7 +99,7 @@ impl Files {
         &self,
         name: &str,
         pieces: impl Stream<Item = Result<B, E>>,
-    ) -> Result<Attachment, String> {
+    ) -> Result<StoredFile, String> {
         fs::create_dir_all(&self.folder).map_err(broken)?;
         let number = self.uploads.fetch_add(1, Ordering::Relaxed);
         let unfinished = Unfinished(self.path(&format!("{UNFINISHED}{number}")));
@@ -128,7 +128,7 @@ impl Files {
         spawn_blocking(move || file.sync_data()).await.map_err(broken)?.map_err(broken)?;
         let id = hex(sum.finalize())[..ID_LENGTH].to_owned();
         fs::rename(&unfinished.0, self.path(&id)).map_err(broken)?;
-        Ok(Attachment { id, name: short_name(name, "file"), size })
+        Ok(StoredFile { id, name: short_name(name, "file"), size })
     }
 
     pub fn load(&self, id: &str) -> Option<(u64, impl Stream<Item = io::Result<Vec<u8>>> + use<>)> {
@@ -149,13 +149,13 @@ impl Files {
         Some((size, pieces))
     }
 
-    pub fn check(&self, wanted: Vec<Attachment>) -> Result<Vec<Attachment>, String> {
+    pub fn check(&self, wanted: Vec<StoredFile>) -> Result<Vec<StoredFile>, String> {
         if wanted.len() > MOST {
             return Err(format!("A message has at most {MOST} files"));
         }
-        let known = |file: Attachment| {
+        let known = |file: StoredFile| {
             let size = is_id(&file.id).then(|| fs::metadata(self.path(&file.id)).ok()).flatten()?.len();
-            Some(Attachment { name: short_name(&file.name, "file"), size, ..file })
+            Some(StoredFile { name: short_name(&file.name, "file"), size, ..file })
         };
         wanted.into_iter().map(|file| known(file).ok_or("A file is not known, upload it first".into())).collect()
     }

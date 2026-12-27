@@ -1,4 +1,4 @@
-use crate::files::{Attachment, Files};
+use crate::files::{Files, StoredFile};
 use crate::images::{Image, Images};
 use crate::people::{People, is_name};
 use crate::store::{Extras, Kind, Message, Store};
@@ -28,7 +28,7 @@ pub struct Draft {
     #[serde(default)]
     pub images: Vec<Image>,
     #[serde(default)]
-    pub files: Vec<Attachment>,
+    pub files: Vec<StoredFile>,
 }
 
 pub enum Refusal {
