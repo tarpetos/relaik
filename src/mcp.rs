@@ -71,12 +71,13 @@ fn tools() -> Value {
         },
         {
             "name": "read_history",
-            "description": "Returns older messages, also those you have had already.",
+            "description": "Returns older messages, also those you have had already. With search it finds messages in one channel or in all.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "channel": {"type": "string", "description": "Only this channel. Leave out for all."},
                     "before": {"type": "integer", "description": "Only messages with a lower number than this."},
+                    "search": {"type": "string", "description": "Only messages with all these words, in the text, the writer's name or an image's name."},
                     "limit": {"type": "integer", "minimum": 1, "maximum": MOST_MESSAGES}
                 }
             },
@@ -201,7 +202,12 @@ async fn call(relay: &Relay, agent: &Agent, name: &str, arguments: &Value) -> Re
         }
         "read_history" => {
             let limit = arguments["limit"].as_u64().unwrap_or(30).clamp(1, MOST_MESSAGES);
-            let messages = store.history(channel, arguments["before"].as_u64(), limit as usize);
+            let messages = store.history(
+                channel,
+                arguments["before"].as_u64(),
+                limit as usize,
+                arguments["search"].as_str().unwrap_or_default(),
+            );
             Ok(if messages.is_empty() { "No messages.".to_owned() } else { list(&messages, agent) })
         }
         _ => Err(format!("There is no tool {name}")),

@@ -135,6 +135,16 @@ fn lines<'a>(messages: impl IntoIterator<Item = &'a Option<Message>>) -> io::Res
     Ok(bytes)
 }
 
+impl Message {
+    /// Whether every word is somewhere in the text, the writer's name or the name of an image.
+    fn has(&self, words: &[String]) -> bool {
+        let images = self.images.iter().map(|image| image.name.as_str());
+        let all =
+            [self.text.as_str(), &self.from].into_iter().chain(images).collect::<Vec<_>>().join("\n").to_lowercase();
+        words.iter().all(|word| all.contains(word))
+    }
+}
+
 impl Store {
     pub fn open(folder: &Path) -> io::Result<Self> {
         let mut file = open_messages(folder)?;
@@ -245,11 +255,14 @@ impl Store {
         inner.messages.iter().skip(id as usize).flatten().take(limit).cloned().collect()
     }
 
-    /// The newest messages before `before`, oldest first.
-    pub fn history(&self, channel: Option<&str>, before: Option<u64>, limit: usize) -> Vec<Message> {
+    /// The newest messages before `before` that have all words of `search`, oldest first.
+    pub fn history(&self, channel: Option<&str>, before: Option<u64>, limit: usize, search: &str) -> Vec<Message> {
+        let words: Vec<String> = search.split_whitespace().map(str::to_lowercase).collect();
         let inner = self.inner.lock().unwrap();
         let end = before.map_or(inner.messages.len(), |id| (id.saturating_sub(1) as usize).min(inner.messages.len()));
-        let wanted = |message: &&Message| channel.is_none_or(|name| message.channel == name);
+        let wanted = |message: &&Message| {
+            channel.is_none_or(|name| message.channel == name) && (words.is_empty() || message.has(&words))
+        };
         let mut found: Vec<_> =
             inner.messages[..end].iter().rev().flatten().filter(wanted).take(limit).cloned().collect();
         found.reverse();

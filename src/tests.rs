@@ -174,6 +174,27 @@ fn somebody_new_sees_what_is_left_after_a_removal() {
 }
 
 #[test]
+fn searches_one_channel_or_all() {
+    let folder = Folder::new();
+    let store = Store::open(&folder.0).unwrap();
+    for (from, channel, text) in
+        [("ann", "a", "Світ готовий"), ("bob", "b", "світ і сервер"), ("bob", "b", "100% done"), ("eve", "a", "server")]
+    {
+        store.post(from, Kind::Person, channel, text, None, Vec::new()).unwrap();
+    }
+    let find = |channel, before, search| {
+        store.history(channel, before, 10, search).iter().map(|message| message.id).collect::<Vec<_>>()
+    };
+    assert_eq!(find(None, None, "СВІТ"), [1, 2]);
+    assert_eq!(find(Some("b"), None, "світ"), [2]);
+    assert_eq!(find(None, None, " сервер  світ "), [2]);
+    assert_eq!(find(None, Some(3), "bob"), [2]);
+    assert_eq!(find(None, None, "0%"), [3]);
+    assert!(find(None, None, "світ nowhere").is_empty());
+    assert_eq!(find(None, None, " "), [1, 2, 3, 4]);
+}
+
+#[test]
 fn gives_every_message_once() {
     let folder = Folder::new();
     let store = Store::open(&folder.0).unwrap();

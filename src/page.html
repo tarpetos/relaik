@@ -124,6 +124,25 @@ header h1 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 #total { color: var(--soft); font-size: 14px; white-space: nowrap; }
 #link { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--bad); }
 #link:empty { display: none; }
+#find { margin-left: auto; margin-right: -8px; }
+#link:not(:empty) + #find { margin-left: 0; }
+#everywhere { margin-top: 14px; color: var(--soft); }
+#search { position: absolute; inset: 0; z-index: 3; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--back); }
+#search form { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 1128px; margin: 0 auto; padding: 12px 24px; }
+#wanted { flex: 1; min-width: 0; }
+.scope { display: flex; flex: none; padding: 3px; gap: 2px; border-radius: 9px; background: var(--bubble); }
+.scope button { padding: 5px 11px; border-radius: 7px; font-size: 14px; color: var(--soft); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scope button[aria-pressed=true] { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+.found { overflow-y: auto; overscroll-behavior: contain; padding: 0 24px 20px; }
+.found > * { max-width: 1080px; margin: 0 auto; }
+#tally { color: var(--soft); font-size: 14px; padding: 2px 0 8px; }
+.result { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 11px; width: 100%; padding: 10px 12px; text-align: left; border-radius: 10px; }
+.result:hover, .result:focus-visible { background: var(--side); }
+.result > .face { --size: 32px; grid-row: span 2; margin-top: 2px; }
+.result > div { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
+.result small { color: var(--soft); font-size: 13px; }
+.result p { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.result mark { background: var(--tint); color: var(--mark); font-weight: 600; border-radius: 3px; }
 #menu { display: none; position: relative; }
 #menu.fresh::after { content: ""; position: absolute; top: 7px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--fresh); }
 
@@ -189,7 +208,10 @@ code { font: .89em/1.5 var(--mono); }
 .block button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; color: var(--soft); }
 .block button:hover { color: var(--text); background: var(--line); }
 .block .icon { width: 14px; height: 14px; }
-pre { margin: 0; padding: 10px 12px; overflow-x: auto; white-space: pre; tab-size: 4; font: 13px/1.55 var(--mono); }
+.block button.done { color: var(--waits); }
+.block button.undone { color: var(--bad); }
+.unseen { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; padding: 0; border: 0; }
+pre { margin: 0; padding: 10px 12px; overflow-x: auto; white-space: pre; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; tab-size: 4; font: 13px/1.55 var(--mono); }
 
 .table { overflow-x: auto; }
 table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -244,8 +266,10 @@ tr > :last-child { padding-right: 0; }
 #more { margin-left: -4px; }
 #notice { position: absolute; z-index: 2; top: 10px; left: 50%; translate: -50% 0; width: max-content; max-width: min(560px, calc(100% - 20px)); display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--edge); box-shadow: 0 3px 12px rgb(0 0 0 / .16); overflow-wrap: anywhere; }
 #options { inset: auto; margin: 0; padding: 5px; border: 1px solid var(--line); border-radius: 11px; background: var(--card); color: var(--text); box-shadow: 0 8px 28px rgb(0 0 0 / .2); }
-#options button { display: flex; align-items: center; gap: 9px; padding: 8px 14px 8px 10px; color: var(--bad); }
-#options button:hover { background: var(--side); }
+#options button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 16px 7px 10px; text-align: left; white-space: nowrap; }
+#options .icon { width: 16px; height: 16px; color: var(--soft); }
+#options button:hover, #options button:focus-visible { background: color-mix(in oklab, var(--line), transparent 40%); outline: none; }
+#options .bad, #options .bad .icon { color: var(--bad); }
 #removal { width: min(430px, calc(100% - 28px)); padding: 22px 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); box-shadow: 0 12px 40px rgb(0 0 0 / .3); }
 #removal::backdrop { background: rgb(0 0 0 / .5); }
 #removal h2 { font-size: 18px; color: var(--text); padding: 0; margin: 0 0 8px; overflow-wrap: anywhere; }
@@ -270,6 +294,15 @@ tr > :last-child { padding-right: 0; }
   article.arrives { animation: arrive .18s ease-out; }
   @keyframes arrive { from { opacity: 0; transform: translateY(5px); } }
   aside { transition: transform .18s ease-out, visibility .18s; }
+  button, .result { transition: background-color .12s, color .12s, transform .12s; }
+  .block button:active, .tool:active, button.main:active { transform: scale(.94); }
+  .block button.done .icon { stroke-dasharray: 24; animation: write .32s ease-out both, pop .32s ease-out; }
+  .block button:is(.back, .undone) .icon { animation: pop .2s ease-out; }
+  #options:popover-open { animation: open .12s ease-out; }
+  #search:not([hidden]), #notice:not([hidden]) { animation: open .14s ease-out; }
+  @keyframes write { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+  @keyframes pop { 0% { transform: scale(.4); } 60% { transform: scale(1.25); } }
+  @keyframes open { from { opacity: 0; transform: translateY(-4px); } }
 }
 @media (max-width: 1000px) { #board { grid-template-columns: 232px minmax(0, 1fr); } }
 @media (max-width: 720px) {
@@ -299,6 +332,13 @@ tr > :last-child { padding-right: 0; }
   #send span { display: none; }
   #hints { left: 8px; width: calc(100% - 16px); }
   #end { right: 12px; bottom: 12px; }
+  #search form { flex-wrap: wrap; padding: 10px; }
+  #wanted { order: -2; }
+  #unfind { order: -1; }
+  .scope { flex: 1 0 100%; }
+  .scope button { flex: 1; max-width: none; }
+  .found { padding: 0 6px 12px; }
+  #tally { padding-left: 12px; }
 }
 
 </style>
@@ -306,6 +346,7 @@ tr > :last-child { padding-right: 0; }
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-channel" viewBox="0 0 24 24"><path d="M10 4 8 20M16 4l-2 16M5 9h15M4 15h15"/></symbol>
+  <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.300 15.300 5.200 5.200"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
   <symbol id="i-bin" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.3 11v5M13.7 11v5"/></symbol>
@@ -337,6 +378,7 @@ tr > :last-child { padding-right: 0; }
   <aside id="side">
     <div class="places">
       <h1 class="brand"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><g class="wire"><path d="M5 7c7.5 0 5 9.4 10.5 9.9"/><circle cx="5" cy="7" r="2.6"/><circle cx="19" cy="17" r="3.2"/></g></svg>Relaik</h1>
+      <button class="channel" id="everywhere"><svg class="icon"><use href="#i-find"/></svg><span>Search everywhere</span></button>
       <div class="heading"><h2>Channels</h2><button class="tool" id="create" aria-label="New channel" title="New channel" aria-expanded="false" aria-controls="naming"><svg class="icon"><use href="#i-plus"/></svg></button></div>
       <form id="naming" hidden novalidate>
         <input id="newname" aria-label="Name of the new channel" placeholder="Name, Enter creates" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="misnamed">
@@ -356,10 +398,19 @@ tr > :last-child { padding-right: 0; }
       <span id="total"></span>
       <button class="tool" id="more" aria-label="Options of this channel" title="Options" aria-haspopup="menu"><svg class="icon"><use href="#i-more"/></svg></button>
       <span id="link" role="status"></span>
+      <button class="tool" id="find" aria-label="Search" title="Search (Ctrl+K)" aria-expanded="false" aria-controls="search"><svg class="icon"><use href="#i-find"/></svg></button>
     </header>
     <div class="stage">
       <div id="notice" role="status" hidden><span></span><button class="tool" aria-label="Close" title="Close"><svg class="icon"><use href="#i-close"/></svg></button></div>
       <div id="list" tabindex="0" role="region" aria-label="Messages"><div id="thread"></div></div>
+      <section id="search" aria-label="Search" hidden>
+        <form>
+          <input id="wanted" type="search" aria-label="Search for" placeholder="Words or a name" autocomplete="off" spellcheck="false">
+          <div class="scope" role="group" aria-label="Where to search"><button type="button" id="here"></button><button type="button" id="anywhere">All channels</button></div>
+          <button type="button" class="tool" id="unfind" aria-label="Close the search" title="Close"><svg class="icon"><use href="#i-close"/></svg></button>
+        </form>
+        <div class="found"><p id="tally" role="status"></p><ul id="results"></ul></div>
+      </section>
       <button id="end" hidden><span aria-live="polite"></span><svg class="icon"><use href="#i-down"/></svg></button>
     </div>
     <form id="write">
@@ -382,7 +433,7 @@ tr > :last-child { padding-right: 0; }
   </main>
 </div>
 
-<div id="options" popover role="menu"><button role="menuitem"><svg class="icon"><use href="#i-bin"/></svg>Delete channel</button></div>
+<div id="options" popover="manual" role="menu"></div>
 
 <dialog id="removal" aria-labelledby="removed" aria-describedby="loss">
   <h2 id="removed"></h2>
@@ -414,11 +465,15 @@ const MOST_IMAGES = 4;
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const PEOPLE_COLORS = 6;
 const LONGEST_NAME = 32;
+const MOST_RESULTS = 100;
+const SHOWN_BEFORE = 60;
+const SHOWN_TEXT = 400;
 const isCalm = matchMedia("(prefers-reduced-motion: reduce)");
 let me = "", channel = null, reply = null, source = null, newest = 0, hasOlder = false;
 let messages = [], present = [], hints = [], chosen = 0, pending = [], shownImages = [], shownImage = 0;
 let tail = null, follows = true, lastTop = 0, waiting = 0, firstNew = null, isSending = false;
 const unseen = new Map(), unmade = new Set();
+let seeksAll = false, seeking = 0, seekTimer = 0, noticeTimer = 0, menuFrom = null;
 let channels = [], removing = null, late = [], wasLost = false, loaded;
 
 function make(tag, className, ...content) {
@@ -490,7 +545,7 @@ function isOurs(name) {
   return [...ours, me, "all"].some(other => other.toLowerCase() === name.toLowerCase());
 }
 
-function phrase(text) {
+function phrase(text, isBrief) {
   const parts = [], pattern = /`([^`\n]+)`|\*\*([^*\n]+)\*\*|(https?:\/\/[^\s<>"'`]*[^\s<>"'`.,;:!?)\]])|(?<![\w./-])@([\w./-]*[\w-])/g;
   let from = 0;
   for (const match of text.matchAll(pattern)) {
@@ -498,6 +553,7 @@ function phrase(text) {
     let node = whole;
     if (code) node = make("code", "", code);
     else if (bold) node = make("strong", "", bold);
+    else if (address && isBrief) node = make("span", "at", address);
     else if (address) {
       node = make("a", "", address);
       node.href = address;
@@ -510,12 +566,36 @@ function phrase(text) {
   return [...parts, text.slice(from)].filter(part => part !== "");
 }
 
+async function toClipboard(text) {
+  if (navigator.clipboard) return navigator.clipboard.writeText(text).then(() => true, () => false);
+  const field = make("textarea"), last = document.activeElement, selection = getSelection();
+  const ranges = Array.from({ length: selection.rangeCount }, (_, index) => selection.getRangeAt(index));
+  field.value = text;
+  field.className = "unseen";
+  document.body.append(field);
+  field.select();
+  const isDone = document.execCommand("copy");
+  field.remove();
+  last?.focus({ preventScroll: true });
+  if (ranges.length) {
+    selection.removeAllRanges();
+    ranges.forEach(range => selection.addRange(range));
+  }
+  return isDone;
+}
+
 function block(text, language) {
   const copy = make("button", "", icon("copy"), "Copy");
   copy.type = "button";
+  let timer;
+  const show = (state, picture, label) => { copy.className = state; copy.replaceChildren(icon(picture), label); };
   copy.onclick = async () => {
-    await navigator.clipboard.writeText(text).then(() => copy.replaceChildren(icon("done"), "Copied"), () => copy.replaceChildren("Not copied"));
-    setTimeout(() => copy.replaceChildren(icon("copy"), "Copy"), 1500);
+    const isDone = await toClipboard(text);
+    clearTimeout(timer);
+    copy.className = "";
+    void copy.offsetWidth;
+    show(isDone ? "done" : "undone", isDone ? "done" : "close", isDone ? "Copied" : "Not copied");
+    timer = setTimeout(() => show("back", "copy", "Copy"), 1600);
   };
   return make("div", "block", make("div", "", make("span", "", language), copy), make("pre", "", make("code", "", text)));
 }
@@ -571,14 +651,26 @@ function fill(node, text) {
 
 const addressOf = image => "/images/" + image.id;
 
-const shortOf = message => message.text.replace(/\s+/g, " ").slice(0, 160) || (message.images?.length ? "Image" : "");
+function briefOf(message) {
+  const parts = message.text.slice(0, 600).split(/```[^\n`]*\n([\s\S]*?)(?:```|$)/);
+  const nodes = parts.flatMap((part, index) => {
+    if (index % 2) return [" ", make("code", "", part.trim().replace(/\s+/g, " ")), " "];
+    const lines = part.split("\n").filter(line => !/^\s*\|[\s|:-]+\|\s*$/.test(line));
+    return phrase(lines.map(line => line.replace(/^\s*(?:#{1,4}|[-*•])\s+/, "").replace(/^\s*\||\|\s*$/g, "").replace(/\s*\|\s*/g, ", ").trim()).join(" "), true);
+  });
+  return message.text ? nodes : [message.images?.length ? "Image" : ""];
+}
+
+function plainOf(text) {
+  return text.replace(/```[^\n`]*(?:\n|$)/g, " ").replace(/`([^`\n]+)`/g, "$1").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/^\s*#{1,4}\s+/gm, "").replace(/\s+/g, " ");
+}
 
 function draw(message) {
   const card = colored(make("article", message.kind === "agent" ? "agents" : message.from === me ? "own" : ""), message.from);
   card.id = "m" + message.id;
   if (message.reply_to) {
     const old = messages.find(other => other.id === message.reply_to);
-    const quote = old ? make("button", "quote", nameOf(old.from), make("span", "", shortOf(old))) : make("button", "quote", make("span", "", `Answers #${message.reply_to}`));
+    const quote = old ? make("button", "quote", nameOf(old.from), make("span", "", ...briefOf(old))) : make("button", "quote", make("span", "", `Answers #${message.reply_to}`));
     colored(quote, old?.from ?? message.from);
     quote.title = "Show the message";
     quote.onclick = () => jump(message.reply_to);
@@ -707,6 +799,74 @@ async function jump(id) {
   setTimeout(() => card.classList.remove("shown"), 1800);
 }
 
+function openSearch(everywhere) {
+  seeksAll = everywhere || channel === null;
+  roam(false);
+  $("search").hidden = false;
+  $("find").setAttribute("aria-expanded", true);
+  $("wanted").focus();
+  $("wanted").select();
+  seek().catch(failSeek);
+}
+
+function closeSearch() {
+  $("search").hidden = true;
+  $("find").setAttribute("aria-expanded", false);
+}
+
+function failSeek(problem) {
+  $("results").replaceChildren();
+  $("tally").textContent = "Search failed: " + problem.message;
+}
+
+async function seek() {
+  clearTimeout(seekTimer);
+  const turn = ++seeking, text = $("wanted").value.trim(), scope = seeksAll ? null : channel;
+  $("here").hidden = channel === null;
+  $("here").textContent = "#" + channel;
+  $("here").setAttribute("aria-pressed", !seeksAll);
+  $("anywhere").setAttribute("aria-pressed", seeksAll);
+  const query = new URLSearchParams({ limit: MOST_RESULTS, search: text });
+  if (scope !== null) query.set("channel", scope);
+  const found = text ? await ask("/api/messages?" + query) : [];
+  if (turn !== seeking) return;
+  const where = scope === null ? "all channels" : "#" + scope;
+  $("tally").textContent = !text ? `Searches in ${where}` : !found.length ? `Nothing found in ${where}`
+    : found.length === MOST_RESULTS ? `The newest ${MOST_RESULTS} in ${where}. Add a word to find older ones`
+    : `${found.length} found in ${where}`;
+  $("results").replaceChildren(...found.reverse().map(message => make("li", "", resultOf(message, text))));
+}
+
+function resultOf(message, wanted) {
+  const words = wanted.split(/\s+/).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).sort((a, b) => b.length - a.length);
+  const pattern = new RegExp(`(${words.join("|")})`, "giu");
+  const text = [plainOf(message.text), ...(message.images ?? []).map(image => `[${image.name}]`)].join(" ").trim();
+  const first = Math.max(0, text.search(pattern)), start = first > SHOWN_BEFORE ? text.lastIndexOf(" ", first - SHOWN_BEFORE) + 1 : 0;
+  const parts = text.slice(start, start + SHOWN_TEXT).split(pattern).map((part, index) => index % 2 ? make("mark", "", part) : part);
+  const time = new Date(message.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  const button = colored(make("button", "result", face(message.from),
+    make("div", "", nameOf(message.from), make("small", "", "#" + message.channel), make("small", "", time)),
+    make("p", "", start ? "… " : "", ...parts)), message.from);
+  button.onclick = () => visit(message).catch(complain);
+  return button;
+}
+
+async function visit(message) {
+  closeSearch();
+  if (channel !== null && channel !== message.channel) await choose(message.channel);
+  $("list").focus({ preventScroll: true });
+  await jump(message.id);
+}
+
+function stepResults(event) {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+  if (event.key === "Escape") { event.preventDefault(); closeSearch(); $("find").focus(); }
+  if (!step || event.isComposing) return;
+  event.preventDefault();
+  const all = [$("wanted"), ...$("results").querySelectorAll("button")];
+  all[Math.max(0, Math.min(all.length - 1, all.indexOf(document.activeElement) + step))].focus();
+}
+
 function nameChannel(opens) {
   $("naming").hidden = !opens;
   $("create").setAttribute("aria-expanded", opens);
@@ -739,14 +899,105 @@ async function createChannel() {
   $("draft").focus();
 }
 
-function offer(button, name) {
+function openMenu(entries, left, top, bottom = top) {
   const menu = $("options");
-  menu.dataset.channel = name;
+  closeMenu();
+  menuFrom = document.activeElement;
+  delete menu.dataset.channel;
+  menu.replaceChildren(...entries.filter(Boolean).map(([picture, label, action, isBad]) => {
+    const button = make("button", isBad ? "bad" : "", icon(picture), label);
+    button.setAttribute("role", "menuitem");
+    button.onclick = () => { closeMenu(true); action(); };
+    return button;
+  }));
   menu.showPopover();
+  menu.style.left = Math.max(8, Math.min(left, innerWidth - menu.offsetWidth - 8)) + "px";
+  menu.style.top = Math.max(8, bottom + menu.offsetHeight + 8 > innerHeight ? top - menu.offsetHeight : bottom) + "px";
+  menu.firstElementChild.focus({ preventScroll: true });
+}
+
+function closeMenu(returns) {
+  const menu = $("options");
+  if (!menu.matches(":popover-open")) return;
+  menu.hidePopover();
+  if (returns && menuFrom?.isConnected) menuFrom.focus({ preventScroll: true });
+}
+
+function stepMenu(event) {
+  const all = [...$("options").children], at = all.indexOf(document.activeElement);
+  const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[event.key];
+  if (event.key === "Escape" || event.key === "Tab") closeMenu(true);
+  else if (next === undefined) return;
+  else all[(next + all.length) % all.length].focus();
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+function offer(button, name) {
   const at = button.getBoundingClientRect();
-  menu.style.left = Math.max(8, Math.min(at.left, innerWidth - menu.offsetWidth - 8)) + "px";
-  menu.style.top = (at.bottom + menu.offsetHeight + 12 > innerHeight ? at.top - menu.offsetHeight - 4 : at.bottom + 4) + "px";
-  menu.firstElementChild.focus();
+  openMenu(optionsOf(name), at.left, at.top - 4, at.bottom + 4);
+  $("options").dataset.channel = name;
+}
+
+function optionsOf(name) {
+  return [
+    name !== channel && ["channel", "Open", () => { roam(false); choose(name).catch(complain); }],
+    ["find", "Search in #" + name, async () => { if (name !== channel) await choose(name); openSearch(false); }],
+    ["bin", "Delete channel", () => confirmRemoval(name), true],
+  ];
+}
+
+function tell(text) {
+  clearTimeout(noticeTimer);
+  $("notice").firstElementChild.textContent = text;
+  $("notice").hidden = false;
+}
+
+async function copyAll(text, what) {
+  tell(await toClipboard(text) ? what + " copied" : "The browser did not allow copying");
+  noticeTimer = setTimeout(() => { $("notice").hidden = true; }, 1600);
+}
+
+function save(address, name) {
+  const link = make("a");
+  link.href = address;
+  link.download = name;
+  link.click();
+}
+
+function mention(name) {
+  const draft = $("draft"), before = draft.value.slice(0, draft.selectionStart);
+  draft.setRangeText(`${before && !/\s$/.test(before) ? " " : ""}@${name} `, draft.selectionStart, draft.selectionEnd, "end");
+  roam(false);
+  closeSearch();
+  draft.focus();
+  fitDraft();
+}
+
+function menuFor(target) {
+  const selection = getSelection(), chosenText = selection.isCollapsed || !$("board").contains(selection.anchorNode) ? "" : selection.toString();
+  const message = messages.find(other => "m" + other.id === target.closest("article")?.id);
+  const link = target.closest("a"), picture = target.closest(".picture"), code = target.closest(".block")?.querySelector("pre");
+  const image = picture && message?.images[[...picture.parentElement.children].indexOf(picture)];
+  const agent = target.closest(".agent, .owner")?.dataset.name;
+  const place = target.closest("#channels li")?.querySelector(".channel").dataset.name;
+  if (place) return optionsOf(place);
+  if (agent) return [["answer", "Write to @" + agent, () => mention(agent)]];
+  return [
+    chosenText && ["copy", "Copy selection", () => copyAll(chosenText, "Selection")],
+    link && ["next", "Open link", () => open(link.href, "_blank", "noopener")],
+    link && ["copy", "Copy link", () => copyAll(link.href, "Link")],
+    image && ["image", "Open image", () => picture.click()],
+    image && ["down", "Save image", () => save(addressOf(image), image.name)],
+    code && ["copy", "Copy code", () => copyAll(code.textContent, "Code")],
+    message && ["answer", "Answer", () => startReply(message)],
+    message?.text && ["copy", "Copy message", () => copyAll(message.text, "Message")],
+    message && personOf(message.from) !== me && ["bot", "Write to @" + message.from, () => mention(message.from)],
+    !message && ["find", channel === null ? "Search everywhere" : "Search in #" + channel, () => openSearch(false)],
+    !message && channel !== null && ["all", "Search everywhere", () => openSearch(true)],
+    !message && ["plus", "New channel", () => { roam(true); nameChannel(true); }],
+    !message && leftBelow() > FAR && ["down", "Go to the end", () => goToEnd(true)],
+  ];
 }
 
 function drawLoss() {
@@ -756,7 +1007,7 @@ function drawLoss() {
 }
 
 function confirmRemoval(name) {
-  $("options").hidePopover();
+  closeMenu();
   $("removal").dataset.channel = name;
   $("unremoved").textContent = "";
   drawLoss();
@@ -786,7 +1037,7 @@ async function lose(name, by) {
   unmade.delete(name);
   if (reply?.channel === name) stopReply();
   if ($("removal").open && $("removal").dataset.channel === name) $("removal").close();
-  if ($("options").dataset.channel === name) $("options").hidePopover();
+  if ($("options").dataset.channel === name) closeMenu();
   if (wasOpen || isOwn && channel !== null) {
     roam(false);
     await choose(null);
@@ -796,8 +1047,7 @@ async function lose(name, by) {
     await refresh();
   }
   if (wasOpen && !isOwn) {
-    $("notice").firstElementChild.textContent = `${by ?? "Somebody"} deleted #${name} and its messages`;
-    $("notice").hidden = false;
+    tell(`${by ?? "Somebody"} deleted #${name} and its messages`);
   }
 }
 
@@ -814,6 +1064,12 @@ function forget(name) {
   stay();
 }
 
+function named(name, className, ...content) {
+  const node = make(className === "owner" ? "div" : "li", className, ...content);
+  node.dataset.name = name;
+  return node;
+}
+
 function drawSide(state) {
   channels = state.channels;
   channels.forEach(entry => unmade.delete(entry.name));
@@ -826,6 +1082,7 @@ function drawSide(state) {
     button.setAttribute("aria-current", entry.name === channel);
     button.classList.toggle("unmade", unmade.has(entry.name));
     button.dataset.key = "open " + (entry.name ?? "");
+    button.dataset.name = entry.name ?? "";
     button.onclick = () => { roam(false); choose(entry.name).catch(complain); };
     const item = make("li", "", button);
     if (entry.name !== null && !unmade.has(entry.name)) {
@@ -846,10 +1103,10 @@ function drawSide(state) {
   const agents = [...state.present].sort((a, b) => b.is_waiting - a.is_waiting || b.last_seen - a.last_seen);
   const people = [...new Set(agents.map(agent => personOf(agent.name)))].sort((a, b) => (b === me) - (a === me));
   $("present").replaceChildren(...people.map(person => make("li", "team",
-    make("div", "owner", face(person), make("span", "", person), ...person === me ? [make("small", "", "you")] : []),
+    named(person, "owner", face(person), make("span", "", person), ...person === me ? [make("small", "", "you")] : []),
     make("ul", "", ...agents.filter(agent => personOf(agent.name) === person).map(agent => {
       const isNear = Date.now() - agent.last_seen < NEAR;
-      return make("li", agent.is_waiting ? "agent waits" : isNear ? "agent near" : "agent", face(agent.name), make("div", "", agent.name.split("/")[1] ?? agent.name, make("small", "", stateOf(agent))));
+      return named(agent.name, agent.is_waiting ? "agent waits" : isNear ? "agent near" : "agent", face(agent.name), make("div", "", agent.name.split("/")[1] ?? agent.name, make("small", "", stateOf(agent))));
     })))));
   if (!people.length) $("present").append(make("li", "nobody", "None connected yet"));
 }
@@ -949,6 +1206,7 @@ async function loadOlder() {
 }
 
 async function choose(name) {
+  closeSearch();
   firstNew = unseen.get(name)?.first ?? null;
   channel = name;
   history.replaceState(null, "", name === null ? location.pathname : "#" + name);
@@ -963,7 +1221,7 @@ async function choose(name) {
 function startReply(message) {
   reply = message;
   $("answering").hidden = false;
-  $("answering").querySelector("span").replaceChildren(nameOf(message.from), "  " + shortOf(message));
+  $("answering").querySelector("span").replaceChildren(nameOf(message.from), "  ", ...briefOf(message));
   $("to").hidden = true;
   $("draft").focus();
 }
@@ -1199,13 +1457,41 @@ main.ondrop = event => {
 $("answering").querySelector("button").onclick = stopReply;
 $("leave").onclick = () => ask("/api/logout", {}).then(showLogin, complain);
 $("list").addEventListener("scroll", onScroll, { passive: true });
+$("find").onclick = () => $("search").hidden ? openSearch(false) : closeSearch();
+$("everywhere").onclick = () => openSearch(true);
+$("unfind").onclick = () => { closeSearch(); $("find").focus(); };
+$("here").onclick = $("anywhere").onclick = event => {
+  seeksAll = event.target === $("anywhere");
+  $("wanted").focus();
+  seek().catch(failSeek);
+};
+$("wanted").oninput = () => { clearTimeout(seekTimer); seekTimer = setTimeout(() => seek().catch(failSeek), 150); };
+$("search").querySelector("form").onsubmit = event => { event.preventDefault(); seek().then(() => $("results").querySelector("button")?.focus(), failSeek); };
+$("search").onkeydown = stepResults;
+document.addEventListener("keydown", event => {
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.code === "KeyK" && !$("board").hidden && !document.querySelector("dialog[open]")) {
+    event.preventDefault();
+    openSearch(false);
+  }
+});
 $("end").onclick = () => goToEnd(true);
 $("create").onclick = () => nameChannel($("naming").hidden);
 $("naming").onsubmit = event => { event.preventDefault(); createChannel().catch(complain); };
 $("newname").oninput = () => { if ($("misnamed").textContent) misname(problemOf($("newname").value.trim().replace(/^#+/, ""))); };
 $("newname").onkeydown = event => { if (event.key === "Escape") { event.stopPropagation(); nameChannel(false); } };
 $("more").onclick = () => offer($("more"), channel);
-$("options").firstElementChild.onclick = () => confirmRemoval($("options").dataset.channel);
+$("options").onkeydown = stepMenu;
+document.addEventListener("pointerdown", event => { if (!$("options").contains(event.target)) closeMenu(); }, true);
+document.addEventListener("scroll", () => closeMenu(), { capture: true, passive: true });
+addEventListener("blur", () => closeMenu());
+addEventListener("resize", () => closeMenu());
+document.addEventListener("contextmenu", event => {
+  if (event.shiftKey || event.target.closest("input, textarea, #login, dialog")) return;
+  event.preventDefault();
+  if ($("options").contains(event.target)) return;
+  const at = event.clientX || event.clientY ? null : event.target.getBoundingClientRect();
+  openMenu(menuFor(event.target), at ? at.left + 8 : event.clientX, at ? at.top + 8 : event.clientY);
+});
 $("keep").onclick = () => $("removal").close();
 $("remove").onclick = removeChannel;
 $("notice").lastElementChild.onclick = () => { $("notice").hidden = true; $("list").focus({ preventScroll: true }); };

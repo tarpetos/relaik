@@ -112,10 +112,12 @@ struct Part {
     channel: Option<String>,
     before: Option<u64>,
     limit: Option<usize>,
+    #[serde(default)]
+    search: String,
 }
 
 async fn messages(State(relay): Shared, _: Owner, Query(part): Query<Part>) -> Json<Vec<Message>> {
-    Json(relay.store.history(part.channel.as_deref(), part.before, part.limit.unwrap_or(200).min(500)))
+    Json(relay.store.history(part.channel.as_deref(), part.before, part.limit.unwrap_or(200).min(500), &part.search))
 }
 
 #[derive(Deserialize)]
