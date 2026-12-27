@@ -119,10 +119,11 @@ fn overview(store: &Store, agent: &Agent) -> String {
     if channels.is_empty() {
         text += "\nnone yet, start with general";
     }
-    text += "\n\nSeen since the server started:";
+    text += "\n\nAgents:";
     for other in store.presences() {
         let waits = if other.is_waiting { ", waits for messages" } else { "" };
-        let _ = write!(text, "\n- {}: {}{waits}", other.name, clock(other.last_seen));
+        let last = if other.last_seen == 0 { "asleep".to_owned() } else { clock(other.last_seen) };
+        let _ = write!(text, "\n- {}: {last}{waits}", other.name);
     }
     let _ = write!(text, "\n\nYour listener, for the background:\n{}", agent.listener);
     text

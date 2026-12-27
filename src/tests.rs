@@ -152,6 +152,7 @@ fn keeps_messages_and_positions_after_a_crash() {
     let store = Store::open(&folder.0).unwrap();
     assert_eq!(store.post("ann", Kind::Person, "a", "second", Some(1)).unwrap().id, 2);
     let store = Store::open(&folder.0).unwrap();
+    assert!(store.presences().iter().any(|agent| agent.name == "bob" && agent.last_seen == 0));
     let unread = store.take_unread("bob", None, 10).unwrap().messages;
     assert_eq!((unread.len(), unread[0].text.as_str(), unread[0].reply_to), (1, "second", Some(1)));
 }

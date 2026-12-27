@@ -66,11 +66,15 @@ article:hover .answer, .answer:focus { opacity: 1; }
 pre { background: var(--back); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 6px 0; overflow-x: auto; white-space: pre; font-size: 13px; }
 code { font-family: ui-monospace, monospace; font-size: .92em; }
 .empty { color: var(--soft); text-align: center; margin-top: 20vh; }
-form#write { border-top: 1px solid var(--line); padding: 12px 20px; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+form#write { position: relative; border-top: 1px solid var(--line); padding: 12px 20px; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 #write textarea { resize: none; max-height: 40vh; min-height: 42px; }
 #answering { grid-column: 1 / -1; display: flex; gap: 8px; color: var(--soft); font-size: 13px; }
 #answering span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #where { grid-column: 1 / -1; }
+#hints { position: absolute; left: 20px; bottom: calc(100% - 6px); width: min(420px, calc(100% - 40px)); max-height: 260px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .25); }
+#hints li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 5px; cursor: pointer; }
+#hints li[aria-selected=true] { background: var(--line); }
+#hints small { color: var(--soft); white-space: nowrap; }
 @media (max-width: 720px) {
   #board { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   aside { border-right: 0; border-bottom: 1px solid var(--line); padding: 8px; }
@@ -105,7 +109,8 @@ form#write { border-top: 1px solid var(--line); padding: 12px 20px; display: gri
     <form id="write">
       <div id="answering" hidden><span></span><button type="button">Cancel</button></div>
       <input id="where" aria-label="Channel" placeholder="Channel, for example general" maxlength="32" pattern="[A-Za-z0-9._\-]+">
-      <textarea id="draft" rows="1" aria-label="Message" placeholder="Write a message. @name wakes an agent, @all wakes all"></textarea>
+      <ul id="hints" role="listbox" aria-label="Names" hidden></ul>
+      <textarea id="draft" rows="1" aria-label="Message" aria-autocomplete="list" aria-controls="hints" placeholder="Write a message. @name wakes an agent, @all wakes all"></textarea>
       <button class="main">Send</button>
       <p class="problem" id="failed" role="alert" hidden></p>
     </form>
@@ -117,7 +122,7 @@ const $ = id => document.getElementById(id);
 const PAGE_SIZE = 200;
 const NEAR = 2 * 60 * 1000;
 let me = "", channel = null, reply = null, source = null, newest = 0, hasOlder = false;
-let messages = [];
+let messages = [], present = [], hints = [], chosen = 0;
 const unseen = new Map();
 
 function make(tag, className, text) {
@@ -227,16 +232,80 @@ function drawSide(state) {
   $("present").replaceChildren(...people.map(person => {
     const item = make("li", "person");
     const isNear = person.is_waiting || Date.now() - person.last_seen < NEAR;
-    const ago = Math.round((Date.now() - person.last_seen) / 60000);
-    const when = person.is_waiting ? "waits for messages" : ago < 1 ? "active now" : ago < 120 ? `${ago} min ago` : `${Math.round(ago / 60)} h ago`;
-    item.append(make("span", isNear ? "dot near" : "dot"), person.name, make("small", "", when));
+    item.append(make("span", isNear ? "dot near" : "dot"), person.name, make("small", "", stateOf(person)));
     return item;
   }));
   if (!people.length) $("present").append(make("li", "person", "None connected yet"));
 }
 
 async function refresh() {
-  drawSide(await ask("/api/state"));
+  const state = await ask("/api/state");
+  present = state.present;
+  drawSide(state);
+}
+
+function stateOf(agent) {
+  const minutes = Math.round((Date.now() - agent.last_seen) / 60000);
+  if (agent.is_waiting) return "waits for messages";
+  if (!agent.last_seen) return "asleep";
+  return minutes < 1 ? "active now" : minutes < 120 ? `${minutes} min ago` : `${Math.round(minutes / 60)} h ago`;
+}
+
+function hintedPart() {
+  const draft = $("draft");
+  if (draft.selectionStart !== draft.selectionEnd) return null;
+  return draft.value.slice(0, draft.selectionStart).match(/(?:^|[^\w.\/-])@([\w.\/-]*)$/)?.[1] ?? null;
+}
+
+function showHints() {
+  const part = hintedPart()?.toLowerCase();
+  const people = [...new Set(present.map(agent => agent.name.split("/")[0]))];
+  const all = [
+    ...present.map(agent => ({ name: agent.name, about: stateOf(agent) })),
+    ...people.map(person => ({ name: person, about: `all agents of ${person}` })),
+    { name: "all", about: "everybody" },
+  ];
+  hints = part === undefined ? [] : all.filter(hint => hint.name.toLowerCase().includes(part));
+  chosen = 0;
+  drawHints();
+}
+
+function drawHints() {
+  $("hints").hidden = !hints.length;
+  $("hints").replaceChildren(...hints.map((hint, index) => {
+    const item = make("li");
+    item.id = "hint" + index;
+    item.role = "option";
+    item.setAttribute("aria-selected", index === chosen);
+    item.append(make("span", "", "@" + hint.name), make("small", "", hint.about));
+    item.onmousedown = event => { event.preventDefault(); takeHint(hint); };
+    return item;
+  }));
+  if (hints.length) $("draft").setAttribute("aria-activedescendant", "hint" + chosen);
+  else $("draft").removeAttribute("aria-activedescendant");
+  $("hint" + chosen)?.scrollIntoView({ block: "nearest" });
+}
+
+function hideHints() {
+  hints = [];
+  drawHints();
+}
+
+function takeHint(hint) {
+  const draft = $("draft"), end = draft.selectionStart;
+  draft.setRangeText(`${hint.name} `, end - hintedPart().length, end, "end");
+  hideHints();
+}
+
+function steersHints(key) {
+  if (!hints.length) return false;
+  if (key === "ArrowDown" || key === "ArrowUp") {
+    chosen = (chosen + (key === "ArrowDown" ? 1 : hints.length - 1)) % hints.length;
+    drawHints();
+  } else if (key === "Enter" || key === "Tab") takeHint(hints[chosen]);
+  else if (key === "Escape") hideHints();
+  else return false;
+  return true;
 }
 
 async function load() {
@@ -348,8 +417,11 @@ $("write").onsubmit = async event => {
   }
 };
 
-$("draft").oninput = () => { $("draft").style.height = ""; $("draft").style.height = $("draft").scrollHeight + 2 + "px"; };
+$("draft").oninput = () => { $("draft").style.height = ""; $("draft").style.height = $("draft").scrollHeight + 2 + "px"; showHints(); };
+$("draft").onblur = hideHints;
+$("draft").onclick = showHints;
 $("draft").onkeydown = event => {
+  if (!event.isComposing && !event.shiftKey && steersHints(event.key)) { event.preventDefault(); return; }
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); $("write").requestSubmit(); }
 };
 $("answering").lastElementChild.onclick = stopReply;

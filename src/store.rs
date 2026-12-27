@@ -116,11 +116,12 @@ impl Store {
             .open(folder.join("messages.jsonl"))?;
         let messages = load(&mut file)?;
         let positions = folder.join("positions.json");
-        let read_up_to =
+        let read_up_to: HashMap<String, HashMap<String, u64>> =
             std::fs::read(&positions).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
+        let mut seen: BTreeMap<String, u64> = read_up_to.keys().map(|name| (name.clone(), 0)).collect();
+        seen.extend(messages.iter().filter(|old| old.kind == Kind::Agent).map(|old| (old.from.clone(), old.at)));
         let newest = watch::Sender::new(messages.len() as u64);
-        let inner =
-            Inner { messages, file, read_up_to, seen: BTreeMap::new(), waiting: HashMap::new(), woken: HashMap::new() };
+        let inner = Inner { messages, file, read_up_to, seen, waiting: HashMap::new(), woken: HashMap::new() };
         Ok(Self { inner: Mutex::new(inner), positions, newest })
     }
 
