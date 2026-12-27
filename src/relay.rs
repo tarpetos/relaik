@@ -6,6 +6,9 @@ use serde::Deserialize;
 use std::fmt::{self, Display, Formatter};
 use std::io;
 use std::path::Path;
+use std::sync::Arc;
+use tokio::sync::Mutex;
+use tokio::task::{spawn, spawn_blocking};
 
 const LONGEST_TEXT: usize = 32 * 1024;
 
@@ -14,6 +17,7 @@ pub struct Relay {
     pub people: People,
     pub images: Images,
     pub files: Files,
+    removal: Mutex<()>,
 }
 
 #[derive(Deserialize)]
@@ -67,6 +71,7 @@ impl Relay {
             people: People::open(folder),
             images: Images::open(folder),
             files: Files::open(folder),
+            removal: Mutex::new(()),
         })
     }
 
@@ -77,7 +82,13 @@ impl Relay {
         self.store.post(from, kind, channel, text, draft.reply_to, extras).map_err(Refusal::Broken)
     }
 
-    pub fn remove_channel(&self, channel: &str, by: &str) -> io::Result<bool> {
-        self.store.remove_channel(channel, by, &self.images, &self.files)
+    pub async fn remove_channel(self: Arc<Self>, channel: String, by: String) -> io::Result<bool> {
+        let removal = spawn(async move {
+            let _alone = self.removal.lock().await;
+            let relay = self.clone();
+            let Some(split) = spawn_blocking(move || relay.store.split(&channel)).await?? else { return Ok(false) };
+            self.store.remove(split, &by, &self.images, &self.files).map(|()| true)
+        });
+        removal.await?
     }
 }

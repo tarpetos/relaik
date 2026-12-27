@@ -1,10 +1,10 @@
-use crate::disk::{BACKUPS, write_private};
+use crate::disk::{BACKUPS, create_private, write_private};
 use crate::files::{self, Attachment, Files};
 use crate::images::{Image, Images};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, BufRead, BufReader, Seek, SeekFrom, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,8 +16,10 @@ use tokio::time::{Instant, timeout_at};
 const FIRST_LOOK: usize = 20;
 const ALL: &str = "*";
 const MESSAGES: &str = "messages.jsonl";
+const UNFINISHED: &str = "messages.unfinished";
 const WAKES: usize = 30;
 const HOUR: u64 = 3_600_000;
+const GAP: &[u8] = b"null\n";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -90,6 +92,15 @@ pub enum Part {
     Newest,
     Before(u64),
     After(u64),
+}
+
+pub struct Split {
+    channel: String,
+    backup: PathBuf,
+    kept: File,
+    gone: File,
+    count: usize,
+    end: u64,
 }
 
 struct Inner {
@@ -175,13 +186,30 @@ fn open_messages(folder: &Path) -> io::Result<File> {
     options.read(true).write(true).create(true).truncate(false).mode(0o600).open(folder.join(MESSAGES))
 }
 
-fn lines<'a>(messages: impl IntoIterator<Item = &'a Option<Message>>) -> io::Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    for message in messages {
-        serde_json::to_writer(&mut bytes, message)?;
-        bytes.push(b'\n');
+fn gone_from(messages: &[Option<Message>], channel: &str) -> Vec<bool> {
+    messages.iter().map(|message| message.as_ref().is_some_and(|message| message.channel == channel)).collect()
+}
+
+impl Split {
+    fn take(&mut self, lines: impl Read, messages: &[bool]) -> io::Result<()> {
+        let mut lines = BufReader::new(lines);
+        let (mut kept, mut gone) = (BufWriter::new(&self.kept), BufWriter::new(&self.gone));
+        let mut line = Vec::new();
+        for &is_gone in messages {
+            line.clear();
+            lines.read_until(b'\n', &mut line)?;
+            if is_gone { &mut gone } else { &mut kept }.write_all(&line)?;
+            if is_gone {
+                kept.write_all(GAP)?;
+            }
+            self.end += line.len() as u64;
+        }
+        self.count += messages.len();
+        kept.flush()?;
+        gone.flush()?;
+        self.kept.sync_data()?;
+        self.gone.sync_data()
     }
-    Ok(bytes)
 }
 
 impl Message {
@@ -313,43 +341,66 @@ impl Store {
         Ok(message)
     }
 
-    pub fn remove_channel(&self, channel: &str, by: &str, images: &Images, files: &Files) -> io::Result<bool> {
-        let mut inner = self.inner.lock().unwrap();
-        let is_gone = |message: &&Option<Message>| message.as_ref().is_some_and(|message| message.channel == channel);
-        let gone: Vec<_> = inner.messages.iter().filter(is_gone).cloned().collect();
-        if gone.is_empty() {
-            return Ok(false);
+    pub fn split(&self, channel: &str) -> io::Result<Option<Split>> {
+        let (messages, end) = {
+            let mut inner = self.inner.lock().unwrap();
+            (gone_from(&inner.messages, channel), inner.file.stream_position()?)
+        };
+        if !messages.contains(&true) {
+            return Ok(None);
         }
-        let kept: Vec<_> =
-            inner.messages.iter().map(|message| message.clone().filter(|message| message.channel != channel)).collect();
         let backup = self.folder.join(BACKUPS).join(format!("{channel}-{}", now()));
         fs::create_dir_all(&backup)?;
-        write_private(&backup.join(MESSAGES), &lines(&gone)?)?;
-        write_private(&self.folder.join(MESSAGES), &lines(&kept)?)?;
-        inner.file = open_messages(&self.folder)?;
-        inner.file.seek(SeekFrom::End(0))?;
-        inner.messages = kept;
-        inner.removals.push(Removal { channel: channel.to_owned(), by: by.to_owned() });
-        let images_of = |messages: &[Option<Message>]| -> HashSet<String> {
-            messages.iter().flatten().flat_map(|message| &message.images).map(|image| image.id.clone()).collect()
+        let mut split = Split {
+            channel: channel.to_owned(),
+            kept: create_private(&self.folder.join(UNFINISHED))?,
+            gone: create_private(&backup.join(MESSAGES))?,
+            backup,
+            count: 0,
+            end: 0,
         };
-        for id in images_of(&gone).difference(&images_of(&inner.messages)) {
-            let _ = fs::rename(images.path(id), backup.join(id));
+        split.take(File::open(self.folder.join(MESSAGES))?.take(end), &messages)?;
+        Ok(Some(split))
+    }
+
+    pub fn remove(&self, mut split: Split, by: &str, images: &Images, files: &Files) -> io::Result<()> {
+        let mut inner = self.inner.lock().unwrap();
+        let later = gone_from(&inner.messages[split.count..], &split.channel);
+        let mut lines = File::open(self.folder.join(MESSAGES))?;
+        lines.seek(SeekFrom::Start(split.end))?;
+        split.take(lines, &later)?;
+        fs::rename(self.folder.join(UNFINISHED), self.folder.join(MESSAGES))?;
+        let Split { channel, backup, kept, .. } = split;
+        inner.file = kept;
+        let (mut lost_images, mut lost_files) = (HashSet::new(), HashSet::new());
+        for place in &mut inner.messages {
+            if let Some(message) = place.take_if(|message| message.channel == channel) {
+                lost_images.extend(message.images.into_iter().map(|image| image.id));
+                lost_files.extend(message.files.into_iter().map(|file| file.id));
+            }
         }
-        let files_of = |messages: &[Option<Message>]| -> HashSet<String> {
-            messages.iter().flatten().flat_map(|message| &message.files).map(|file| file.id.clone()).collect()
-        };
-        let lost: Vec<_> = files_of(&gone).difference(&files_of(&inner.messages)).cloned().collect();
-        if !lost.is_empty() {
+        for message in inner.messages.iter().flatten() {
+            for image in &message.images {
+                lost_images.remove(&image.id);
+            }
+            for file in &message.files {
+                lost_files.remove(&file.id);
+            }
+        }
+        for id in lost_images {
+            let _ = fs::rename(images.path(&id), backup.join(id));
+        }
+        if !lost_files.is_empty() {
             fs::create_dir_all(backup.join(files::FOLDER))?;
         }
-        for id in lost {
-            let _ = fs::rename(files.path(&id), backup.join(files::FOLDER).join(&id));
+        for id in lost_files {
+            let _ = fs::rename(files.path(&id), backup.join(files::FOLDER).join(id));
         }
+        inner.removals.push(Removal { channel, by: by.to_owned() });
         let newest = inner.messages.len() as u64;
         drop(inner);
         self.newest.send_replace(newest);
-        Ok(true)
+        Ok(())
     }
 
     pub fn removals(&self) -> usize {

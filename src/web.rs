@@ -160,7 +160,7 @@ async fn remove(
     if headers.contains_key(AUTHORIZATION) {
         return Err((StatusCode::FORBIDDEN, "Only people remove channels, on the page".into()));
     }
-    match relay.remove_channel(&channel, &name) {
+    match relay.remove_channel(channel, name).await {
         Ok(true) => Ok(Json(json!({}))),
         Ok(false) => Err((StatusCode::NOT_FOUND, "There is no such channel".into())),
         Err(error) => Err(broken(error)),

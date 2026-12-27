@@ -178,8 +178,35 @@ fn somebody_new_sees_what_removal_left() {
     store.post("ann", Kind::Person, "kept", "first", None, Extras::default()).unwrap();
     (0..30).for_each(|_| drop(store.post("ann", Kind::Person, "noise", "x", None, Extras::default()).unwrap()));
     assert_eq!(store.take_unread("bob", None, 100).unwrap().messages.len(), 20);
-    assert!(store.remove_channel("noise", "ann", &Images::open(&folder.0), &Files::open(&folder.0)).unwrap());
+    let split = store.split("noise").unwrap().unwrap();
+    store.remove(split, "ann", &Images::open(&folder.0), &Files::open(&folder.0)).unwrap();
     assert_eq!(store.take_unread("eve", None, 100).unwrap().messages[0].text, "first");
+}
+
+#[test]
+fn removal_keeps_messages_that_come_meanwhile() {
+    let folder = Folder::new();
+    let store = Store::open(&folder.0).unwrap();
+    let post = |channel, text| store.post("ann", Kind::Person, channel, text, None, Extras::default()).unwrap().id;
+    for (channel, text) in [("kept", "first"), ("old", "second")] {
+        post(channel, text);
+    }
+    assert!(store.split("unknown").unwrap().is_none());
+    let split = store.split("old").unwrap().unwrap();
+    for (channel, text) in [("kept", "third"), ("old", "fourth")] {
+        post(channel, text);
+    }
+    store.remove(split, "ann", &Images::open(&folder.0), &Files::open(&folder.0)).unwrap();
+    assert_eq!(post("kept", "fifth"), 5);
+    let texts = |store: &Store| {
+        store.history(None, Part::Newest, 10, "").iter().map(|message| message.text.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(texts(&store), ["first", "third", "fifth"]);
+    assert_eq!(texts(&Store::open(&folder.0).unwrap()), ["first", "third", "fifth"]);
+    let backup = fs::read_dir(folder.0.join("removed")).unwrap().next().unwrap().unwrap().path();
+    let backup = fs::read_to_string(backup.join("messages.jsonl")).unwrap();
+    assert_eq!(backup.lines().count(), 2);
+    assert!(backup.contains("second") && backup.contains("fourth"));
 }
 
 #[test]
