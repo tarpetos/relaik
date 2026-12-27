@@ -1,12 +1,13 @@
+use crate::files::{Attachment, Files};
 use crate::images::{self, Image, Images};
 use crate::mcp::{self, Agent};
 use crate::people::{People, is_name};
-use crate::store::{Kind, Message, Store};
-use axum::body::Bytes;
+use crate::store::{Extras, Kind, Message, Store};
+use axum::body::{Body, Bytes};
 use axum::extract::{DefaultBodyLimit, FromRequestParts, Path, Query, State};
 use axum::http::header::{
-    AUTHORIZATION, CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, COOKIE, HOST, SET_COOKIE,
-    X_CONTENT_TYPE_OPTIONS,
+    AUTHORIZATION, CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_SECURITY_POLICY, CONTENT_TYPE, COOKIE,
+    HOST, SET_COOKIE, X_CONTENT_TYPE_OPTIONS,
 };
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
@@ -14,7 +15,7 @@ use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use futures_util::stream;
+use futures_util::{StreamExt, stream};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::convert::Infallible;
@@ -26,6 +27,8 @@ const COOKIE_SECONDS: u32 = 180 * 24 * 3600;
 const LARGEST_BODY: usize = 128 * 1024;
 /// Shorter than the time after which proxies give up.
 const LISTENS: Duration = Duration::from_secs(90);
+/// How soon an open page connects again.
+const RETURNS: Duration = Duration::from_millis(500);
 const PAGE: &str = include_str!("page.html");
 const RULES: &str = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; \
     img-src 'self' blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -34,6 +37,7 @@ pub struct Relay {
     pub store: Store,
     pub people: People,
     pub images: Images,
+    pub files: Files,
 }
 
 type Shared = State<Arc<Relay>>;
@@ -127,13 +131,18 @@ struct Draft {
     reply_to: Option<u64>,
     #[serde(default)]
     images: Vec<Image>,
+    #[serde(default)]
+    files: Vec<Attachment>,
 }
 
 async fn write(State(relay): Shared, Owner(name): Owner, Json(draft): Json<Draft>) -> Result<Json<Message>, Failure> {
     let channel = mcp::checked_channel(&draft.channel).map_err(wrong)?;
-    let images = relay.images.check(draft.images).map_err(wrong)?;
-    let text = mcp::checked_text(&draft.text, !images.is_empty()).map_err(wrong)?;
-    let posted = relay.store.post(&name, Kind::Person, channel, text, draft.reply_to, images);
+    let extras = Extras {
+        images: relay.images.check(draft.images).map_err(wrong)?,
+        files: relay.files.check(draft.files).map_err(wrong)?,
+    };
+    let text = mcp::checked_text(&draft.text, !extras.is_empty()).map_err(wrong)?;
+    let posted = relay.store.post(&name, Kind::Person, channel, text, draft.reply_to, extras);
     posted.map(Json).map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))
 }
 
@@ -147,7 +156,7 @@ async fn remove(
     if headers.contains_key(AUTHORIZATION) {
         return Err((StatusCode::FORBIDDEN, "Only people remove channels, on the page".into()));
     }
-    match relay.store.remove_channel(&channel, &name, &relay.images) {
+    match relay.store.remove_channel(&channel, &name, &relay.images, &relay.files) {
         Ok(true) => Ok(Json(json!({}))),
         Ok(false) => Err((StatusCode::NOT_FOUND, "There is no such channel".into())),
         Err(error) => Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string())),
@@ -180,6 +189,33 @@ async fn image(State(relay): Shared, _: Guest, Path(id): Path<String>) -> Result
     Ok((headers, bytes))
 }
 
+async fn upload_file(
+    State(relay): Shared,
+    _: Guest,
+    Query(upload): Query<Upload>,
+    headers: HeaderMap,
+    body: Body,
+) -> Result<Json<Attachment>, Failure> {
+    let size = headers.get(CONTENT_LENGTH).and_then(|size| size.to_str().ok()?.parse().ok()).unwrap_or(0);
+    let refused = |problem| (StatusCode::PAYLOAD_TOO_LARGE, problem);
+    relay.files.check_size(size).map_err(refused)?;
+    relay.files.save(&upload.name, body.into_data_stream()).await.map(Json).map_err(wrong)
+}
+
+/// Always a download: a browser never opens a file of somebody else as a page.
+async fn file(State(relay): Shared, _: Guest, Path(id): Path<String>) -> Result<impl IntoResponse, Failure> {
+    let (size, pieces) = relay.files.load(&id).ok_or((StatusCode::NOT_FOUND, "There is no such file".to_owned()))?;
+    let headers = [
+        (CONTENT_TYPE, "application/octet-stream".to_owned()),
+        (CONTENT_LENGTH, size.to_string()),
+        (CONTENT_DISPOSITION, "attachment".to_owned()),
+        (X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
+        (CONTENT_SECURITY_POLICY, "default-src 'none'; sandbox".to_owned()),
+        (CACHE_CONTROL, "private, max-age=31536000, immutable".to_owned()),
+    ];
+    Ok((headers, Body::from_stream(pieces)))
+}
+
 #[derive(Deserialize)]
 struct Since {
     after: u64,
@@ -193,6 +229,9 @@ async fn events(State(relay): Shared, _: Owner, headers: HeaderMap, Query(since)
     let events = stream::unfold(start, |(mut newest, after, removals, relay, token)| async move {
         loop {
             newest.borrow_and_update();
+            if relay.store.is_closing() {
+                return None;
+            }
             if let Some(removal) = relay.store.removal(removals) {
                 relay.people.owner_of(&token)?;
                 let event = Event::default().event("removed").json_data(&removal).ok()?;
@@ -207,6 +246,8 @@ async fn events(State(relay): Shared, _: Owner, headers: HeaderMap, Query(since)
             newest.changed().await.ok()?;
         }
     });
+    let hurry = Event::default().retry(RETURNS);
+    let events = stream::iter([Ok(hurry)]).chain(events);
     ([("x-accel-buffering", "no")], Sse::new(events).keep_alive(KeepAlive::default()))
 }
 
@@ -293,6 +334,8 @@ pub fn router(relay: Arc<Relay>) -> Router {
         .route("/api/events", get(events))
         .route("/images", post(upload).layer(DefaultBodyLimit::max(images::LARGEST)))
         .route("/images/{id}", get(image))
+        .route("/files", post(upload_file).put(upload_file))
+        .route("/files/{id}", get(file))
         .route("/mcp", post(mcp))
         .route("/wait", get(wait))
         .layer(DefaultBodyLimit::max(LARGEST_BODY))

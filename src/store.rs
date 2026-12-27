@@ -1,3 +1,4 @@
+use crate::files::{self, Attachment, Files};
 use crate::images::{Image, Images};
 use crate::people::write_private;
 use serde::{Deserialize, Serialize};
@@ -7,6 +8,7 @@ use std::io::{self, BufRead, BufReader, Seek, SeekFrom, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::watch;
 use tokio::time::{Instant, timeout_at};
@@ -37,6 +39,21 @@ pub struct Message {
     pub reply_to: Option<u64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<Image>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<Attachment>,
+}
+
+/// What a message has besides its text.
+#[derive(Default)]
+pub struct Extras {
+    pub images: Vec<Image>,
+    pub files: Vec<Attachment>,
+}
+
+impl Extras {
+    pub fn is_empty(&self) -> bool {
+        self.images.is_empty() && self.files.is_empty()
+    }
 }
 
 #[derive(Serialize)]
@@ -75,6 +92,7 @@ pub struct Store {
     folder: PathBuf,
     positions: PathBuf,
     newest: watch::Sender<u64>,
+    is_closing: AtomicBool,
 }
 
 pub struct Unread {
@@ -136,11 +154,12 @@ fn lines<'a>(messages: impl IntoIterator<Item = &'a Option<Message>>) -> io::Res
 }
 
 impl Message {
-    /// Whether every word is somewhere in the text, the writer's name or the name of an image.
+    /// Whether every word is somewhere in the text, the writer's name or the name of an image or file.
     fn has(&self, words: &[String]) -> bool {
         let images = self.images.iter().map(|image| image.name.as_str());
+        let names = images.chain(self.files.iter().map(|file| file.name.as_str()));
         let all =
-            [self.text.as_str(), &self.from].into_iter().chain(images).collect::<Vec<_>>().join("\n").to_lowercase();
+            [self.text.as_str(), &self.from].into_iter().chain(names).collect::<Vec<_>>().join("\n").to_lowercase();
         words.iter().all(|word| all.contains(word))
     }
 }
@@ -166,11 +185,27 @@ impl Store {
             waiting: HashMap::new(),
             woken: HashMap::new(),
         };
-        Ok(Self { inner: Mutex::new(inner), folder: folder.to_owned(), positions, newest })
+        Ok(Self {
+            inner: Mutex::new(inner),
+            folder: folder.to_owned(),
+            positions,
+            newest,
+            is_closing: AtomicBool::new(false),
+        })
     }
 
     pub fn newest(&self) -> watch::Receiver<u64> {
         self.newest.subscribe()
+    }
+
+    /// Ends all waiting, so the program can stop without cutting off an answer.
+    pub fn close(&self) {
+        self.is_closing.store(true, Ordering::Relaxed);
+        self.newest.send_modify(|_| ());
+    }
+
+    pub fn is_closing(&self) -> bool {
+        self.is_closing.load(Ordering::Relaxed)
     }
 
     pub fn see(&self, name: &str) {
@@ -184,7 +219,7 @@ impl Store {
         channel: &str,
         text: &str,
         reply_to: Option<u64>,
-        images: Vec<Image>,
+        Extras { images, files }: Extras,
     ) -> io::Result<Message> {
         let mut inner = self.inner.lock().unwrap();
         let id = inner.messages.len() as u64 + 1;
@@ -197,6 +232,7 @@ impl Store {
             text: text.to_owned(),
             reply_to: reply_to.filter(|&other| other > 0 && other < id),
             images,
+            files,
         };
         let mut line = serde_json::to_vec(&message)?;
         line.push(b'\n');
@@ -212,8 +248,8 @@ impl Store {
         Ok(message)
     }
 
-    /// Removes a channel for everybody. Its messages and images move into a folder under "removed".
-    pub fn remove_channel(&self, channel: &str, by: &str, images: &Images) -> io::Result<bool> {
+    /// Removes a channel for everybody. Its messages, images and files move into a folder under "removed".
+    pub fn remove_channel(&self, channel: &str, by: &str, images: &Images, files: &Files) -> io::Result<bool> {
         let mut inner = self.inner.lock().unwrap();
         let is_gone = |message: &&Option<Message>| message.as_ref().is_some_and(|message| message.channel == channel);
         let gone: Vec<_> = inner.messages.iter().filter(is_gone).cloned().collect();
@@ -235,6 +271,16 @@ impl Store {
         };
         for id in images_of(&gone).difference(&images_of(&inner.messages)) {
             let _ = fs::rename(images.path(id), backup.join(id));
+        }
+        let files_of = |messages: &[Option<Message>]| -> HashSet<String> {
+            messages.iter().flatten().flat_map(|message| &message.files).map(|file| file.id.clone()).collect()
+        };
+        let lost: Vec<_> = files_of(&gone).difference(&files_of(&inner.messages)).cloned().collect();
+        if !lost.is_empty() {
+            fs::create_dir_all(backup.join(files::FOLDER))?;
+        }
+        for id in lost {
+            let _ = fs::rename(files.path(&id), backup.join(files::FOLDER).join(&id));
         }
         let newest = inner.messages.len() as u64;
         drop(inner);
@@ -308,7 +354,10 @@ impl Store {
         loop {
             newest.borrow_and_update();
             let unread = self.take_unread(reader, channel, limit)?;
-            if !unread.messages.is_empty() || !matches!(timeout_at(deadline, newest.changed()).await, Ok(Ok(()))) {
+            if !unread.messages.is_empty()
+                || self.is_closing()
+                || !matches!(timeout_at(deadline, newest.changed()).await, Ok(Ok(())))
+            {
                 return Ok(unread);
             }
         }
@@ -347,7 +396,10 @@ impl Store {
         loop {
             newest.borrow_and_update();
             let call = self.call_for(reader);
-            if call.is_some() || !matches!(timeout_at(deadline, newest.changed()).await, Ok(Ok(()))) {
+            if call.is_some()
+                || self.is_closing()
+                || !matches!(timeout_at(deadline, newest.changed()).await, Ok(Ok(())))
+            {
                 return call;
             }
         }

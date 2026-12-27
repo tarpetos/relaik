@@ -116,13 +116,14 @@ aside .brand { padding: 0 10px; }
 .face.bot { border-radius: 30%; background: var(--card); color: var(--person); border: 1.5px solid color-mix(in oklab, var(--person), transparent 45%); }
 .face .icon { width: 68%; height: 68%; }
 
-main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; position: relative; }
+main { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); min-width: 0; min-height: 0; position: relative; }
 header { display: flex; align-items: center; gap: 10px; padding: 0 24px; min-height: 57px; border-bottom: 1px solid var(--line); }
 header h1 { display: flex; align-items: center; gap: 8px; font-size: 17px; min-width: 0; }
 header h1 .icon { color: var(--soft); }
 header h1 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #total { color: var(--soft); font-size: 14px; white-space: nowrap; }
-#link { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--bad); }
+#link { margin-left: auto; min-width: 0; display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--bad); }
+#link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #link:empty { display: none; }
 #find { margin-left: auto; margin-right: -8px; }
 #link:not(:empty) + #find { margin-left: 0; }
@@ -161,7 +162,7 @@ header h1 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 .group > .face { grid-area: face; --size: 34px; margin-top: 3px; }
 .group > .face.bot .icon { width: 60%; height: 60%; stroke-width: 1.9; }
 .head { grid-area: head; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 14px; line-height: 1.4; }
-.stack { grid-area: stack; display: grid; gap: 4px; justify-items: start; }
+.stack { grid-area: stack; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; justify-items: start; }
 .ours { grid-template: "head face" auto "stack face" auto / minmax(0, 1fr) 34px; }
 .ours .head { justify-content: flex-end; }
 .ours .stack { justify-items: end; }
@@ -227,6 +228,15 @@ tr > :last-child { padding-right: 0; }
 .picture img { display: block; width: auto; height: auto; max-width: 100%; max-height: 340px; }
 .pictures:has(.picture + .picture) .picture { flex: 1 1 220px; }
 .pictures:has(.picture + .picture) img { width: 100%; }
+.papers { display: grid; justify-items: start; gap: 6px; margin: 2px 0 0; }
+:is(.words, .pictures) + .papers { margin-top: 9px; }
+.paper { display: flex; align-items: center; gap: 10px; max-width: 100%; padding: 8px 12px 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--well); color: var(--text); text-decoration: none; }
+.paper:hover { border-color: var(--edge); }
+.paper .icon { color: var(--soft); }
+.paper:hover .icon:last-child { color: var(--mark); }
+.paper span, #pending .kept span { min-width: 0; display: grid; line-height: 1.35; }
+.paper b, #pending .kept b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.paper small, #pending .kept small { color: var(--soft); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .empty { color: var(--soft); text-align: center; padding: 18vh 20px 0; }
 
 #end span:empty { display: none; }
@@ -252,6 +262,8 @@ tr > :last-child { padding-right: 0; }
 #pending { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 14px 6px; }
 #pending li { position: relative; }
 #pending img { display: block; height: 72px; width: auto; max-width: 150px; min-width: 48px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+#pending .kept { display: flex; align-items: center; gap: 9px; min-width: 0; max-width: 260px; height: 72px; padding: 0 14px 0 11px; border: 1px solid var(--line); border-radius: 8px; background: linear-gradient(to right, var(--tint) var(--sent, 0%), var(--well) var(--sent, 0%)); }
+#pending .kept > .icon { width: 20px; height: 20px; stroke-width: 1.75; color: var(--soft); }
 #pending button { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--text); color: var(--back); }
 #pending .icon { width: 13px; height: 13px; stroke-width: 2.4; }
 #failed { max-width: 1080px; margin: 0 auto; padding: 0 4px 8px; font-size: 14px; }
@@ -294,7 +306,7 @@ tr > :last-child { padding-right: 0; }
 @media (prefers-reduced-motion: no-preference) {
   article.arrives { animation: arrive .18s ease-out; }
   @keyframes arrive { from { opacity: 0; transform: translateY(5px); } }
-  aside { transition: transform .18s ease-out, visibility .18s; }
+  .glides aside { transition: transform .18s ease-out, visibility .18s; }
   button, .result { transition: background-color .12s, color .12s, box-shadow .12s, transform .12s; }
   .block button:active, .tool:active, button.main:active { transform: scale(.94); }
   .block button.done .icon { stroke-dasharray: 24; animation: write .32s ease-out both, pop .32s ease-out; }
@@ -317,7 +329,9 @@ tr > :last-child { padding-right: 0; }
   #channels li:has(.tool) .new { visibility: visible; margin-right: 28px; }
   .heading .tool, #channels .tool { width: 36px; height: 36px; }
   header { padding: 0 12px; min-height: 52px; gap: 6px; }
-  #link { font-size: 13px; line-height: 1.25; }
+  #link { font-size: 13px; }
+  #link:not(:empty) { flex: 1 0 auto; justify-content: flex-end; }
+  header:has(#link:not(:empty)) #total { display: none; }
   #total { margin-left: 4px; }
   #list { padding: 4px 10px 14px; scrollbar-gutter: auto; }
   .group { grid-template: "face head" auto "stack stack" auto / 24px minmax(0, 1fr); column-gap: 8px; }
@@ -357,6 +371,9 @@ tr > :last-child { padding-right: 0; }
   <symbol id="i-leave" viewBox="0 0 24 24"><path d="M10 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20H10M15.5 8l4 4-4 4M19 12H10"/></symbol>
   <symbol id="i-answer" viewBox="0 0 24 24"><path d="m9 14-5-5 5-5M4 9h10a6 6 0 0 1 6 6v4"/></symbol>
   <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="9.8" r="1.6"/><path d="m3.8 17.5 5-4.6 3.6 3.2 3.4-3.6 5 4.8"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="m20 11.500-8.200 8.200a5.200 5.200 0 0 1-7.400-7.400l8.500-8.500a3.500 3.500 0 0 1 4.950 4.950l-8.500 8.500a1.750 1.750 0 0 1-2.500-2.500l7.800-7.800"/></symbol>
+  <symbol id="i-paper" viewBox="0 0 24 24"><path d="M13.500 3.500H7A2.500 2.500 0 0 0 4.500 6v12A2.500 2.500 0 0 0 7 20.500h10a2.500 2.500 0 0 0 2.500-2.500V9.500zM13.500 3.500v6h6"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M20.5 3.5 3.5 10l7 3.5 3.5 7zM20.5 3.5l-10 10"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
@@ -421,16 +438,16 @@ tr > :last-child { padding-right: 0; }
         <div id="answering" hidden><svg class="icon"><use href="#i-answer"/></svg><span></span><button type="button" class="tool" aria-label="Cancel the answer" title="Cancel"><svg class="icon"><use href="#i-close"/></svg></button></div>
         <label id="to">Channel<input id="where" list="known" placeholder="general" maxlength="32" pattern="[A-Za-z0-9._\-]+" autocomplete="off"></label>
         <datalist id="known"></datalist>
-        <ul id="pending" aria-label="Images to send" hidden></ul>
+        <ul id="pending" aria-label="Images and files to send" hidden></ul>
         <div class="row">
-          <button type="button" class="tool" id="attach" aria-label="Add an image" title="Add an image. You can also paste or drop one"><svg class="icon"><use href="#i-image"/></svg></button>
+          <button type="button" class="tool" id="attach" aria-label="Add images or files" title="Add images or files. You can also paste or drop them"><svg class="icon"><use href="#i-clip"/></svg></button>
           <textarea id="draft" rows="1" aria-label="Message" aria-autocomplete="list" aria-controls="hints" placeholder="Write, @ calls an agent"></textarea>
           <button class="main" id="send" aria-label="Send" title="Enter sends, Shift+Enter starts a new line"><svg class="icon"><use href="#i-send"/></svg><span>Send</span></button>
         </div>
-        <input id="files" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+        <input id="files" type="file" multiple hidden>
       </div>
     </form>
-    <div id="drop" hidden><svg class="icon"><use href="#i-image"/></svg>Drop the image to add it</div>
+    <div id="drop" hidden><svg class="icon"><use href="#i-clip"/></svg>Drop the files to add them</div>
   </main>
 </div>
 
@@ -456,13 +473,20 @@ tr > :last-child { padding-right: 0; }
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const PAGE_SIZE = 200;
+const PAGE_SIZE = 60;
+const JUMP_SIZE = 500;
+const NEAR_TOP = 800;
 const NEAR = 2 * 60 * 1000;
 const TOGETHER = 10 * 60 * 1000;
 const AT_END = 4;
 const FAR = 120;
 const LARGEST_IMAGE = 5 * 1024 * 1024;
 const MOST_IMAGES = 4;
+const LARGEST_FILE = 512 * 1024 * 1024;
+const MOST_FILES = 10;
+const LOST_AFTER = 2500;
+const SLEPT = 30 * 1000;
+const GLIDE = 250;
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const PEOPLE_COLORS = 6;
 const LONGEST_NAME = 32;
@@ -476,6 +500,7 @@ let tail = null, follows = true, lastTop = 0, waiting = 0, firstNew = null, isSe
 const unseen = new Map(), unmade = new Set();
 let seeksAll = false, seeking = 0, seekTimer = 0, noticeTimer = 0, menuFrom = null;
 let channels = [], removing = null, late = [], wasLost = false, loaded;
+let lostTimer = 0, glideTimer = 0, olderLoad = null, hiddenAt = 0, lastSize = "";
 
 function make(tag, className, ...content) {
   const node = document.createElement(tag);
@@ -504,12 +529,32 @@ function iconButton(className, name, label, action) {
 }
 
 async function ask(path, body, method = "POST") {
-  const isFile = body instanceof Blob;
-  const options = body && { method, headers: { "content-type": isFile ? body.type : "application/json" }, body: isFile ? body : JSON.stringify(body) };
+  const options = body && { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
   const answer = await fetch(path, options);
   if (answer.status === 401 && path !== "/api/login") { showLogin(); throw new Error("Enter your token again"); }
   if (!answer.ok) throw new Error(await answer.text());
   return answer.headers.get("content-type")?.includes("json") ? answer.json() : null;
+}
+
+/** Uploads a file. fetch cannot tell how much has been sent, the older way can. */
+function upload(path, file, onProgress) {
+  return new Promise((done, fail) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", `${path}?${new URLSearchParams({ name: file.name || "file" })}`);
+    request.upload.onprogress = event => { if (event.lengthComputable) onProgress(event.loaded / event.total); };
+    request.onload = () => {
+      if (request.status === 200) return done(JSON.parse(request.responseText));
+      if (request.status === 401) showLogin();
+      fail(new Error(request.status === 401 ? "Enter your token again" : request.responseText));
+    };
+    request.onerror = () => fail(new Error("The connection broke off"));
+    request.send(file);
+  });
+}
+
+function sizeText(size) {
+  if (size < 1024) return `${size} bytes`;
+  return size < 1048576 ? `${Math.round(size / 1024)} KB` : `${(size / 1048576).toFixed(1)} MB`;
 }
 
 const personOf = name => name.split("/")[0];
@@ -659,7 +704,7 @@ function briefOf(message) {
     const lines = part.split("\n").filter(line => !/^\s*\|[\s|:-]+\|\s*$/.test(line));
     return phrase(lines.map(line => line.replace(/^\s*(?:#{1,4}|[-*•])\s+/, "").replace(/^\s*\||\|\s*$/g, "").replace(/\s*\|\s*/g, ", ").trim()).join(" "), true);
   });
-  return message.text ? nodes : [message.images?.length ? "Image" : ""];
+  return message.text ? nodes : [message.files?.length ? message.files[0].name : message.images?.length ? "Image" : ""];
 }
 
 function plainOf(text) {
@@ -692,13 +737,22 @@ function draw(message) {
       return button;
     })));
   }
+  if (message.files?.length) {
+    card.append(make("div", "papers", ...message.files.map(file => {
+      const link = make("a", "paper", icon("paper"), make("span", "", make("b", "", file.name), make("small", "", sizeText(file.size))), icon("save"));
+      link.href = "/files/" + file.id;
+      link.download = file.name;
+      link.title = "Download " + file.name;
+      return link;
+    })));
+  }
   const time = new Date(message.at);
   const clock = make("time", "", time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
   clock.dateTime = time.toISOString();
   clock.title = time.toLocaleString();
   const facts = make("span", "facts", clock, "#" + message.id, iconButton("answer", "answer", "Answer", () => startReply(message)));
   const last = words.lastElementChild;
-  (last?.matches("p") && !message.images?.length ? last : card).append(facts);
+  (last?.matches("p") && !message.images?.length && !message.files?.length ? last : card).append(facts);
   return card;
 }
 
@@ -759,8 +813,12 @@ function drawEnd() {
   button.title = "Go to the end";
 }
 
+const sizeOfList = () => `${$("list").scrollHeight} ${$("list").clientHeight} ${$("list").clientWidth}`;
+
+/** Keeps the end in view after a change of the size. The scrolling that such a change causes is not the reader's. */
 function stay() {
   if (follows) $("list").scrollTop = $("list").scrollHeight;
+  lastSize = sizeOfList();
   lastTop = $("list").scrollTop;
   $("write").style.setProperty("--bar", $("list").offsetWidth - $("list").clientWidth + "px");
   drawEnd();
@@ -775,24 +833,28 @@ function goToEnd(isSmooth) {
     list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
   } else list.scrollTop = list.scrollHeight;
   lastTop = list.scrollTop;
+  lastSize = sizeOfList();
   drawEnd();
 }
 
 function onScroll() {
+  if (sizeOfList() !== lastSize) return stay();
   const top = $("list").scrollTop;
   if (leftBelow() <= AT_END) {
     follows = true;
     waiting = 0;
   } else if (top < lastTop) follows = false;
   lastTop = top;
+  if (top < NEAR_TOP && hasOlder && !follows) loadOlder().catch(complain);
   drawEnd();
 }
 
 async function jump(id) {
-  while (!$("m" + id) && hasOlder) await loadOlder().catch(() => { hasOlder = false; });
+  while (!$("m" + id) && hasOlder) await loadOlder(JUMP_SIZE).catch(() => { hasOlder = false; });
   const card = $("m" + id);
   if (!card) return;
   follows = false;
+  stay();
   card.scrollIntoView({ block: "center" });
   onScroll();
   card.classList.add("shown");
@@ -840,7 +902,7 @@ async function seek() {
 function resultOf(message, wanted) {
   const words = wanted.split(/\s+/).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).sort((a, b) => b.length - a.length);
   const pattern = new RegExp(`(${words.join("|")})`, "giu");
-  const text = [plainOf(message.text), ...(message.images ?? []).map(image => `[${image.name}]`)].join(" ").trim();
+  const text = [plainOf(message.text), ...[...message.images ?? [], ...message.files ?? []].map(file => `[${file.name}]`)].join(" ").trim();
   const first = Math.max(0, text.search(pattern)), start = first > SHOWN_BEFORE ? text.lastIndexOf(" ", first - SHOWN_BEFORE) + 1 : 0;
   const parts = text.slice(start, start + SHOWN_TEXT).split(pattern).map((part, index) => index % 2 ? make("mark", "", part) : part);
   const time = new Date(message.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
@@ -977,7 +1039,7 @@ function mention(name) {
 function menuFor(target) {
   const selection = getSelection(), chosenText = selection.isCollapsed || !$("board").contains(selection.anchorNode) ? "" : selection.toString();
   const message = messages.find(other => "m" + other.id === target.closest("article")?.id);
-  const link = target.closest("a"), picture = target.closest(".picture"), code = target.closest(".block")?.querySelector("pre");
+  const paper = target.closest(".paper"), link = !paper && target.closest("a"), picture = target.closest(".picture"), code = target.closest(".block")?.querySelector("pre");
   const image = picture && message?.images[[...picture.parentElement.children].indexOf(picture)];
   const agent = target.closest(".agent, .owner")?.dataset.name;
   const place = target.closest("#channels li")?.querySelector(".channel").dataset.name;
@@ -988,7 +1050,8 @@ function menuFor(target) {
     link && ["next", "Open link", () => open(link.href, "_blank", "noopener")],
     link && ["copy", "Copy link", () => copyAll(link.href, "Link")],
     image && ["image", "Open image", () => picture.click()],
-    image && ["down", "Save image", () => save(addressOf(image), image.name)],
+    image && ["save", "Save image", () => save(addressOf(image), image.name)],
+    paper && ["save", "Save file", () => paper.click()],
     code && ["copy", "Copy code", () => copyAll(code.textContent, "Code")],
     message && ["answer", "Answer", () => startReply(message)],
     message?.text && ["copy", "Copy message", () => copyAll(message.text, "Message")],
@@ -1193,16 +1256,22 @@ async function load() {
   goToEnd(false);
 }
 
-async function loadOlder() {
+function loadOlder(count = PAGE_SIZE) {
+  olderLoad ??= takeOlder(count).finally(() => { olderLoad = null; });
+  return olderLoad;
+}
+
+async function takeOlder(count) {
   const wanted = channel, part = wanted === null ? "" : `&channel=${encodeURIComponent(wanted)}`;
-  const older = await ask(`/api/messages?limit=${PAGE_SIZE}&before=${messages[0].id}${part}`);
+  const older = await ask(`/api/messages?limit=${count}&before=${messages[0].id}${part}`);
   if (wanted !== channel) return;
-  hasOlder = older.length === PAGE_SIZE;
+  hasOlder = older.length === count;
   const list = $("list"), fromEnd = list.scrollHeight - list.scrollTop;
   messages = [...older, ...messages];
   drawAll();
   list.scrollTop = list.scrollHeight - fromEnd;
   lastTop = list.scrollTop;
+  lastSize = sizeOfList();
 }
 
 async function choose(name) {
@@ -1263,13 +1332,15 @@ function listen() {
   if ($("board").hidden) return;
   source = new EventSource(`/api/events?after=${newest}`);
   source.onopen = () => {
+    clearTimeout(lostTimer);
+    lostTimer = 0;
     $("link").replaceChildren();
     if (wasLost) catchUp().catch(complain);
     wasLost = false;
   };
   source.onerror = () => {
     wasLost = true;
-    $("link").replaceChildren(icon("lost"), "Connection lost, trying again");
+    lostTimer ||= setTimeout(() => $("link").replaceChildren(icon("lost"), make("span", "", "Connecting again")), LOST_AFTER);
     if (source.readyState === EventSource.CLOSED) setTimeout(() => ask("/api/state").then(listen, () => setTimeout(listen, 5000)), 3000);
   };
   source.addEventListener("removed", event => {
@@ -1285,6 +1356,15 @@ function listen() {
     stay();
     refresh().catch(() => {});
   };
+}
+
+function wake() {
+  const slept = Date.now() - hiddenAt;
+  if (document.hidden) hiddenAt = Date.now();
+  else if (source && !$("board").hidden && (source.readyState !== EventSource.OPEN || slept > SLEPT)) {
+    wasLost = true;
+    listen();
+  }
 }
 
 function showLogin() {
@@ -1316,48 +1396,56 @@ function complain(problem) {
 }
 
 function fitDraft() {
+  const list = $("list"), top = list.scrollTop;
   $("draft").style.height = "";
   $("draft").style.height = $("draft").scrollHeight + "px";
+  list.scrollTop = top;
+  stay();
 }
 
-async function addImages(files) {
+async function addFiles(files) {
   $("failed").hidden = true;
   for (const file of files) {
-    if (!IMAGE_TYPES.includes(file.type)) { complain(`${file.name} is not a PNG, JPEG, WebP or GIF image`); continue; }
-    if (file.size > LARGEST_IMAGE) { complain(`${file.name} is larger than 5 MB`); continue; }
-    if (pending.length >= MOST_IMAGES) { complain(`A message has at most ${MOST_IMAGES} images`); break; }
-    const image = { file, name: file.name || "image", url: URL.createObjectURL(file) };
-    pending.push(image);
+    const isImage = IMAGE_TYPES.includes(file.type) && file.size <= LARGEST_IMAGE && pending.filter(other => other.isImage).length < MOST_IMAGES;
+    if (file.size > LARGEST_FILE) { complain(`${file.name} is larger than ${sizeText(LARGEST_FILE)}`); continue; }
+    if (!file.size) { complain(`${file.name} is empty or a folder`); continue; }
+    if (!isImage && pending.filter(other => !other.isImage).length >= MOST_FILES) { complain(`A message has at most ${MOST_FILES} files`); break; }
+    const entry = { file, name: file.name || (isImage ? "image" : "file"), isImage, url: isImage ? URL.createObjectURL(file) : "" };
+    pending.push(entry);
+    if (!isImage) continue;
     const picture = new Image();
-    picture.src = image.url;
-    try {
-      await picture.decode();
-      image.width = picture.naturalWidth;
-      image.height = picture.naturalHeight;
-    } catch {
-      dropImage(image);
-      complain(`${image.name} cannot be shown`);
-    }
+    picture.src = entry.url;
+    await picture.decode().catch(() => { entry.isImage = false; });
   }
   drawPending();
   $("draft").focus();
 }
 
-function dropImage(image) {
-  URL.revokeObjectURL(image.url);
-  pending = pending.filter(other => other !== image);
+function dropPending(entry) {
+  if (entry.url) URL.revokeObjectURL(entry.url);
+  pending = pending.filter(other => other !== entry);
   drawPending();
 }
 
 function drawPending() {
   $("pending").hidden = !pending.length;
-  $("pending").replaceChildren(...pending.map(image => {
-    const picture = make("img");
-    picture.src = image.url;
-    picture.alt = image.name;
-    picture.title = image.name;
-    return make("li", "", picture, iconButton("", "close", "Remove " + image.name, () => { dropImage(image); $("draft").focus(); }));
+  $("pending").replaceChildren(...pending.map(entry => {
+    let shown;
+    if (entry.isImage) {
+      shown = make("img");
+      shown.src = entry.url;
+      shown.alt = entry.name;
+    } else shown = make("div", "kept", icon("paper"), make("span", "", make("b", "", entry.name), make("small", "", sizeText(entry.file.size))));
+    shown.title = entry.name;
+    entry.shown = shown;
+    return make("li", "", shown, iconButton("", "close", "Remove " + entry.name, () => { if (!isSending) dropPending(entry); $("draft").focus(); }));
   }));
+}
+
+function showSent(entry, part) {
+  if (entry.isImage) return;
+  entry.shown.style.setProperty("--sent", part * 100 + "%");
+  entry.shown.querySelector("small").textContent = part < 1 ? `${Math.floor(part * 100)} % of ${sizeText(entry.file.size)}` : sizeText(entry.file.size);
 }
 
 function view(images, index, from) {
@@ -1382,6 +1470,11 @@ function showImage(index) {
 
 function roam(opens) {
   const was = $("board").classList.contains("roams");
+  if (was !== opens) {
+    $("board").classList.add("glides");
+    clearTimeout(glideTimer);
+    glideTimer = setTimeout(() => $("board").classList.remove("glides"), GLIDE);
+  }
   $("board").classList.toggle("roams", opens);
   $("menu").setAttribute("aria-expanded", opens);
   if (opens) $("channels").querySelector("[aria-current=true]")?.focus();
@@ -1408,14 +1501,17 @@ $("write").onsubmit = async event => {
   $("failed").hidden = true;
   isSending = true;
   try {
-    const images = [];
-    for (const image of pending) images.push(await ask(`/images?${new URLSearchParams({ name: image.name })}`, image.file));
+    const images = [], files = [];
+    for (const entry of pending) {
+      entry.sent ??= await upload(entry.isImage ? "/images" : "/files", entry.file, part => showSent(entry, part));
+      (entry.isImage ? images : files).push(entry.sent);
+    }
     follows = true;
     waiting = 0;
-    await ask("/api/messages", { channel: target, text, reply_to: reply?.id, images: images.length ? images : undefined });
+    await ask("/api/messages", { channel: target, text, reply_to: reply?.id, images, files });
     $("draft").value = "";
     $("draft").style.height = "";
-    [...pending].forEach(dropImage);
+    [...pending].forEach(dropPending);
     stopReply();
     goToEnd(false);
   } catch (problem) {
@@ -1437,10 +1533,10 @@ $("draft").onkeydown = event => {
 $("draft").onpaste = event => {
   if (!event.clipboardData.files.length) return;
   event.preventDefault();
-  addImages(event.clipboardData.files);
+  addFiles(event.clipboardData.files);
 };
 $("attach").onclick = () => $("files").click();
-$("files").onchange = () => { addImages([...$("files").files]); $("files").value = ""; };
+$("files").onchange = () => { addFiles([...$("files").files]); $("files").value = ""; };
 const main = document.querySelector("main");
 main.ondragenter = main.ondragover = event => {
   if (!event.dataTransfer.types.includes("Files")) return;
@@ -1452,7 +1548,7 @@ main.ondrop = event => {
   $("drop").hidden = true;
   if (!event.dataTransfer.files.length) return;
   event.preventDefault();
-  addImages([...event.dataTransfer.files]);
+  addFiles([...event.dataTransfer.files]);
 };
 $("answering").querySelector("button").onclick = stopReply;
 $("leave").onclick = () => ask("/api/logout", {}).then(showLogin, complain);
@@ -1506,6 +1602,8 @@ $("viewer").onkeydown = event => {
   if (event.key === "ArrowLeft") showImage(shownImage - 1);
   if (event.key === "ArrowRight") showImage(shownImage + 1);
 };
+document.addEventListener("visibilitychange", wake);
+addEventListener("online", wake);
 new ResizeObserver(stay).observe($("list"));
 new ResizeObserver(stay).observe($("thread"));
 setInterval(() => { if (!$("board").hidden && !document.hidden) refresh().catch(() => {}); }, 60000);

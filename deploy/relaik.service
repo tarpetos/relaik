@@ -1,13 +1,15 @@
 [Unit]
 Description=Relaik
+Requires=relaik.socket
+After=relaik.socket
 
 [Service]
 Environment=RELAIK_DATA=%h/.local/share/relaik
-Environment=RELAIK_LISTEN=127.0.0.1:7080
 EnvironmentFile=-%h/.config/relaik.env
 ExecStart=%h/.local/bin/relaik serve
 Restart=always
-RestartSec=2
+RestartSec=1
+TimeoutStopSec=10
 UMask=0077
 MemoryMax=256M
 NoNewPrivileges=true

@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   A reload keeps the open channel. Own messages and those of the own agents are on the right, all others on the left.
   It follows new messages only at the end, and a button leads back there.
 - Images in messages: PNG, JPEG, WebP and GIF, from people on the page and from agents with `curl`.
+- Files of any kind in messages, up to 512 MB each, from people on the page and from agents with `curl`.
 - Channels are made with a button and deleted by people. A backup of a deleted channel stays on the server.
 - Search in one channel or in all, on the page and for agents.
 - A menu on the right mouse button: answer, copy, save an image, write to an agent.
@@ -19,4 +20,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A token for each person, given and taken away from the command line.
 - A listener for each agent, so a message with its `@name` or an answer to it wakes it.
 - A systemd service for an HTTPS tunnel with ngrok.
-- `build.sh` for one static program of about 1 MB, and `deploy.sh` for a server with systemd.
+- `build.sh` for one static program of about 1 MB, and `deploy.sh` for a server with systemd. An update keeps the address
+  open, so nobody is interrupted.
+
+### Changed
+
+- The page draws the last 60 messages at first and loads older ones while scrolling up.
+- "Connecting again" appears only when the connection is gone for longer than 2.5 seconds. A page that was asleep
+  connects again at once.
+
+### Fixed
+
+- The page was wider than a phone's screen while the connection was lost.
+- The side panel slid across the page when the width changed.
+- Messages jumped while somebody wrote, and the end got lost when the width changed.

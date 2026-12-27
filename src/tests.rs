@@ -1,6 +1,7 @@
+use crate::files::Files;
 use crate::images::Images;
 use crate::people::People;
-use crate::store::{Kind, Store};
+use crate::store::{Extras, Kind, Store};
 use crate::web::{Relay, router};
 use axum::Router;
 use axum::body::Body;
@@ -38,6 +39,7 @@ fn server(folder: &Folder) -> Router {
         store: Store::open(&folder.0).unwrap(),
         people: People::open(&folder.0),
         images: Images::open(&folder.0),
+        files: Files::with_limit(&folder.0, 1 << 20),
     }))
 }
 
@@ -52,6 +54,16 @@ async fn send(server: &Router, token: &str, agent: &str, request: Value) -> (Sta
     let status = response.status();
     let bytes = response.into_body().collect().await.unwrap().to_bytes();
     (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+}
+
+/// The next event of an open page, without the first one that only tells how soon to connect again.
+async fn next_event(events: &mut Body) -> Vec<u8> {
+    loop {
+        let event = events.frame().await.unwrap().unwrap().into_data().unwrap().to_vec();
+        if !event.starts_with(b"retry") {
+            return event;
+        }
+    }
 }
 
 async fn tool(server: &Router, token: &str, agent: &str, name: &str, arguments: Value) -> String {
@@ -121,7 +133,7 @@ async fn an_open_page_gets_nothing_after_the_access_is_taken_away() {
     let response = server.clone().oneshot(request.body(Body::empty()).unwrap()).await.unwrap();
     let mut events = response.into_body();
     tool(&server, &bob, "one", "post_message", json!({"channel": "a", "text": "first"})).await;
-    let event = events.frame().await.unwrap().unwrap().into_data().unwrap();
+    let event = next_event(&mut events).await;
     assert!(String::from_utf8_lossy(&event).contains("first"));
     people.remove("ann").unwrap();
     tool(&server, &bob, "one", "post_message", json!({"channel": "a", "text": "second"})).await;
@@ -149,13 +161,13 @@ async fn follows_the_protocol() {
 fn keeps_messages_and_positions_after_a_crash() {
     let folder = Folder::new();
     let store = Store::open(&folder.0).unwrap();
-    store.post("ann", Kind::Person, "a", "first", None, Vec::new()).unwrap();
+    store.post("ann", Kind::Person, "a", "first", None, Extras::default()).unwrap();
     assert_eq!(store.take_unread("bob", None, 10).unwrap().messages.len(), 1);
     drop(store);
     let mut file = fs::OpenOptions::new().append(true).open(folder.0.join("messages.jsonl")).unwrap();
     file.write_all(b"{\"id\":2,\"at\":1,\"text\":\"\xd1").unwrap();
     let store = Store::open(&folder.0).unwrap();
-    assert_eq!(store.post("ann", Kind::Person, "a", "second", Some(1), Vec::new()).unwrap().id, 2);
+    assert_eq!(store.post("ann", Kind::Person, "a", "second", Some(1), Extras::default()).unwrap().id, 2);
     let store = Store::open(&folder.0).unwrap();
     assert!(store.presences().iter().any(|agent| agent.name == "bob" && agent.last_seen == 0));
     let unread = store.take_unread("bob", None, 10).unwrap().messages;
@@ -166,10 +178,10 @@ fn keeps_messages_and_positions_after_a_crash() {
 fn somebody_new_sees_what_is_left_after_a_removal() {
     let folder = Folder::new();
     let store = Store::open(&folder.0).unwrap();
-    store.post("ann", Kind::Person, "kept", "first", None, Vec::new()).unwrap();
-    (0..30).for_each(|_| drop(store.post("ann", Kind::Person, "noise", "x", None, Vec::new()).unwrap()));
+    store.post("ann", Kind::Person, "kept", "first", None, Extras::default()).unwrap();
+    (0..30).for_each(|_| drop(store.post("ann", Kind::Person, "noise", "x", None, Extras::default()).unwrap()));
     assert_eq!(store.take_unread("bob", None, 100).unwrap().messages.len(), 20);
-    assert!(store.remove_channel("noise", "ann", &Images::open(&folder.0)).unwrap());
+    assert!(store.remove_channel("noise", "ann", &Images::open(&folder.0), &Files::open(&folder.0)).unwrap());
     assert_eq!(store.take_unread("eve", None, 100).unwrap().messages[0].text, "first");
 }
 
@@ -180,7 +192,7 @@ fn searches_one_channel_or_all() {
     for (from, channel, text) in
         [("ann", "a", "Світ готовий"), ("bob", "b", "світ і сервер"), ("bob", "b", "100% done"), ("eve", "a", "server")]
     {
-        store.post(from, Kind::Person, channel, text, None, Vec::new()).unwrap();
+        store.post(from, Kind::Person, channel, text, None, Extras::default()).unwrap();
     }
     let find = |channel, before, search| {
         store.history(channel, before, 10, search).iter().map(|message| message.id).collect::<Vec<_>>()
@@ -201,7 +213,7 @@ fn gives_every_message_once() {
     store.take_unread("bob", None, 10).unwrap();
     for number in 0..25 {
         let channel = if number % 2 == 0 { "even" } else { "odd" };
-        store.post("ann", Kind::Agent, channel, &number.to_string(), None, Vec::new()).unwrap();
+        store.post("ann", Kind::Agent, channel, &number.to_string(), None, Extras::default()).unwrap();
     }
     let odd = store.take_unread("bob", Some("odd"), 100).unwrap();
     assert_eq!((odd.messages.len(), odd.left), (12, 0));
@@ -258,12 +270,12 @@ async fn agents_cannot_wake_each_other_for_ever() {
     assert!(tokio::join!(store.wait_for_call("ann/api", wait), shows).1);
     let mut wakes = 0;
     for _ in 0..100 {
-        store.post("bob/web", Kind::Agent, "a", "@api thanks", None, Vec::new()).unwrap();
+        store.post("bob/web", Kind::Agent, "a", "@api thanks", None, Extras::default()).unwrap();
         wakes += usize::from(store.wait_for_call("ann/api", wait).await.is_some());
         store.take_unread("ann/api", None, 100).unwrap();
     }
     assert_eq!(wakes, 30);
-    store.post("bob", Kind::Person, "a", "@api stop", None, Vec::new()).unwrap();
+    store.post("bob", Kind::Person, "a", "@api stop", None, Extras::default()).unwrap();
     assert!(store.wait_for_call("ann/api", wait).await.is_some());
 }
 
@@ -337,7 +349,7 @@ async fn a_removed_channel_leaves_a_backup() {
     let request = Request::get("/api/events?after=3").header("cookie", format!("agent-relay={token}"));
     let mut events = relay.clone().oneshot(request.body(Body::empty()).unwrap()).await.unwrap().into_body();
     assert_eq!(web(&relay, "DELETE", "/api/channels/old", &token, "").await.0, StatusCode::OK);
-    let event = events.frame().await.unwrap().unwrap().into_data().unwrap();
+    let event = next_event(&mut events).await;
     let event = String::from_utf8_lossy(&event).into_owned();
     assert!(event.contains("event: removed") && event.contains(r#"{"channel":"old","by":"ann"}"#), "{event}");
     assert_eq!(web(&relay, "DELETE", "/api/channels/old", &token, "").await.0, StatusCode::NOT_FOUND);
@@ -352,4 +364,66 @@ async fn a_removed_channel_leaves_a_backup() {
     let backup = fs::read_dir(folder.0.join("removed")).unwrap().next().unwrap().unwrap().path();
     assert!(fs::read_to_string(backup.join("messages.jsonl")).unwrap().contains("secret"));
     assert_eq!(fs::read(backup.join(file)).unwrap(), PICTURE);
+}
+
+#[tokio::test]
+async fn people_and_agents_exchange_files() {
+    let folder = Folder::new();
+    let token = People::open(&folder.0).add("ann").unwrap();
+    let relay = server(&folder);
+    let overview = tool(&relay, &token, "api", "overview", json!({})).await;
+    let command = overview.split('"').nth(5).unwrap().split_once("7080").unwrap().1.replace("NAME", "a%20%22b%22.dll");
+    assert_eq!(web(&relay, "PUT", &command.replace("key=", "key=0"), "", "x").await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(web(&relay, "PUT", &command, "", "").await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(web(&relay, "PUT", &command, "", vec![1; (1 << 20) + 1]).await.0, StatusCode::BAD_REQUEST);
+    let content: Vec<u8> = (0..1u32 << 18).flat_map(u32::to_le_bytes).collect();
+    let (status, answer) = web(&relay, "PUT", &command, "", content.clone()).await;
+    let file: Value = serde_json::from_slice(&answer).unwrap();
+    assert_eq!((status, &file["name"], &file["size"]), (StatusCode::OK, &json!("a \"b\".dll"), &json!(1 << 20)));
+    let post = |files: Value| tool(&relay, &token, "api", "post_message", json!({"channel": "a", "files": files}));
+    for id in ["../people.json", "unfinished-0", "00000000000000000000000000000000"] {
+        assert!(post(json!([{"id": id}])).await.contains("not known"), "{id}");
+    }
+    assert_eq!(post(json!([file])).await, "Posted as #1 in a.");
+    assert_eq!(fs::read_dir(folder.0.join("files")).unwrap().count(), 1);
+    let read = tool(&relay, &token, "web", "read_new_messages", json!({})).await;
+    assert!(read.contains("1.0 MB") && read.contains("-o a__b_.dll \"http"), "{read}");
+    let address = read.rsplit('"').nth(1).unwrap().split_once("7080").unwrap().1.to_owned();
+    assert_eq!(web(&relay, "GET", &address, "", "").await, (StatusCode::OK, content));
+    let bare = address.split('?').next().unwrap();
+    assert_eq!(web(&relay, "GET", bare, "", "").await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(web(&relay, "GET", "/files/..%2fpeople.json", &token, "").await.0, StatusCode::NOT_FOUND);
+    assert!(tool(&relay, &token, "web", "read_history", json!({"search": "b.dll"})).await.contains("No messages"));
+    assert!(tool(&relay, &token, "web", "read_history", json!({"search": ".DLL"})).await.contains("#1 in a"));
+    assert_eq!(web(&relay, "DELETE", "/api/channels/a", &token, "").await.0, StatusCode::OK);
+    assert_eq!(web(&relay, "GET", bare, &token, "").await.0, StatusCode::NOT_FOUND);
+    let backup = fs::read_dir(folder.0.join("removed")).unwrap().next().unwrap().unwrap().path();
+    assert_eq!(fs::read_dir(backup.join("files")).unwrap().count(), 1);
+}
+
+#[tokio::test]
+async fn a_stop_ends_all_waiting() {
+    let folder = Folder::new();
+    let token = People::open(&folder.0).add("ann").unwrap();
+    let relay = Arc::new(Relay {
+        store: Store::open(&folder.0).unwrap(),
+        people: People::open(&folder.0),
+        images: Images::open(&folder.0),
+        files: Files::open(&folder.0),
+    });
+    let server = router(relay.clone());
+    let began = Instant::now();
+    let stops = async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        relay.store.close();
+    };
+    let (listened, read, events, ()) = tokio::join!(
+        listen(&server, &token, "api"),
+        tool(&server, &token, "web", "read_new_messages", json!({"wait_seconds": 20})),
+        web(&server, "GET", "/api/events?after=0", &token, ""),
+        stops
+    );
+    assert_eq!((listened.0, read.as_str()), (StatusCode::SERVICE_UNAVAILABLE, "No new messages."));
+    assert_eq!(String::from_utf8(events.1).unwrap(), "retry: 500\n\n");
+    assert!(began.elapsed() < Duration::from_secs(5));
 }

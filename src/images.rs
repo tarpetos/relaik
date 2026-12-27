@@ -77,11 +77,20 @@ fn measure(bytes: &[u8]) -> Option<(&'static str, u32, u32)> {
     (1..=MOST_PIXELS).contains(&(u64::from(width) * u64::from(height))).then_some((ending, width, height))
 }
 
+pub fn is_hash(text: &str) -> bool {
+    text.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+}
+
+/// The size of all files directly in a folder.
+pub fn size_of(folder: &Path) -> u64 {
+    let files = fs::read_dir(folder).into_iter().flatten().flatten();
+    files.filter_map(|file| file.metadata().ok()).filter(|file| file.is_file()).map(|file| file.len()).sum()
+}
+
 fn type_of(id: &str) -> Option<&'static str> {
     let (name, ending) = id.split_once('.')?;
-    let is_hash = name.len() == 32 && name.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c));
     match ending {
-        _ if !is_hash => None,
+        _ if name.len() != 32 || !is_hash(name) => None,
         "png" => Some("image/png"),
         "jpg" => Some("image/jpeg"),
         "gif" => Some("image/gif"),
@@ -90,10 +99,10 @@ fn type_of(id: &str) -> Option<&'static str> {
     }
 }
 
-fn short_name(name: &str) -> String {
+pub fn short_name(name: &str, otherwise: &str) -> String {
     let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
     let clean: String = last.chars().filter(|c| !c.is_control()).take(LONGEST_NAME).collect();
-    if clean.trim().is_empty() { "image".to_owned() } else { clean.trim().to_owned() }
+    if clean.trim().is_empty() { otherwise.to_owned() } else { clean.trim().to_owned() }
 }
 
 impl Images {
@@ -126,7 +135,7 @@ impl Images {
                 .and_then(|()| write_private(&self.path(&id), bytes))
                 .map_err(|error| error.to_string())?;
         }
-        Ok(Image { id, name: short_name(name), width, height })
+        Ok(Image { id, name: short_name(name, "image"), width, height })
     }
 
     pub fn load(&self, id: &str) -> Option<(&'static str, Vec<u8>)> {
@@ -142,7 +151,7 @@ impl Images {
         let known = |image: Image| {
             let (_, bytes) = self.load(&image.id)?;
             let (_, width, height) = measure(&bytes)?;
-            Some(Image { name: short_name(&image.name), width, height, ..image })
+            Some(Image { name: short_name(&image.name, "image"), width, height, ..image })
         };
         wanted.into_iter().map(|image| known(image).ok_or("An image is not known, upload it first".into())).collect()
     }
@@ -178,6 +187,6 @@ mod tests {
         {
             assert_eq!(type_of(id), None, "{id}");
         }
-        assert_eq!((short_name("../a\n.png"), short_name(" ")), ("a.png".into(), "image".into()));
+        assert_eq!((short_name("../a\n.png", "image"), short_name(" ", "image")), ("a.png".into(), "image".into()));
     }
 }
