@@ -1,5 +1,4 @@
 #!/bin/sh
-# Builds one small static program for every x86-64 Linux, without any library of the system.
 set -eu
 cd "$(dirname "$0")"
 target=x86_64-unknown-linux-musl
