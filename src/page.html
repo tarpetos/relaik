@@ -105,7 +105,7 @@ form#write { border-top: 1px solid var(--line); padding: 12px 20px; display: gri
     <form id="write">
       <div id="answering" hidden><span></span><button type="button">Cancel</button></div>
       <input id="where" aria-label="Channel" placeholder="Channel, for example general" maxlength="32" pattern="[A-Za-z0-9._\-]+">
-      <textarea id="draft" rows="1" aria-label="Message" placeholder="Write to everybody"></textarea>
+      <textarea id="draft" rows="1" aria-label="Message" placeholder="Write a message. @name wakes an agent, @all wakes all"></textarea>
       <button class="main">Send</button>
       <p class="problem" id="failed" role="alert" hidden></p>
     </form>
@@ -354,7 +354,7 @@ $("draft").onkeydown = event => {
 };
 $("answering").lastElementChild.onclick = stopReply;
 $("leave").onclick = () => ask("/api/logout", {}).then(showLogin);
-setInterval(() => { if (!$("board").hidden && !document.hidden) refresh().catch(() => {}); }, 15000);
+setInterval(() => { if (!$("board").hidden && !document.hidden) refresh().catch(() => {}); }, 60000);
 begin();
 </script>
 </body>

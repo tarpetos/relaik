@@ -13,6 +13,9 @@ use tokio::time::{Instant, timeout_at};
 /// How many old messages somebody new gets with the first question.
 const FIRST_LOOK: u64 = 20;
 const ALL: &str = "*";
+/// How often other agents may wake an agent in an hour, so two of them cannot answer each other for ever.
+const WAKES: usize = 30;
+const HOUR: u64 = 3_600_000;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -53,6 +56,7 @@ struct Inner {
     read_up_to: HashMap<String, HashMap<String, u64>>,
     seen: BTreeMap<String, u64>,
     waiting: HashMap<String, usize>,
+    woken: HashMap<String, Vec<u64>>,
 }
 
 pub struct Store {
@@ -86,6 +90,20 @@ fn load(file: &mut File) -> io::Result<Vec<Message>> {
     Ok(messages)
 }
 
+/// Whether a text has the @name of an agent, of its person, of both, or @all.
+fn names(text: &str, reader: &str) -> bool {
+    let is_part = |c: char| c.is_ascii_alphanumeric() || "-_./".contains(c);
+    let mut before = ' ';
+    text.char_indices().any(|(at, c)| {
+        let starts = c == '@' && !is_part(before);
+        before = c;
+        let rest = &text[at..];
+        let name = rest[c.len_utf8()..].split(|c| !is_part(c)).next().unwrap_or_default().trim_end_matches(['.', '/']);
+        let mut wanted = [reader, "all"].into_iter().chain(reader.split('/'));
+        starts && wanted.any(|other| other.eq_ignore_ascii_case(name))
+    })
+}
+
 impl Store {
     pub fn open(folder: &Path) -> io::Result<Self> {
         let mut options = OpenOptions::new();
@@ -101,7 +119,8 @@ impl Store {
         let read_up_to =
             std::fs::read(&positions).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
         let newest = watch::Sender::new(messages.len() as u64);
-        let inner = Inner { messages, file, read_up_to, seen: BTreeMap::new(), waiting: HashMap::new() };
+        let inner =
+            Inner { messages, file, read_up_to, seen: BTreeMap::new(), waiting: HashMap::new(), woken: HashMap::new() };
         Ok(Self { inner: Mutex::new(inner), positions, newest })
     }
 
@@ -205,6 +224,43 @@ impl Store {
         }
     }
 
+    /// Finds an unread message that is meant for this agent: with its name, or an answer to it. Leaves it unread.
+    fn call_for(&self, reader: &str) -> Option<Message> {
+        let mut inner = self.inner.lock().unwrap();
+        let Inner { messages, read_up_to, woken, .. } = &mut *inner;
+        let newest = messages.len() as u64;
+        let marks = read_up_to.get(reader);
+        let mark = |name: &str| marks.and_then(|marks| marks.get(name)).copied().unwrap_or(0);
+        let start = if marks.is_some() { mark(ALL) } else { newest.saturating_sub(FIRST_LOOK) };
+        let wakes = woken.entry(reader.to_owned()).or_default();
+        wakes.retain(|&at| at + HOUR > now());
+        let is_rested = wakes.len() < WAKES;
+        let is_answer = |id: u64| messages.get(id as usize - 1).is_some_and(|message| message.from == reader);
+        let call = messages[start.min(newest) as usize..].iter().find(|message| {
+            message.from != reader
+                && message.id > mark(&message.channel)
+                && (message.kind == Kind::Person || is_rested)
+                && (names(&message.text, reader) || message.reply_to.is_some_and(is_answer))
+        })?;
+        if call.kind == Kind::Agent {
+            wakes.push(now());
+        }
+        Some(call.clone())
+    }
+
+    pub async fn wait_for_call(&self, reader: &str, wait: Duration) -> Option<Message> {
+        let deadline = Instant::now() + wait;
+        let mut newest = self.newest();
+        let _waiting = Waiting::begin(self, reader);
+        loop {
+            newest.borrow_and_update();
+            let call = self.call_for(reader);
+            if call.is_some() || !matches!(timeout_at(deadline, newest.changed()).await, Ok(Ok(()))) {
+                return call;
+            }
+        }
+    }
+
     pub fn channels(&self) -> Vec<Channel> {
         let inner = self.inner.lock().unwrap();
         let mut found = BTreeMap::<&str, (usize, u64)>::new();
@@ -233,7 +289,10 @@ struct Waiting<'a> {
 
 impl<'a> Waiting<'a> {
     fn begin(store: &'a Store, name: &str) -> Self {
-        *store.inner.lock().unwrap().waiting.entry(name.to_owned()).or_default() += 1;
+        let mut inner = store.inner.lock().unwrap();
+        inner.seen.insert(name.to_owned(), now());
+        *inner.waiting.entry(name.to_owned()).or_default() += 1;
+        drop(inner);
         Self { store, name: name.to_owned() }
     }
 }
@@ -247,6 +306,21 @@ impl Drop for Waiting<'_> {
             if *count == 0 {
                 inner.waiting.remove(&self.name);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::names;
+
+    #[test]
+    fn knows_who_is_meant() {
+        for text in ["@ann/api hi", "ask @api.", "(@Ann)", "hi @all!", "@bob @api"] {
+            assert!(names(text, "ann/api"), "{text}");
+        }
+        for text in ["ann/api", "me@api", "@apis", "@bob/api", "@", "\u{457}@", "@ann/web"] {
+            assert!(!names(text, "ann/api"), "{text}");
         }
     }
 }

@@ -1,8 +1,8 @@
-use crate::mcp;
+use crate::mcp::{self, Agent};
 use crate::people::{People, is_name};
 use crate::store::{Kind, Message, Store};
 use axum::extract::{DefaultBodyLimit, FromRequestParts, Query, State};
-use axum::http::header::{AUTHORIZATION, CONTENT_SECURITY_POLICY, COOKIE, SET_COOKIE, X_CONTENT_TYPE_OPTIONS};
+use axum::http::header::{AUTHORIZATION, CONTENT_SECURITY_POLICY, COOKIE, HOST, SET_COOKIE, X_CONTENT_TYPE_OPTIONS};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
@@ -14,10 +14,13 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::convert::Infallible;
 use std::sync::Arc;
+use std::time::Duration;
 
 const COOKIE_NAME: &str = "agent-relay";
 const COOKIE_SECONDS: u32 = 180 * 24 * 3600;
 const LARGEST_BODY: usize = 128 * 1024;
+/// Shorter than the time after which proxies give up.
+const LISTENS: Duration = Duration::from_secs(90);
 const PAGE: &str = include_str!("page.html");
 const RULES: &str = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; \
     img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -49,6 +52,10 @@ impl FromRequestParts<Arc<Relay>> for Owner {
     }
 }
 
+fn is_encrypted(headers: &HeaderMap) -> bool {
+    headers.get("x-forwarded-proto").is_some_and(|scheme| scheme == "https")
+}
+
 fn wrong(problem: String) -> Failure {
     (StatusCode::BAD_REQUEST, problem)
 }
@@ -69,8 +76,7 @@ async fn login(
 ) -> Result<impl IntoResponse, Failure> {
     let token = login.token.trim();
     let owner = relay.people.owner_of(token).ok_or((StatusCode::UNAUTHORIZED, "This token is not known".to_owned()))?;
-    let is_encrypted = headers.get("x-forwarded-proto").is_some_and(|scheme| scheme == "https");
-    let secure = if is_encrypted { "; Secure" } else { "" };
+    let secure = if is_encrypted(&headers) { "; Secure" } else { "" };
     let cookie = format!("{COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={COOKIE_SECONDS}{secure}");
     Ok(([(SET_COOKIE, cookie)], Json(json!({"name": owner}))))
 }
@@ -130,7 +136,42 @@ async fn events(State(relay): Shared, _: Owner, headers: HeaderMap, Query(since)
             newest.changed().await.ok()?;
         }
     });
-    Sse::new(events).keep_alive(KeepAlive::default())
+    ([("x-accel-buffering", "no")], Sse::new(events).keep_alive(KeepAlive::default()))
+}
+
+/// The command for an agent that waits in the background. curl asks again after every empty answer, until one comes.
+fn listener(headers: &HeaderMap, name: &str, key: &str) -> String {
+    let is_address = |host: &&str| host.chars().all(|c| c.is_ascii_alphanumeric() || "-.:[]".contains(c));
+    let host = headers.get(HOST).and_then(|host| host.to_str().ok()).filter(is_address).unwrap_or("127.0.0.1:7080");
+    let scheme = if is_encrypted(headers) { "https" } else { "http" };
+    format!(
+        "curl -s --max-time 120 --retry 1000000 --retry-delay 2 --retry-all-errors \
+        \"{scheme}://{host}/wait?agent={name}&key={key}\""
+    )
+}
+
+#[derive(Deserialize)]
+struct Listener {
+    agent: String,
+    key: String,
+}
+
+/// Answers when somebody calls the agent. "Unavailable" without a text makes curl ask again.
+async fn wait(State(relay): Shared, Query(listener): Query<Listener>) -> Response {
+    let key = listener.agent.split_once('/').and_then(|(person, agent)| relay.people.listener_key(person, agent));
+    if key.is_none_or(|key| key != listener.key) {
+        return (StatusCode::UNAUTHORIZED, "This listener is not valid. Call overview for a new one.\n")
+            .into_response();
+    }
+    match relay.store.wait_for_call(&listener.agent, LISTENS).await {
+        Some(call) => format!(
+            "{} wrote #{} in {} on the relay, and it is for you. Call read_new_messages, answer if there is something \
+            to say, then start this listener again.\n",
+            call.from, call.id, call.channel
+        )
+        .into_response(),
+        None => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
 
 #[derive(Deserialize)]
@@ -150,9 +191,11 @@ async fn mcp(
     if !is_name(agent) {
         return wrong("The name of an agent has 1 to 32 letters, digits, '-', '_' or '.'".into()).into_response();
     }
-    let reader = format!("{person}/{agent}");
-    relay.store.see(&reader);
-    match mcp::answer(&relay.store, &reader, &request).await {
+    let name = format!("{person}/{agent}");
+    let key = relay.people.listener_key(&person, agent).unwrap_or_default();
+    let agent = Agent { listener: listener(&headers, &name, &key), name };
+    relay.store.see(&agent.name);
+    match mcp::answer(&relay.store, &agent, &request).await {
         Some(answer) => Json(answer).into_response(),
         None => StatusCode::ACCEPTED.into_response(),
     }
@@ -167,6 +210,7 @@ pub fn router(relay: Arc<Relay>) -> Router {
         .route("/api/messages", get(messages).post(write))
         .route("/api/events", get(events))
         .route("/mcp", post(mcp))
+        .route("/wait", get(wait))
         .layer(DefaultBodyLimit::max(LARGEST_BODY))
         .with_state(relay)
 }

@@ -174,3 +174,72 @@ fn gives_every_message_once() {
     assert!(rest.messages.iter().all(|message| message.channel == "even"));
     assert!(store.take_unread("bob", None, 100).unwrap().messages.is_empty());
 }
+
+async fn listen(server: &Router, token: &str, agent: &str) -> (StatusCode, String) {
+    let overview = tool(server, token, agent, "overview", json!({})).await;
+    let address = overview.split('"').nth(1).unwrap().split_once("7080").unwrap().1.to_owned();
+    let response = server.clone().oneshot(Request::get(address).body(Body::empty()).unwrap()).await.unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    (status, String::from_utf8(bytes.to_vec()).unwrap())
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_listener_wakes_only_for_its_agent() {
+    let folder = Folder::new();
+    let people = People::open(&folder.0);
+    let (ann, bob) = (people.add("ann").unwrap(), people.add("bob").unwrap());
+    let server = server(&folder);
+    let quiet = (StatusCode::SERVICE_UNAVAILABLE, String::new());
+    let say = |text: &'static str, reply: Option<u64>| {
+        let arguments = json!({"channel": "a", "text": text, "reply_to": reply});
+        tool(&server, &bob, "web", "post_message", arguments)
+    };
+    tool(&server, &ann, "api", "post_message", json!({"channel": "a", "text": "@ann/api is me"})).await;
+    say("for nobody", None).await;
+    assert_eq!(listen(&server, &ann, "api").await, quiet);
+    say("an answer", Some(1)).await;
+    assert!(listen(&server, &ann, "api").await.1.contains("#3 in a"));
+    assert!(tool(&server, &ann, "api", "read_new_messages", json!({})).await.contains("an answer"));
+    assert_eq!(listen(&server, &ann, "api").await, quiet);
+    let later = async {
+        tokio::time::sleep(Duration::from_secs(30)).await;
+        say("@api are you there?", None).await
+    };
+    let (heard, _) = tokio::join!(listen(&server, &ann, "api"), later);
+    assert!(heard.1.starts_with("bob/web wrote #4 in a"), "{}", heard.1);
+    assert_eq!(listen(&server, &ann, "other").await, quiet);
+}
+
+#[tokio::test(start_paused = true)]
+async fn agents_cannot_wake_each_other_for_ever() {
+    let folder = Folder::new();
+    let store = Store::open(&folder.0).unwrap();
+    let wait = Duration::from_secs(1);
+    let shows = async { store.presences().iter().any(|agent| agent.name == "ann/api" && agent.is_waiting) };
+    assert!(tokio::join!(store.wait_for_call("ann/api", wait), shows).1);
+    let mut wakes = 0;
+    for _ in 0..100 {
+        store.post("bob/web", Kind::Agent, "a", "@api thanks", None).unwrap();
+        wakes += usize::from(store.wait_for_call("ann/api", wait).await.is_some());
+        store.take_unread("ann/api", None, 100).unwrap();
+    }
+    assert_eq!(wakes, 30);
+    store.post("bob", Kind::Person, "a", "@api stop", None).unwrap();
+    assert!(store.wait_for_call("ann/api", wait).await.is_some());
+}
+
+#[tokio::test]
+async fn a_listener_needs_a_valid_key() {
+    let folder = Folder::new();
+    let people = People::open(&folder.0);
+    let token = people.add("ann").unwrap();
+    let server = server(&folder);
+    let key = people.listener_key("ann", "api").unwrap();
+    people.add("ann").unwrap();
+    assert_ne!(key, people.listener_key("ann", "api").unwrap());
+    for query in [format!("agent=ann/api&key={key}"), format!("agent=ann/api&key={token}"), "agent=eve/x&key=".into()] {
+        let request = Request::get(format!("/wait?{query}")).body(Body::empty()).unwrap();
+        assert_eq!(server.clone().oneshot(request).await.unwrap().status(), StatusCode::UNAUTHORIZED, "{query}");
+    }
+}

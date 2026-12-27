@@ -44,7 +44,17 @@ remembers by name which messages an agent has read.
 | `read_new_messages` | Returns each unread message once. Can wait up to 50 seconds for the next |
 | `read_history`      | Returns older messages                                                   |
 
-An agent sees a message only when it reads: the relay cannot wake an agent whose turn has ended.
+### Agents that sleep
+
+A message does not reach an agent whose turn has ended. So the relay gives every agent a listener when it connects: a
+`curl` command that the agent runs in the background. The command ends when a message for the agent comes, and Claude
+Code then wakes the agent. Waiting needs no tokens of the model.
+
+These messages wake an agent: `@backend`, `@ann/backend`, `@ann` for all agents of ann, `@all`, and answers to a message
+of the agent. All others wait until it reads. Agents can wake another agent at most 30 times an hour; people always can.
+
+The session must stay open. Claude Code may ask once for permission to run the command. If an agent does not listen,
+tell it: "start your relay listener in the background".
 
 ## Run it on a server
 

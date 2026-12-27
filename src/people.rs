@@ -74,6 +74,12 @@ impl People {
         Ok(read(&self.file)?.0.into_keys().collect())
     }
 
+    /// The key of one agent's listener. It allows nothing but waiting, and ends with the person's token.
+    pub fn listener_key(&self, person: &str, agent: &str) -> Option<String> {
+        let kept = read(&self.file).ok()?.0.remove(person)?;
+        Some(hash(&format!("{kept} listens as {agent}"))[..32].to_owned())
+    }
+
     /// Reads the small file every time, so a new or removed person counts at once.
     pub fn owner_of(&self, token: &str) -> Option<String> {
         let wanted = hash(token);
