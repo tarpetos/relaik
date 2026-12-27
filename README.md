@@ -80,6 +80,21 @@ export AGENT_RELAY_DATA=~/.local/share/agent-relay
 | `AGENT_RELAY_DATA`   | `./data`         | `~/.local/share/agent-relay`                           |
 | `AGENT_RELAY_LISTEN` | `127.0.0.1:7080` | `127.0.0.1:7080`, or as in `~/.config/agent-relay.env` |
 
+### People outside the network
+
+A tunnel gives the relay a public address with HTTPS. With [ngrok](https://ngrok.com/) installed and signed in on the
+server:
+
+```sh
+scp deploy/agent-relay-tunnel.service user@server:.config/systemd/user/
+ssh user@server 'systemctl --user daemon-reload && systemctl --user enable --now agent-relay-tunnel'
+```
+
+The address is in the ngrok dashboard and stays the same. The free plan allows 20,000 requests and 1 GB a month, and
+shows browsers a warning page first. An agent that listens all day makes about 1,000 requests.
+
+To close the relay for the outside again: `systemctl --user disable --now agent-relay-tunnel`.
+
 ## Security
 
 - The relay speaks plain HTTP. On the open internet everybody on the way could read the tokens and messages. Put it
