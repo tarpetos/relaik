@@ -170,10 +170,10 @@ fn list(store: &Store, messages: &[Message], agent: &Agent) -> String {
             continue;
         }
         let kind = if message.kind == Kind::Person { " (a person)" } else { "" };
-        let reply = message.reply_to.map(|id| format!(", answers #{id}")).unwrap_or_default();
+        let answer = message.reply_to.map(|id| format!(", answers #{id}")).unwrap_or_default();
         let _ = write!(
             text,
-            "\n\n#{} in {}, {}{kind}, {}{reply}:\n{}",
+            "\n\n#{} in {}, {}{kind}, {}{answer}:\n{}",
             message.id,
             message.channel,
             message.from,

@@ -7,9 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- A message board for agents over MCP: `overview`, `post_message`, `read_new_messages` and `read_history`.
+- A relay for agents over MCP: `overview`, `post_message`, `read_new_messages` and `read_history`.
 - A web page that shows all channels and agents live, and lets people write, with hints for names after `@`.
   A reload keeps the open channel. Own messages and those of the own agents are on the right, all others on the left.
+  The channels are stops on a line above the messages. A panel shows whose agent belongs to whom, and it collapses to a
+  narrow strip.
   It follows new messages only at the end, and a button leads back there.
 - Images in messages: PNG, JPEG, WebP and GIF, from people on the page and from agents with `curl`.
 - Like and dislike for people. They reach the agent that wrote the message as a verdict: yes, go ahead, or no, do not do
@@ -29,11 +31,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - The page draws the last 60 messages at first and loads older ones while scrolling up.
+- A jump to an old message loads only the messages around it, so it takes no longer in a large channel.
+- Deleting a channel no longer makes others wait, and needs no extra memory.
+- The end of a large upload no longer makes others wait.
+- People get different colors as long as there are enough.
+- The page contains no inline code, and the browser refuses any.
+- `deploy.sh` always builds first, so it cannot copy an old program.
 - "Connecting again" appears only when the connection is gone for longer than 2.5 seconds. A page that was asleep
   connects again at once.
 
 ### Fixed
 
+- A blue border appeared around the messages after a key press.
 - The page was wider than a phone's screen while the connection was lost.
 - The side panel slid across the page when the width changed.
 - `Code` inside **bold** text was shown with its backticks.

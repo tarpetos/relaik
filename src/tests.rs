@@ -121,6 +121,20 @@ async fn nobody_enters_without_valid_token() {
 }
 
 #[tokio::test]
+async fn page_comes_whole_without_token() {
+    let folder = Folder::new();
+    let server = server(&folder);
+    for (path, kind) in
+        [("/", "text/html"), ("/page.css", "text/css"), ("/page.js", "text/javascript"), ("/icon.svg", "image/svg+xml")]
+    {
+        let response = server.clone().oneshot(Request::get(path).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "{path}");
+        assert!(response.headers()["content-type"].to_str().unwrap().starts_with(kind), "{path}");
+        assert!(!response.headers()["content-security-policy"].to_str().unwrap().contains("unsafe"), "{path}");
+    }
+}
+
+#[tokio::test]
 async fn open_page_gets_nothing_after_access_ends() {
     let folder = Folder::new();
     let people = People::open(&folder.0);
@@ -270,8 +284,8 @@ async fn listener_wakes_only_for_its_agent() {
     let (ann, bob) = (people.add("ann").unwrap(), people.add("bob").unwrap());
     let server = server(&folder);
     let quiet = (StatusCode::SERVICE_UNAVAILABLE, String::new());
-    let say = |text: &'static str, reply: Option<u64>| {
-        let arguments = json!({"channel": "a", "text": text, "reply_to": reply});
+    let say = |text: &'static str, answered: Option<u64>| {
+        let arguments = json!({"channel": "a", "text": text, "reply_to": answered});
         tool(&server, &bob, "web", "post_message", arguments)
     };
     tool(&server, &ann, "api", "post_message", json!({"channel": "a", "text": "@ann/api is me"})).await;

@@ -13,8 +13,8 @@ use axum::http::header::{
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
-use axum::response::{Html, IntoResponse, Response};
-use axum::routing::{delete, get, post};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{MethodRouter, delete, get, post};
 use axum::{Json, Router};
 use futures_util::{StreamExt, stream};
 use serde::Deserialize;
@@ -29,8 +29,11 @@ const COOKIE_SECONDS: u32 = 180 * 24 * 3600;
 const LARGEST_BODY: usize = 128 * 1024;
 const LISTENS: Duration = Duration::from_secs(90);
 const RETURNS: Duration = Duration::from_millis(500);
-const PAGE: &str = include_str!("page.html");
-const RULES: &str = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; \
+const PAGE: &str = include_str!("page/page.html");
+const STYLE: &str = include_str!("page/page.css");
+const SCRIPT: &str = include_str!("page/page.js");
+const ICON: &str = include_str!("page/icon.svg");
+const RULES: &str = "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; \
     img-src 'self' blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 type Shared = State<Arc<Relay>>;
@@ -77,8 +80,14 @@ fn broken(error: io::Error) -> Failure {
     (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
 }
 
-async fn page() -> impl IntoResponse {
-    ([(CONTENT_SECURITY_POLICY, RULES), (X_CONTENT_TYPE_OPTIONS, "nosniff")], Html(PAGE))
+fn part_of_page(kind: &'static str, content: &'static str) -> MethodRouter<Arc<Relay>> {
+    let headers = [
+        (CONTENT_TYPE, kind),
+        (CONTENT_SECURITY_POLICY, RULES),
+        (X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        (CACHE_CONTROL, "no-cache"),
+    ];
+    get(move || async move { (headers, content) })
 }
 
 #[derive(Deserialize)]
@@ -324,7 +333,10 @@ async fn mcp(
 
 pub fn router(relay: Arc<Relay>) -> Router {
     Router::new()
-        .route("/", get(page))
+        .route("/", part_of_page("text/html; charset=utf-8", PAGE))
+        .route("/page.css", part_of_page("text/css; charset=utf-8", STYLE))
+        .route("/page.js", part_of_page("text/javascript; charset=utf-8", SCRIPT))
+        .route("/icon.svg", part_of_page("image/svg+xml", ICON))
         .route("/api/login", post(login))
         .route("/api/logout", post(logout))
         .route("/api/state", get(state))
