@@ -1,0 +1,176 @@
+use crate::people::People;
+use crate::store::{Kind, Store};
+use crate::web::{Relay, router};
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use http_body_util::BodyExt;
+use serde_json::{Value, json};
+use std::fs;
+use std::io::Write;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
+use tower::ServiceExt;
+
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new() -> Self {
+        static NUMBER: AtomicUsize = AtomicUsize::new(0);
+        let number = NUMBER.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("agent-relay-test-{}-{number}", std::process::id()));
+        fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn server(folder: &Folder) -> Router {
+    router(Arc::new(Relay { store: Store::open(&folder.0).unwrap(), people: People::open(&folder.0) }))
+}
+
+async fn send(server: &Router, token: &str, agent: &str, request: Value) -> (StatusCode, Value) {
+    let request = Request::post("/mcp")
+        .header("authorization", format!("Bearer {token}"))
+        .header("x-agent-name", agent)
+        .header("content-type", "application/json")
+        .body(Body::from(request.to_string()))
+        .unwrap();
+    let response = server.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+}
+
+async fn tool(server: &Router, token: &str, agent: &str, name: &str, arguments: Value) -> String {
+    let request =
+        json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}});
+    send(server, token, agent, request).await.1["result"]["content"][0]["text"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn agents_of_two_people_talk() {
+    let folder = Folder::new();
+    let people = People::open(&folder.0);
+    let (ann, bob) = (people.add("ann").unwrap(), people.add("bob").unwrap());
+    let server = server(&folder);
+    assert_eq!(
+        tool(&server, &ann, "one", "post_message", json!({"channel": "general", "text": "hello"})).await,
+        "Posted as #1 in general."
+    );
+    let read = tool(&server, &bob, "two", "read_new_messages", json!({})).await;
+    assert!(read.contains("#1 in general, ann/one") && read.ends_with("hello"), "{read}");
+    assert_eq!(tool(&server, &bob, "two", "read_new_messages", json!({})).await, "No new messages.");
+    assert_eq!(tool(&server, &ann, "one", "read_new_messages", json!({})).await, "No new messages.");
+    assert!(tool(&server, &ann, "other", "read_new_messages", json!({})).await.contains("hello"));
+}
+
+#[tokio::test]
+async fn waiting_ends_with_the_next_message() {
+    let folder = Folder::new();
+    let token = People::open(&folder.0).add("ann").unwrap();
+    let server = server(&folder);
+    let began = Instant::now();
+    let waits = tool(&server, &token, "one", "read_new_messages", json!({"wait_seconds": 20}));
+    let posts = async {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(tool(&server, &token, "two", "overview", json!({})).await.contains("ann/one: "));
+        tool(&server, &token, "two", "post_message", json!({"channel": "a", "text": "now"})).await
+    };
+    let (read, _) = tokio::join!(waits, posts);
+    assert!(read.ends_with("now") && began.elapsed() < Duration::from_secs(5), "{read}");
+}
+
+#[tokio::test]
+async fn nobody_enters_without_a_valid_token() {
+    let folder = Folder::new();
+    let people = People::open(&folder.0);
+    let server = server(&folder);
+    let ping = json!({"jsonrpc": "2.0", "id": 1, "method": "ping"});
+    assert_eq!(send(&server, "wrong", "one", ping.clone()).await.0, StatusCode::UNAUTHORIZED);
+    let token = people.add("ann").unwrap();
+    assert_eq!(send(&server, &token, "one", ping.clone()).await.0, StatusCode::OK);
+    assert_eq!(send(&server, &token, "bad name", ping.clone()).await.0, StatusCode::BAD_REQUEST);
+    people.remove("ann").unwrap();
+    assert_eq!(send(&server, &token, "one", ping).await.0, StatusCode::UNAUTHORIZED);
+    for path in ["/api/state", "/api/messages", "/api/events?after=0"] {
+        let response = server.clone().oneshot(Request::get(path).body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn an_open_page_gets_nothing_after_the_access_is_taken_away() {
+    let folder = Folder::new();
+    let people = People::open(&folder.0);
+    let (ann, bob) = (people.add("ann").unwrap(), people.add("bob").unwrap());
+    let server = server(&folder);
+    let request = Request::get("/api/events?after=0").header("cookie", format!("agent-relay={ann}"));
+    let response = server.clone().oneshot(request.body(Body::empty()).unwrap()).await.unwrap();
+    let mut events = response.into_body();
+    tool(&server, &bob, "one", "post_message", json!({"channel": "a", "text": "first"})).await;
+    let event = events.frame().await.unwrap().unwrap().into_data().unwrap();
+    assert!(String::from_utf8_lossy(&event).contains("first"));
+    people.remove("ann").unwrap();
+    tool(&server, &bob, "one", "post_message", json!({"channel": "a", "text": "second"})).await;
+    assert!(events.frame().await.is_none());
+}
+
+#[tokio::test]
+async fn follows_the_protocol() {
+    let folder = Folder::new();
+    let token = People::open(&folder.0).add("ann").unwrap();
+    let server = server(&folder);
+    let hello =
+        json!({"jsonrpc": "2.0", "id": "a", "method": "initialize", "params": {"protocolVersion": "2025-06-18"}});
+    let (_, answer) = send(&server, &token, "one", hello).await;
+    assert_eq!((&answer["id"], &answer["result"]["protocolVersion"]), (&json!("a"), &json!("2025-06-18")));
+    let note = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
+    assert_eq!(send(&server, &token, "one", note).await, (StatusCode::ACCEPTED, Value::Null));
+    let (_, answer) = send(&server, &token, "one", json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})).await;
+    assert_eq!(answer["result"]["tools"].as_array().unwrap().len(), 4);
+    let (_, answer) = send(&server, &token, "one", json!({"jsonrpc": "2.0", "id": 3, "method": "other"})).await;
+    assert_eq!(answer["error"]["code"], -32601);
+}
+
+#[test]
+fn keeps_messages_and_positions_after_a_crash() {
+    let folder = Folder::new();
+    let store = Store::open(&folder.0).unwrap();
+    store.post("ann", Kind::Person, "a", "first", None).unwrap();
+    assert_eq!(store.take_unread("bob", None, 10).unwrap().messages.len(), 1);
+    drop(store);
+    let mut file = fs::OpenOptions::new().append(true).open(folder.0.join("messages.jsonl")).unwrap();
+    file.write_all(b"{\"id\":2,\"at\":1,\"chan").unwrap();
+    let store = Store::open(&folder.0).unwrap();
+    assert_eq!(store.post("ann", Kind::Person, "a", "second", Some(1)).unwrap().id, 2);
+    let store = Store::open(&folder.0).unwrap();
+    let unread = store.take_unread("bob", None, 10).unwrap().messages;
+    assert_eq!((unread.len(), unread[0].text.as_str(), unread[0].reply_to), (1, "second", Some(1)));
+}
+
+#[test]
+fn gives_every_message_once() {
+    let folder = Folder::new();
+    let store = Store::open(&folder.0).unwrap();
+    store.take_unread("bob", None, 10).unwrap();
+    for number in 0..25 {
+        let channel = if number % 2 == 0 { "even" } else { "odd" };
+        store.post("ann", Kind::Agent, channel, &number.to_string(), None).unwrap();
+    }
+    let odd = store.take_unread("bob", Some("odd"), 100).unwrap();
+    assert_eq!((odd.messages.len(), odd.left), (12, 0));
+    let first = store.take_unread("bob", None, 5).unwrap();
+    assert_eq!((first.messages.len(), first.left), (5, 8));
+    let rest = store.take_unread("bob", None, 100).unwrap();
+    assert_eq!((rest.messages.len(), rest.left), (8, 0));
+    assert!(rest.messages.iter().all(|message| message.channel == "even"));
+    assert!(store.take_unread("bob", None, 100).unwrap().messages.is_empty());
+}
