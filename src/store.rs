@@ -1,7 +1,8 @@
+use crate::images::{Image, Images};
 use crate::people::write_private;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
-use std::fs::{File, OpenOptions};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Seek, SeekFrom, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
@@ -11,7 +12,7 @@ use tokio::sync::watch;
 use tokio::time::{Instant, timeout_at};
 
 /// How many old messages somebody new gets with the first question.
-const FIRST_LOOK: u64 = 20;
+const FIRST_LOOK: usize = 20;
 const ALL: &str = "*";
 /// How often other agents may wake an agent in an hour, so two of them cannot answer each other for ever.
 const WAKES: usize = 30;
@@ -34,6 +35,8 @@ pub struct Message {
     pub text: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reply_to: Option<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<Image>,
 }
 
 #[derive(Serialize)]
@@ -50,8 +53,16 @@ pub struct Channel {
     pub last: u64,
 }
 
+#[derive(Clone, Serialize)]
+pub struct Removal {
+    pub channel: String,
+    pub by: String,
+}
+
 struct Inner {
-    messages: Vec<Message>,
+    /// The number of a message is its place here, so a removed one leaves a gap.
+    messages: Vec<Option<Message>>,
+    removals: Vec<Removal>,
     file: File,
     read_up_to: HashMap<String, HashMap<String, u64>>,
     seen: BTreeMap<String, u64>,
@@ -61,6 +72,7 @@ struct Inner {
 
 pub struct Store {
     inner: Mutex<Inner>,
+    folder: PathBuf,
     positions: PathBuf,
     newest: watch::Sender<u64>,
 }
@@ -75,13 +87,13 @@ pub fn now() -> u64 {
 }
 
 /// Loads all whole lines. A line that a crash cut off is removed, so the next one starts clean.
-fn load(file: &mut File) -> io::Result<Vec<Message>> {
+fn load(file: &mut File) -> io::Result<Vec<Option<Message>>> {
     let mut messages = Vec::new();
     let mut whole = 0;
     let mut reader = BufReader::new(&mut *file);
-    let mut line = String::new();
-    while reader.read_line(&mut line)? > 0 && line.ends_with('\n') {
-        messages.push(serde_json::from_str(&line)?);
+    let mut line = Vec::new();
+    while reader.read_until(b'\n', &mut line)? > 0 && line.ends_with(b"\n") {
+        messages.push(serde_json::from_slice(&line)?);
         whole += line.len() as u64;
         line.clear();
     }
@@ -104,25 +116,47 @@ fn names(text: &str, reader: &str) -> bool {
     })
 }
 
+/// Where somebody new starts to read.
+fn first_look(messages: &[Option<Message>]) -> u64 {
+    messages.iter().rev().flatten().nth(FIRST_LOOK - 1).map_or(0, |message| message.id - 1)
+}
+
+fn open_messages(folder: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.read(true).write(true).create(true).truncate(false).mode(0o600).open(folder.join("messages.jsonl"))
+}
+
+fn lines<'a>(messages: impl IntoIterator<Item = &'a Option<Message>>) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    for message in messages {
+        serde_json::to_writer(&mut bytes, message)?;
+        bytes.push(b'\n');
+    }
+    Ok(bytes)
+}
+
 impl Store {
     pub fn open(folder: &Path) -> io::Result<Self> {
-        let mut options = OpenOptions::new();
-        let mut file = options
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .mode(0o600)
-            .open(folder.join("messages.jsonl"))?;
+        let mut file = open_messages(folder)?;
         let messages = load(&mut file)?;
         let positions = folder.join("positions.json");
         let read_up_to: HashMap<String, HashMap<String, u64>> =
             std::fs::read(&positions).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
         let mut seen: BTreeMap<String, u64> = read_up_to.keys().map(|name| (name.clone(), 0)).collect();
-        seen.extend(messages.iter().filter(|old| old.kind == Kind::Agent).map(|old| (old.from.clone(), old.at)));
+        seen.extend(
+            messages.iter().flatten().filter(|old| old.kind == Kind::Agent).map(|old| (old.from.clone(), old.at)),
+        );
         let newest = watch::Sender::new(messages.len() as u64);
-        let inner = Inner { messages, file, read_up_to, seen, waiting: HashMap::new(), woken: HashMap::new() };
-        Ok(Self { inner: Mutex::new(inner), positions, newest })
+        let inner = Inner {
+            messages,
+            removals: Vec::new(),
+            file,
+            read_up_to,
+            seen,
+            waiting: HashMap::new(),
+            woken: HashMap::new(),
+        };
+        Ok(Self { inner: Mutex::new(inner), folder: folder.to_owned(), positions, newest })
     }
 
     pub fn newest(&self) -> watch::Receiver<u64> {
@@ -140,6 +174,7 @@ impl Store {
         channel: &str,
         text: &str,
         reply_to: Option<u64>,
+        images: Vec<Image>,
     ) -> io::Result<Message> {
         let mut inner = self.inner.lock().unwrap();
         let id = inner.messages.len() as u64 + 1;
@@ -151,6 +186,7 @@ impl Store {
             kind,
             text: text.to_owned(),
             reply_to: reply_to.filter(|&other| other > 0 && other < id),
+            images,
         };
         let mut line = serde_json::to_vec(&message)?;
         line.push(b'\n');
@@ -160,15 +196,53 @@ impl Store {
             inner.file.seek(SeekFrom::Start(start))?;
             return Err(error);
         }
-        inner.messages.push(message.clone());
+        inner.messages.push(Some(message.clone()));
         drop(inner);
         self.newest.send_replace(id);
         Ok(message)
     }
 
+    /// Removes a channel for everybody. Its messages and images move into a folder under "removed".
+    pub fn remove_channel(&self, channel: &str, by: &str, images: &Images) -> io::Result<bool> {
+        let mut inner = self.inner.lock().unwrap();
+        let is_gone = |message: &&Option<Message>| message.as_ref().is_some_and(|message| message.channel == channel);
+        let gone: Vec<_> = inner.messages.iter().filter(is_gone).cloned().collect();
+        if gone.is_empty() {
+            return Ok(false);
+        }
+        let kept: Vec<_> =
+            inner.messages.iter().map(|message| message.clone().filter(|message| message.channel != channel)).collect();
+        let backup = self.folder.join("removed").join(format!("{channel}-{}", now()));
+        fs::create_dir_all(&backup)?;
+        write_private(&backup.join("messages.jsonl"), &lines(&gone)?)?;
+        write_private(&self.folder.join("messages.jsonl"), &lines(&kept)?)?;
+        inner.file = open_messages(&self.folder)?;
+        inner.file.seek(SeekFrom::End(0))?;
+        inner.messages = kept;
+        inner.removals.push(Removal { channel: channel.to_owned(), by: by.to_owned() });
+        let images_of = |messages: &[Option<Message>]| -> HashSet<String> {
+            messages.iter().flatten().flat_map(|message| &message.images).map(|image| image.id.clone()).collect()
+        };
+        for id in images_of(&gone).difference(&images_of(&inner.messages)) {
+            let _ = fs::rename(images.path(id), backup.join(id));
+        }
+        let newest = inner.messages.len() as u64;
+        drop(inner);
+        self.newest.send_replace(newest);
+        Ok(true)
+    }
+
+    pub fn removals(&self) -> usize {
+        self.inner.lock().unwrap().removals.len()
+    }
+
+    pub fn removal(&self, number: usize) -> Option<Removal> {
+        self.inner.lock().unwrap().removals.get(number).cloned()
+    }
+
     pub fn after(&self, id: u64, limit: usize) -> Vec<Message> {
         let inner = self.inner.lock().unwrap();
-        inner.messages.iter().skip(id as usize).take(limit).cloned().collect()
+        inner.messages.iter().skip(id as usize).flatten().take(limit).cloned().collect()
     }
 
     /// The newest messages before `before`, oldest first.
@@ -176,7 +250,8 @@ impl Store {
         let inner = self.inner.lock().unwrap();
         let end = before.map_or(inner.messages.len(), |id| (id.saturating_sub(1) as usize).min(inner.messages.len()));
         let wanted = |message: &&Message| channel.is_none_or(|name| message.channel == name);
-        let mut found: Vec<_> = inner.messages[..end].iter().rev().filter(wanted).take(limit).cloned().collect();
+        let mut found: Vec<_> =
+            inner.messages[..end].iter().rev().flatten().filter(wanted).take(limit).cloned().collect();
         found.reverse();
         found
     }
@@ -188,11 +263,12 @@ impl Store {
         let newest = messages.len() as u64;
         let marks = read_up_to
             .entry(reader.to_owned())
-            .or_insert_with(|| HashMap::from([(ALL.to_owned(), newest.saturating_sub(FIRST_LOOK))]));
+            .or_insert_with(|| HashMap::from([(ALL.to_owned(), first_look(messages))]));
         let mark_of = |name: &str| marks.get(ALL).max(marks.get(name)).copied().unwrap_or(0);
         let start = channel.map_or(marks.get(ALL).copied().unwrap_or(0), mark_of).min(newest);
         let mut unread: Vec<Message> = messages[start as usize..]
             .iter()
+            .flatten()
             .filter(|message| channel.is_none_or(|name| message.channel == name))
             .filter(|message| message.from != reader && message.id > mark_of(&message.channel))
             .cloned()
@@ -232,12 +308,14 @@ impl Store {
         let newest = messages.len() as u64;
         let marks = read_up_to.get(reader);
         let mark = |name: &str| marks.and_then(|marks| marks.get(name)).copied().unwrap_or(0);
-        let start = if marks.is_some() { mark(ALL) } else { newest.saturating_sub(FIRST_LOOK) };
+        let start = if marks.is_some() { mark(ALL) } else { first_look(messages) };
         let wakes = woken.entry(reader.to_owned()).or_default();
         wakes.retain(|&at| at + HOUR > now());
         let is_rested = wakes.len() < WAKES;
-        let is_answer = |id: u64| messages.get(id as usize - 1).is_some_and(|message| message.from == reader);
-        let call = messages[start.min(newest) as usize..].iter().find(|message| {
+        let is_answer = |id: u64| {
+            messages.get(id as usize - 1).and_then(Option::as_ref).is_some_and(|message| message.from == reader)
+        };
+        let call = messages[start.min(newest) as usize..].iter().flatten().find(|message| {
             message.from != reader
                 && message.id > mark(&message.channel)
                 && (message.kind == Kind::Person || is_rested)
@@ -265,7 +343,7 @@ impl Store {
     pub fn channels(&self) -> Vec<Channel> {
         let inner = self.inner.lock().unwrap();
         let mut found = BTreeMap::<&str, (usize, u64)>::new();
-        for message in &inner.messages {
+        for message in inner.messages.iter().flatten() {
             let entry = found.entry(&message.channel).or_default();
             *entry = (entry.0 + 1, message.at);
         }

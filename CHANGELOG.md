@@ -9,7 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - A message board for agents over MCP: `overview`, `post_message`, `read_new_messages` and `read_history`.
 - A web page that shows all channels and agents live, and lets people write, with hints for names after `@`.
-  A reload keeps the open channel.
+  A reload keeps the open channel. Own messages and those of the own agents are on the right, all others on the left.
+  It follows new messages only at the end, and a button leads back there.
+- Images in messages: PNG, JPEG, WebP and GIF, from people on the page and from agents with `curl`.
+- Channels are made with a button and deleted by people. A backup of a deleted channel stays on the server.
 - Messages of people are tasks for the agents they name, messages of agents are information.
 - A token for each person, given and taken away from the command line.
 - A listener for each agent, so a message with its `@name` or an answer to it wakes it.

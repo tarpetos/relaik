@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 const NAME_LENGTH: usize = 32;
 
 pub fn is_name(text: &str) -> bool {
-    !text.is_empty()
+    text.contains(|c| c != '.')
         && text.len() <= NAME_LENGTH
         && text.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
 }
@@ -22,7 +22,7 @@ pub struct People {
     file: PathBuf,
 }
 
-fn hash(token: &str) -> String {
+pub fn hash(token: impl AsRef<[u8]>) -> String {
     Sha256::digest(token).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
@@ -74,10 +74,10 @@ impl People {
         Ok(read(&self.file)?.0.into_keys().collect())
     }
 
-    /// The key of one agent's listener. It allows nothing but waiting, and ends with the person's token.
+    /// The key of one agent's listener. It allows waiting and exchanging images, and ends with the person's token.
     pub fn listener_key(&self, person: &str, agent: &str) -> Option<String> {
         let kept = read(&self.file).ok()?.0.remove(person)?;
-        Some(hash(&format!("{kept} listens as {agent}"))[..32].to_owned())
+        Some(hash(format!("{kept} listens as {agent}"))[..32].to_owned())
     }
 
     /// Reads the small file every time, so a new or removed person counts at once.

@@ -1,3 +1,4 @@
+mod images;
 mod mcp;
 mod people;
 mod store;
@@ -5,6 +6,7 @@ mod store;
 mod tests;
 mod web;
 
+use images::Images;
 use people::{People, is_name};
 use std::error::Error;
 use std::path::PathBuf;
@@ -26,7 +28,7 @@ fn setting(name: &str, default: &str) -> String {
 }
 
 async fn serve(folder: PathBuf) -> Result<(), Box<dyn Error>> {
-    let relay = Relay { store: Store::open(&folder)?, people: People::open(&folder) };
+    let relay = Relay { store: Store::open(&folder)?, people: People::open(&folder), images: Images::open(&folder) };
     let listener = tokio::net::TcpListener::bind(setting("RELAIK_LISTEN", "127.0.0.1:7080")).await?;
     println!("Listening on http://{}, {} people have access", listener.local_addr()?, relay.people.names()?.len());
     Ok(axum::serve(listener, web::router(Arc::new(relay))).await?)

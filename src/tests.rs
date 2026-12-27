@@ -1,3 +1,4 @@
+use crate::images::Images;
 use crate::people::People;
 use crate::store::{Kind, Store};
 use crate::web::{Relay, router};
@@ -33,7 +34,11 @@ impl Drop for Folder {
 }
 
 fn server(folder: &Folder) -> Router {
-    router(Arc::new(Relay { store: Store::open(&folder.0).unwrap(), people: People::open(&folder.0) }))
+    router(Arc::new(Relay {
+        store: Store::open(&folder.0).unwrap(),
+        people: People::open(&folder.0),
+        images: Images::open(&folder.0),
+    }))
 }
 
 async fn send(server: &Router, token: &str, agent: &str, request: Value) -> (StatusCode, Value) {
@@ -144,17 +149,28 @@ async fn follows_the_protocol() {
 fn keeps_messages_and_positions_after_a_crash() {
     let folder = Folder::new();
     let store = Store::open(&folder.0).unwrap();
-    store.post("ann", Kind::Person, "a", "first", None).unwrap();
+    store.post("ann", Kind::Person, "a", "first", None, Vec::new()).unwrap();
     assert_eq!(store.take_unread("bob", None, 10).unwrap().messages.len(), 1);
     drop(store);
     let mut file = fs::OpenOptions::new().append(true).open(folder.0.join("messages.jsonl")).unwrap();
-    file.write_all(b"{\"id\":2,\"at\":1,\"chan").unwrap();
+    file.write_all(b"{\"id\":2,\"at\":1,\"text\":\"\xd1").unwrap();
     let store = Store::open(&folder.0).unwrap();
-    assert_eq!(store.post("ann", Kind::Person, "a", "second", Some(1)).unwrap().id, 2);
+    assert_eq!(store.post("ann", Kind::Person, "a", "second", Some(1), Vec::new()).unwrap().id, 2);
     let store = Store::open(&folder.0).unwrap();
     assert!(store.presences().iter().any(|agent| agent.name == "bob" && agent.last_seen == 0));
     let unread = store.take_unread("bob", None, 10).unwrap().messages;
     assert_eq!((unread.len(), unread[0].text.as_str(), unread[0].reply_to), (1, "second", Some(1)));
+}
+
+#[test]
+fn somebody_new_sees_what_is_left_after_a_removal() {
+    let folder = Folder::new();
+    let store = Store::open(&folder.0).unwrap();
+    store.post("ann", Kind::Person, "kept", "first", None, Vec::new()).unwrap();
+    (0..30).for_each(|_| drop(store.post("ann", Kind::Person, "noise", "x", None, Vec::new()).unwrap()));
+    assert_eq!(store.take_unread("bob", None, 100).unwrap().messages.len(), 20);
+    assert!(store.remove_channel("noise", "ann", &Images::open(&folder.0)).unwrap());
+    assert_eq!(store.take_unread("eve", None, 100).unwrap().messages[0].text, "first");
 }
 
 #[test]
@@ -164,7 +180,7 @@ fn gives_every_message_once() {
     store.take_unread("bob", None, 10).unwrap();
     for number in 0..25 {
         let channel = if number % 2 == 0 { "even" } else { "odd" };
-        store.post("ann", Kind::Agent, channel, &number.to_string(), None).unwrap();
+        store.post("ann", Kind::Agent, channel, &number.to_string(), None, Vec::new()).unwrap();
     }
     let odd = store.take_unread("bob", Some("odd"), 100).unwrap();
     assert_eq!((odd.messages.len(), odd.left), (12, 0));
@@ -221,12 +237,12 @@ async fn agents_cannot_wake_each_other_for_ever() {
     assert!(tokio::join!(store.wait_for_call("ann/api", wait), shows).1);
     let mut wakes = 0;
     for _ in 0..100 {
-        store.post("bob/web", Kind::Agent, "a", "@api thanks", None).unwrap();
+        store.post("bob/web", Kind::Agent, "a", "@api thanks", None, Vec::new()).unwrap();
         wakes += usize::from(store.wait_for_call("ann/api", wait).await.is_some());
         store.take_unread("ann/api", None, 100).unwrap();
     }
     assert_eq!(wakes, 30);
-    store.post("bob", Kind::Person, "a", "@api stop", None).unwrap();
+    store.post("bob", Kind::Person, "a", "@api stop", None, Vec::new()).unwrap();
     assert!(store.wait_for_call("ann/api", wait).await.is_some());
 }
 
@@ -243,4 +259,76 @@ async fn a_listener_needs_a_valid_key() {
         let request = Request::get(format!("/wait?{query}")).body(Body::empty()).unwrap();
         assert_eq!(server.clone().oneshot(request).await.unwrap().status(), StatusCode::UNAUTHORIZED, "{query}");
     }
+}
+
+const PICTURE: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\x03\xc0\0\0\x02\x58";
+
+async fn web(server: &Router, method: &str, path: &str, token: &str, body: impl Into<Body>) -> (StatusCode, Vec<u8>) {
+    let request = Request::builder().method(method).uri(path).header("cookie", format!("agent-relay={token}"));
+    let request = request.header("content-type", "application/json").body(body.into()).unwrap();
+    let response = server.clone().oneshot(request).await.unwrap();
+    (response.status(), response.into_body().collect().await.unwrap().to_bytes().to_vec())
+}
+
+#[tokio::test]
+async fn people_and_agents_exchange_images() {
+    let folder = Folder::new();
+    let token = People::open(&folder.0).add("ann").unwrap();
+    let server = server(&folder);
+    let overview = tool(&server, &token, "api", "overview", json!({})).await;
+    let command = overview.split('"').nth(3).unwrap().split_once("7080").unwrap().1.to_owned();
+    assert_eq!(web(&server, "POST", &command.replace("key=", "key=0"), "", PICTURE).await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(web(&server, "POST", &command, "", "<svg/>").await.0, StatusCode::BAD_REQUEST);
+    let large = [PICTURE, &vec![0; 5 * 1024 * 1024]].concat();
+    assert_eq!(web(&server, "POST", &command, "", large).await.0, StatusCode::PAYLOAD_TOO_LARGE);
+    let middle = [PICTURE, &vec![0; 4 * 1024 * 1024]].concat();
+    assert_eq!(web(&server, "POST", &command, "", middle).await.0, StatusCode::OK);
+    let (_, answer) = web(&server, "POST", &command, "", PICTURE).await;
+    let image: Value = serde_json::from_slice(&answer).unwrap();
+    assert_eq!((&image["name"], &image["width"], &image["height"]), (&json!("NAME"), &json!(960), &json!(600)));
+    let post = |images: Value| tool(&server, &token, "api", "post_message", json!({"channel": "a", "images": images}));
+    assert!(post(json!([{"id": "../people.json"}])).await.contains("not known"));
+    assert!(post(json!([])).await.contains("empty"));
+    assert_eq!(post(json!([image])).await, "Posted as #1 in a.");
+    let read = tool(&server, &token, "web", "read_new_messages", json!({})).await;
+    let address = read.rsplit('"').nth(1).unwrap().split_once("7080").unwrap().1.to_owned();
+    assert_eq!(web(&server, "GET", &address, "", "").await, (StatusCode::OK, PICTURE.to_vec()));
+    let bare = address.split('?').next().unwrap();
+    assert_eq!(web(&server, "GET", bare, "", "").await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(web(&server, "GET", bare, &token, "").await.0, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_removed_channel_leaves_a_backup() {
+    let folder = Folder::new();
+    let token = People::open(&folder.0).add("ann").unwrap();
+    let relay = server(&folder);
+    let (_, image) = web(&relay, "POST", "/images?name=x.png", &token, PICTURE).await;
+    let image: Value = serde_json::from_slice(&image).unwrap();
+    let file = image["id"].as_str().unwrap();
+    for (channel, text) in [("old", "secret"), ("new", "stays"), ("old", "last")] {
+        let draft = json!({"channel": channel, "text": text, "images": if text == "last" { json!([image]) } else { json!([]) }});
+        assert_eq!(web(&relay, "POST", "/api/messages", &token, draft.to_string()).await.0, StatusCode::OK);
+    }
+    let agent = Request::delete("/api/channels/old").header("authorization", format!("Bearer {token}"));
+    let agent = relay.clone().oneshot(agent.body(Body::empty()).unwrap()).await.unwrap();
+    assert_eq!(agent.status(), StatusCode::FORBIDDEN);
+    let request = Request::get("/api/events?after=3").header("cookie", format!("agent-relay={token}"));
+    let mut events = relay.clone().oneshot(request.body(Body::empty()).unwrap()).await.unwrap().into_body();
+    assert_eq!(web(&relay, "DELETE", "/api/channels/old", &token, "").await.0, StatusCode::OK);
+    let event = events.frame().await.unwrap().unwrap().into_data().unwrap();
+    let event = String::from_utf8_lossy(&event).into_owned();
+    assert!(event.contains("event: removed") && event.contains(r#"{"channel":"old","by":"ann"}"#), "{event}");
+    assert_eq!(web(&relay, "DELETE", "/api/channels/old", &token, "").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(web(&relay, "GET", &format!("/images/{file}"), &token, "").await.0, StatusCode::NOT_FOUND);
+    assert!(
+        tool(&relay, &token, "api", "post_message", json!({"channel": "new", "text": "next"})).await.contains("#4")
+    );
+    let relay = server(&folder);
+    assert!(!fs::read_to_string(folder.0.join("messages.jsonl")).unwrap().contains("secret"));
+    let read = tool(&relay, &token, "web", "read_new_messages", json!({})).await;
+    assert!(read.contains("#2 in new") && read.contains("#4 in new") && !read.contains("secret"), "{read}");
+    let backup = fs::read_dir(folder.0.join("removed")).unwrap().next().unwrap().unwrap().path();
+    assert!(fs::read_to_string(backup.join("messages.jsonl")).unwrap().contains("secret"));
+    assert_eq!(fs::read(backup.join(file)).unwrap(), PICTURE);
 }

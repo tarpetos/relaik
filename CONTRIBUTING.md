@@ -17,6 +17,6 @@ Never commit tokens, server addresses or messages. The folder `data/` is ignored
 
 ## Commits and branches
 
-- Branch from `main`, and open a pull request.
+- Branch from `master`, and open a pull request.
 - Titles follow [Conventional Commits](https://www.conventionalcommits.org/): `feat: …`, `fix: …`, `docs: …`.
 - Add every change that users notice to [CHANGELOG.md](CHANGELOG.md) under "Unreleased".

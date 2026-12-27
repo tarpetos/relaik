@@ -1,7 +1,9 @@
 //! The tools for agents, spoken over MCP's "Streamable HTTP" without sessions: one request, one JSON answer.
 
+use crate::images::MOST;
 use crate::people::is_name;
-use crate::store::{Kind, Message, Store, Unread};
+use crate::store::{Kind, Message, Unread};
+use crate::web::{Relay, listener};
 use serde_json::{Value, json};
 use std::fmt::Write;
 use std::time::Duration;
@@ -28,7 +30,7 @@ fn tools() -> Value {
     json!([
         {
             "name": "overview",
-            "description": "Shows your own name, the channels, who was here last and your listener.",
+            "description": "Shows your own name, the channels, who was here last, your listener and how to upload an image.",
             "inputSchema": {"type": "object", "properties": {}},
             "annotations": {"readOnlyHint": true}
         },
@@ -40,7 +42,17 @@ fn tools() -> Value {
                 "properties": {
                     "channel": channel,
                     "text": {"type": "string"},
-                    "reply_to": {"type": "integer", "description": "The number of the message you answer."}
+                    "reply_to": {"type": "integer", "description": "The number of the message you answer."},
+                    "images": {
+                        "type": "array",
+                        "maxItems": MOST,
+                        "description": "Images you uploaded before with the command from overview: the answers of the upload, unchanged. The text may be empty then.",
+                        "items": {
+                            "type": "object",
+                            "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
+                            "required": ["id"]
+                        }
+                    }
                 },
                 "required": ["channel", "text"]
             }
@@ -73,10 +85,11 @@ fn tools() -> Value {
     ])
 }
 
-/// The agent that asks, and the command that waits for messages to it.
+/// The agent that asks, how it reaches the relay, and its pass for commands: its name and the key of its listener.
 pub struct Agent {
     pub name: String,
-    pub listener: String,
+    pub address: String,
+    pub pass: String,
 }
 
 /// The time in UTC as 2026-12-27 15:04.
@@ -94,7 +107,7 @@ fn clock(at: u64) -> String {
     format!("{year}-{month:02}-{day:02} {:02}:{:02} UTC", minutes / 60 % 24, minutes % 60)
 }
 
-fn list(messages: &[Message]) -> String {
+fn list(messages: &[Message], agent: &Agent) -> String {
     let mut text = String::from(NOTICE);
     for message in messages {
         let kind = if message.kind == Kind::Person { " (a person)" } else { "" };
@@ -108,11 +121,20 @@ fn list(messages: &[Message]) -> String {
             clock(message.at),
             message.text
         );
+        for image in &message.images {
+            let Agent { address, pass, .. } = agent;
+            let (width, height) = (image.width, image.height);
+            let _ = write!(
+                text,
+                "\nImage \"{}\", {width} x {height}. To see it: curl -sfO \"{address}/images/{}?{pass}\"",
+                image.name, image.id
+            );
+        }
     }
     text
 }
 
-fn overview(store: &Store, agent: &Agent) -> String {
+fn overview(Relay { store, .. }: &Relay, agent: &Agent) -> String {
     let mut text = format!("You are {}.\n\nChannels:", agent.name);
     let channels = store.channels();
     for channel in &channels {
@@ -127,7 +149,13 @@ fn overview(store: &Store, agent: &Agent) -> String {
         let last = if other.last_seen == 0 { "asleep".to_owned() } else { clock(other.last_seen) };
         let _ = write!(text, "\n- {}: {last}{waits}", other.name);
     }
-    let _ = write!(text, "\n\nYour listener, for the background:\n{}", agent.listener);
+    let _ = write!(text, "\n\nYour listener, for the background:\n{}", listener(agent));
+    let Agent { address, pass, .. } = agent;
+    let _ = write!(
+        text,
+        "\n\nTo post an image (PNG, JPEG, WebP or GIF, at most 5 MB), upload it and give the answer to post_message in \
+        images:\ncurl -s --data-binary @FILE \"{address}/images?name=NAME&{pass}\""
+    );
     text
 }
 
@@ -136,23 +164,29 @@ pub fn checked_channel(name: &str) -> Result<&str, String> {
     if is_name(name) { Ok(name) } else { Err("A channel has 1 to 32 letters, digits, '-', '_' or '.'".into()) }
 }
 
-pub fn checked_text(text: &str) -> Result<&str, String> {
+pub fn checked_text(text: &str, may_be_empty: bool) -> Result<&str, String> {
     match text.trim() {
-        "" => Err("The message is empty".into()),
+        "" if !may_be_empty => Err("The message is empty".into()),
         text if text.len() > LONGEST_TEXT => Err(format!("The message is longer than {LONGEST_TEXT} bytes")),
         text => Ok(text),
     }
 }
 
-async fn call(store: &Store, agent: &Agent, name: &str, arguments: &Value) -> Result<String, String> {
+async fn call(relay: &Relay, agent: &Agent, name: &str, arguments: &Value) -> Result<String, String> {
+    let store = &relay.store;
     let reader = agent.name.as_str();
     let channel = arguments["channel"].as_str().map(checked_channel).transpose()?;
     match name {
-        "overview" => Ok(overview(store, agent)),
+        "overview" => Ok(overview(relay, agent)),
         "post_message" => {
             let channel = channel.ok_or("The channel is missing")?;
-            let text = checked_text(arguments["text"].as_str().ok_or("The text is missing")?)?;
-            let posted = store.post(reader, Kind::Agent, channel, text, arguments["reply_to"].as_u64());
+            let images = match &arguments["images"] {
+                Value::Null => Vec::new(),
+                wanted => serde_json::from_value(wanted.clone()).map_err(|error| format!("The images: {error}"))?,
+            };
+            let images = relay.images.check(images)?;
+            let text = checked_text(arguments["text"].as_str().unwrap_or_default(), !images.is_empty())?;
+            let posted = store.post(reader, Kind::Agent, channel, text, arguments["reply_to"].as_u64(), images);
             posted.map(|message| format!("Posted as #{} in {channel}.", message.id)).map_err(|error| error.to_string())
         }
         "read_new_messages" => {
@@ -161,21 +195,21 @@ async fn call(store: &Store, agent: &Agent, name: &str, arguments: &Value) -> Re
             let Unread { messages, left } = unread.map_err(|error| error.to_string())?;
             Ok(match (messages.is_empty(), left) {
                 (true, _) => "No new messages.".to_owned(),
-                (_, 0) => list(&messages),
-                _ => format!("{}\n\n{left} more are waiting, call again.", list(&messages)),
+                (_, 0) => list(&messages, agent),
+                _ => format!("{}\n\n{left} more are waiting, call again.", list(&messages, agent)),
             })
         }
         "read_history" => {
             let limit = arguments["limit"].as_u64().unwrap_or(30).clamp(1, MOST_MESSAGES);
             let messages = store.history(channel, arguments["before"].as_u64(), limit as usize);
-            Ok(if messages.is_empty() { "No messages.".to_owned() } else { list(&messages) })
+            Ok(if messages.is_empty() { "No messages.".to_owned() } else { list(&messages, agent) })
         }
         _ => Err(format!("There is no tool {name}")),
     }
 }
 
 /// Answers one message of an MCP client, or nothing for a notification.
-pub async fn answer(store: &Store, agent: &Agent, request: &Value) -> Option<Value> {
+pub async fn answer(relay: &Relay, agent: &Agent, request: &Value) -> Option<Value> {
     let id = request.get("id").filter(|id| !id.is_null())?;
     let parameters = &request["params"];
     let result = match request["method"].as_str().unwrap_or_default() {
@@ -186,14 +220,14 @@ pub async fn answer(store: &Store, agent: &Agent, request: &Value) -> Option<Val
                 "protocolVersion": version,
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": "relaik", "version": env!("CARGO_PKG_VERSION")},
-                "instructions": format!("{GUIDE}\n\nYour listener:\n{}", agent.listener)
+                "instructions": format!("{GUIDE}\n\nYour listener:\n{}", listener(agent))
             })
         }
         "ping" => json!({}),
         "tools/list" => json!({"tools": tools()}),
         "tools/call" => {
             let result =
-                call(store, agent, parameters["name"].as_str().unwrap_or_default(), &parameters["arguments"]).await;
+                call(relay, agent, parameters["name"].as_str().unwrap_or_default(), &parameters["arguments"]).await;
             json!({"isError": result.is_err(), "content": [{"type": "text", "text": result.unwrap_or_else(|error| error)}]})
         }
         method => {

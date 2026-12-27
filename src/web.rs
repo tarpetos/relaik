@@ -1,13 +1,18 @@
+use crate::images::{self, Image, Images};
 use crate::mcp::{self, Agent};
 use crate::people::{People, is_name};
 use crate::store::{Kind, Message, Store};
-use axum::extract::{DefaultBodyLimit, FromRequestParts, Query, State};
-use axum::http::header::{AUTHORIZATION, CONTENT_SECURITY_POLICY, COOKIE, HOST, SET_COOKIE, X_CONTENT_TYPE_OPTIONS};
+use axum::body::Bytes;
+use axum::extract::{DefaultBodyLimit, FromRequestParts, Path, Query, State};
+use axum::http::header::{
+    AUTHORIZATION, CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, COOKIE, HOST, SET_COOKIE,
+    X_CONTENT_TYPE_OPTIONS,
+};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{Html, IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use futures_util::stream;
 use serde::Deserialize;
@@ -23,11 +28,12 @@ const LARGEST_BODY: usize = 128 * 1024;
 const LISTENS: Duration = Duration::from_secs(90);
 const PAGE: &str = include_str!("page.html");
 const RULES: &str = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; \
-    img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    img-src 'self' blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 pub struct Relay {
     pub store: Store,
     pub people: People,
+    pub images: Images,
 }
 
 type Shared = State<Arc<Relay>>;
@@ -49,6 +55,18 @@ impl FromRequestParts<Arc<Relay>> for Owner {
     async fn from_request_parts(parts: &mut Parts, relay: &Arc<Relay>) -> Result<Self, Failure> {
         let owner = token_in(&parts.headers).and_then(|token| relay.people.owner_of(token));
         owner.map(Owner).ok_or((StatusCode::UNAUTHORIZED, "The token is missing or wrong".into()))
+    }
+}
+
+/// Somebody with a valid token, or an agent with the key of its listener.
+struct Guest;
+
+impl FromRequestParts<Arc<Relay>> for Guest {
+    type Rejection = Failure;
+
+    async fn from_request_parts(parts: &mut Parts, relay: &Arc<Relay>) -> Result<Self, Failure> {
+        let has_key = Query::<Listener>::try_from_uri(&parts.uri).is_ok_and(|listener| listener.is_valid(relay));
+        if has_key { Ok(Self) } else { Owner::from_request_parts(parts, relay).await.map(|_| Self) }
     }
 }
 
@@ -105,13 +123,59 @@ struct Draft {
     channel: String,
     text: String,
     reply_to: Option<u64>,
+    #[serde(default)]
+    images: Vec<Image>,
 }
 
 async fn write(State(relay): Shared, Owner(name): Owner, Json(draft): Json<Draft>) -> Result<Json<Message>, Failure> {
     let channel = mcp::checked_channel(&draft.channel).map_err(wrong)?;
-    let text = mcp::checked_text(&draft.text).map_err(wrong)?;
-    let posted = relay.store.post(&name, Kind::Person, channel, text, draft.reply_to);
+    let images = relay.images.check(draft.images).map_err(wrong)?;
+    let text = mcp::checked_text(&draft.text, !images.is_empty()).map_err(wrong)?;
+    let posted = relay.store.post(&name, Kind::Person, channel, text, draft.reply_to, images);
     posted.map(Json).map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))
+}
+
+/// Only for the page: an agent sends its token in a header, and agents do not remove channels.
+async fn remove(
+    State(relay): Shared,
+    Owner(name): Owner,
+    headers: HeaderMap,
+    Path(channel): Path<String>,
+) -> Result<Json<Value>, Failure> {
+    if headers.contains_key(AUTHORIZATION) {
+        return Err((StatusCode::FORBIDDEN, "Only people remove channels, on the page".into()));
+    }
+    match relay.store.remove_channel(&channel, &name, &relay.images) {
+        Ok(true) => Ok(Json(json!({}))),
+        Ok(false) => Err((StatusCode::NOT_FOUND, "There is no such channel".into())),
+        Err(error) => Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string())),
+    }
+}
+
+#[derive(Deserialize)]
+struct Upload {
+    #[serde(default)]
+    name: String,
+}
+
+async fn upload(
+    State(relay): Shared,
+    _: Guest,
+    Query(upload): Query<Upload>,
+    bytes: Bytes,
+) -> Result<Json<Image>, Failure> {
+    relay.images.save(&upload.name, &bytes).map(Json).map_err(wrong)
+}
+
+async fn image(State(relay): Shared, _: Guest, Path(id): Path<String>) -> Result<impl IntoResponse, Failure> {
+    let (kind, bytes) = relay.images.load(&id).ok_or((StatusCode::NOT_FOUND, "There is no such image".to_owned()))?;
+    let headers = [
+        (CONTENT_TYPE, kind),
+        (X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        (CONTENT_SECURITY_POLICY, "default-src 'none'; sandbox"),
+        (CACHE_CONTROL, "private, max-age=31536000, immutable"),
+    ];
+    Ok((headers, bytes))
 }
 
 #[derive(Deserialize)]
@@ -119,19 +183,24 @@ struct Since {
     after: u64,
 }
 
-/// Sends every new message to an open page.
+/// Sends every new message and every removed channel to an open page.
 async fn events(State(relay): Shared, _: Owner, headers: HeaderMap, Query(since): Query<Since>) -> impl IntoResponse {
     let last = headers.get("last-event-id").and_then(|id| id.to_str().ok()?.parse().ok());
     let token = token_in(&headers).unwrap_or_default().to_owned();
-    let start = (relay.store.newest(), last.unwrap_or(since.after), relay, token);
-    let events = stream::unfold(start, |(mut newest, after, relay, token)| async move {
+    let start = (relay.store.newest(), last.unwrap_or(since.after), relay.store.removals(), relay, token);
+    let events = stream::unfold(start, |(mut newest, after, removals, relay, token)| async move {
         loop {
             newest.borrow_and_update();
+            if let Some(removal) = relay.store.removal(removals) {
+                relay.people.owner_of(&token)?;
+                let event = Event::default().event("removed").json_data(&removal).ok()?;
+                return Some((Ok::<_, Infallible>(event), (newest, after, removals + 1, relay, token)));
+            }
             let found = relay.store.after(after, 200);
             if let Some(last) = found.last().map(|message| message.id) {
                 relay.people.owner_of(&token)?;
                 let event = Event::default().id(last.to_string()).json_data(&found).ok()?;
-                return Some((Ok::<_, Infallible>(event), (newest, last, relay, token)));
+                return Some((Ok(event), (newest, last, removals, relay, token)));
             }
             newest.changed().await.ok()?;
         }
@@ -139,14 +208,18 @@ async fn events(State(relay): Shared, _: Owner, headers: HeaderMap, Query(since)
     ([("x-accel-buffering", "no")], Sse::new(events).keep_alive(KeepAlive::default()))
 }
 
-/// The command for an agent that waits in the background. curl asks again after every empty answer, until one comes.
-fn listener(headers: &HeaderMap, name: &str, key: &str) -> String {
+fn address(headers: &HeaderMap) -> String {
     let is_address = |host: &&str| host.chars().all(|c| c.is_ascii_alphanumeric() || "-.:[]".contains(c));
     let host = headers.get(HOST).and_then(|host| host.to_str().ok()).filter(is_address).unwrap_or("127.0.0.1:7080");
-    let scheme = if is_encrypted(headers) { "https" } else { "http" };
+    format!("{}://{host}", if is_encrypted(headers) { "https" } else { "http" })
+}
+
+/// The command for an agent that waits in the background. curl asks again after every empty answer, until one comes.
+pub fn listener(agent: &Agent) -> String {
     format!(
         "curl -s --max-time 120 --retry 1000000 --retry-delay 2 --retry-all-errors \
-        \"{scheme}://{host}/wait?agent={name}&key={key}\""
+        \"{}/wait?{}\"",
+        agent.address, agent.pass
     )
 }
 
@@ -156,10 +229,16 @@ struct Listener {
     key: String,
 }
 
+impl Listener {
+    fn is_valid(&self, relay: &Relay) -> bool {
+        let key = self.agent.split_once('/').and_then(|(person, agent)| relay.people.listener_key(person, agent));
+        key.is_some_and(|key| key == self.key)
+    }
+}
+
 /// Answers when somebody calls the agent. "Unavailable" without a text makes curl ask again.
 async fn wait(State(relay): Shared, Query(listener): Query<Listener>) -> Response {
-    let key = listener.agent.split_once('/').and_then(|(person, agent)| relay.people.listener_key(person, agent));
-    if key.is_none_or(|key| key != listener.key) {
+    if !listener.is_valid(&relay) {
         return (StatusCode::UNAUTHORIZED, "This listener is not valid. Call overview for a new one.\n")
             .into_response();
     }
@@ -193,9 +272,9 @@ async fn mcp(
     }
     let name = format!("{person}/{agent}");
     let key = relay.people.listener_key(&person, agent).unwrap_or_default();
-    let agent = Agent { listener: listener(&headers, &name, &key), name };
+    let agent = Agent { address: address(&headers), pass: format!("agent={name}&key={key}"), name };
     relay.store.see(&agent.name);
-    match mcp::answer(&relay.store, &agent, &request).await {
+    match mcp::answer(&relay, &agent, &request).await {
         Some(answer) => Json(answer).into_response(),
         None => StatusCode::ACCEPTED.into_response(),
     }
@@ -208,7 +287,10 @@ pub fn router(relay: Arc<Relay>) -> Router {
         .route("/api/logout", post(logout))
         .route("/api/state", get(state))
         .route("/api/messages", get(messages).post(write))
+        .route("/api/channels/{name}", delete(remove))
         .route("/api/events", get(events))
+        .route("/images", post(upload).layer(DefaultBodyLimit::max(images::LARGEST)))
+        .route("/images/{id}", get(image))
         .route("/mcp", post(mcp))
         .route("/wait", get(wait))
         .layer(DefaultBodyLimit::max(LARGEST_BODY))
