@@ -6,6 +6,7 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use tokio::task::spawn_blocking;
 
 pub const LARGEST: u64 = 512 << 20;
 pub const MOST: usize = 10;
@@ -124,7 +125,7 @@ impl Files {
         if size == 0 {
             return Err("The file is empty".into());
         }
-        file.sync_data().map_err(broken)?;
+        spawn_blocking(move || file.sync_data()).await.map_err(broken)?.map_err(broken)?;
         let id = hex(sum.finalize())[..ID_LENGTH].to_owned();
         fs::rename(&unfinished.0, self.path(&id)).map_err(broken)?;
         Ok(Attachment { id, name: short_name(name, "file"), size })
