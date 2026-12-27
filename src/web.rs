@@ -1,8 +1,9 @@
-use crate::files::{Attachment, Files};
-use crate::images::{self, Image, Images};
+use crate::files::Attachment;
+use crate::images::{self, Image};
 use crate::mcp::{self, Agent};
-use crate::people::{People, is_name};
-use crate::store::{Extras, Kind, Message, Store, Verdict};
+use crate::people::is_name;
+use crate::relay::{Draft, Refusal, Relay};
+use crate::store::{Kind, Message, Part, Verdict};
 use axum::body::{Body, Bytes};
 use axum::extract::{DefaultBodyLimit, FromRequestParts, Path, Query, State};
 use axum::http::header::{
@@ -19,31 +20,22 @@ use futures_util::{StreamExt, stream};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::convert::Infallible;
+use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
 const COOKIE_NAME: &str = "agent-relay";
 const COOKIE_SECONDS: u32 = 180 * 24 * 3600;
 const LARGEST_BODY: usize = 128 * 1024;
-/// Shorter than the time after which proxies give up.
 const LISTENS: Duration = Duration::from_secs(90);
-/// How soon an open page connects again.
 const RETURNS: Duration = Duration::from_millis(500);
 const PAGE: &str = include_str!("page.html");
 const RULES: &str = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; \
     img-src 'self' blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-pub struct Relay {
-    pub store: Store,
-    pub people: People,
-    pub images: Images,
-    pub files: Files,
-}
-
 type Shared = State<Arc<Relay>>;
 type Failure = (StatusCode, String);
 
-/// Somebody with a valid token, from the header of an agent or the cookie of the page.
 struct Owner(String);
 
 fn token_in(headers: &HeaderMap) -> Option<&str> {
@@ -62,7 +54,6 @@ impl FromRequestParts<Arc<Relay>> for Owner {
     }
 }
 
-/// Somebody with a valid token, or an agent with the key of its listener.
 struct Guest;
 
 impl FromRequestParts<Arc<Relay>> for Guest {
@@ -80,6 +71,10 @@ fn is_encrypted(headers: &HeaderMap) -> bool {
 
 fn wrong(problem: String) -> Failure {
     (StatusCode::BAD_REQUEST, problem)
+}
+
+fn broken(error: io::Error) -> Failure {
+    (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
 }
 
 async fn page() -> impl IntoResponse {
@@ -112,38 +107,26 @@ async fn state(State(relay): Shared, Owner(name): Owner) -> Json<Value> {
 }
 
 #[derive(Deserialize)]
-struct Part {
+struct Wanted {
     channel: Option<String>,
     before: Option<u64>,
+    after: Option<u64>,
     limit: Option<usize>,
     #[serde(default)]
     search: String,
 }
 
-async fn messages(State(relay): Shared, _: Owner, Query(part): Query<Part>) -> Json<Vec<Message>> {
-    Json(relay.store.history(part.channel.as_deref(), part.before, part.limit.unwrap_or(200).min(500), &part.search))
-}
-
-#[derive(Deserialize)]
-struct Draft {
-    channel: String,
-    text: String,
-    reply_to: Option<u64>,
-    #[serde(default)]
-    images: Vec<Image>,
-    #[serde(default)]
-    files: Vec<Attachment>,
+async fn messages(State(relay): Shared, _: Owner, Query(wanted): Query<Wanted>) -> Json<Vec<Message>> {
+    let Wanted { channel, before, after, limit, search } = wanted;
+    let part = before.map(Part::Before).or(after.map(Part::After)).unwrap_or(Part::Newest);
+    Json(relay.store.history(channel.as_deref(), part, limit.unwrap_or(200).min(500), &search))
 }
 
 async fn write(State(relay): Shared, Owner(name): Owner, Json(draft): Json<Draft>) -> Result<Json<Message>, Failure> {
-    let channel = mcp::checked_channel(&draft.channel).map_err(wrong)?;
-    let extras = Extras {
-        images: relay.images.check(draft.images).map_err(wrong)?,
-        files: relay.files.check(draft.files).map_err(wrong)?,
-    };
-    let text = mcp::checked_text(&draft.text, !extras.is_empty()).map_err(wrong)?;
-    let posted = relay.store.post(&name, Kind::Person, channel, text, draft.reply_to, extras);
-    posted.map(Json).map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))
+    relay.post(&name, Kind::Person, draft).map(Json).map_err(|refusal| match refusal {
+        Refusal::Wrong(problem) => wrong(problem),
+        Refusal::Broken(error) => broken(error),
+    })
 }
 
 #[derive(Deserialize)]
@@ -152,7 +135,6 @@ struct Judgement {
     verdict: Verdict,
 }
 
-/// Only for the page: a verdict is the word of a person, so agents with their token in a header do not give any.
 async fn judge(
     State(relay): Shared,
     Owner(name): Owner,
@@ -165,11 +147,10 @@ async fn judge(
     match relay.store.judge(&name, judgement.message, judgement.verdict) {
         Ok(true) => Ok(Json(json!({}))),
         Ok(false) => Err((StatusCode::NOT_FOUND, "There is no such message".into())),
-        Err(error) => Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string())),
+        Err(error) => Err(broken(error)),
     }
 }
 
-/// Only for the page: an agent sends its token in a header, and agents do not remove channels.
 async fn remove(
     State(relay): Shared,
     Owner(name): Owner,
@@ -179,10 +160,10 @@ async fn remove(
     if headers.contains_key(AUTHORIZATION) {
         return Err((StatusCode::FORBIDDEN, "Only people remove channels, on the page".into()));
     }
-    match relay.store.remove_channel(&channel, &name, &relay.images, &relay.files) {
+    match relay.remove_channel(&channel, &name) {
         Ok(true) => Ok(Json(json!({}))),
         Ok(false) => Err((StatusCode::NOT_FOUND, "There is no such channel".into())),
-        Err(error) => Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string())),
+        Err(error) => Err(broken(error)),
     }
 }
 
@@ -225,7 +206,6 @@ async fn upload_file(
     relay.files.save(&upload.name, body.into_data_stream()).await.map(Json).map_err(wrong)
 }
 
-/// Always a download: a browser never opens a file of somebody else as a page.
 async fn file(State(relay): Shared, _: Guest, Path(id): Path<String>) -> Result<impl IntoResponse, Failure> {
     let (size, pieces) = relay.files.load(&id).ok_or((StatusCode::NOT_FOUND, "There is no such file".to_owned()))?;
     let headers = [
@@ -244,7 +224,6 @@ struct Since {
     after: u64,
 }
 
-/// Sends every new message and every removed channel to an open page.
 async fn events(State(relay): Shared, _: Owner, headers: HeaderMap, Query(since): Query<Since>) -> impl IntoResponse {
     let last = headers.get("last-event-id").and_then(|id| id.to_str().ok()?.parse().ok());
     let token = token_in(&headers).unwrap_or_default().to_owned();
@@ -275,18 +254,10 @@ async fn events(State(relay): Shared, _: Owner, headers: HeaderMap, Query(since)
 }
 
 fn address(headers: &HeaderMap) -> String {
-    let is_address = |host: &&str| host.chars().all(|c| c.is_ascii_alphanumeric() || "-.:[]".contains(c));
+    let is_address =
+        |host: &&str| host.chars().all(|letter| letter.is_ascii_alphanumeric() || "-.:[]".contains(letter));
     let host = headers.get(HOST).and_then(|host| host.to_str().ok()).filter(is_address).unwrap_or("127.0.0.1:7080");
     format!("{}://{host}", if is_encrypted(headers) { "https" } else { "http" })
-}
-
-/// The command for an agent that waits in the background. curl asks again after every empty answer, until one comes.
-pub fn listener(agent: &Agent) -> String {
-    format!(
-        "curl -s --max-time 120 --retry 1000000 --retry-delay 2 --retry-all-errors \
-        \"{}/wait?{}\"",
-        agent.address, agent.pass
-    )
 }
 
 #[derive(Deserialize)]
@@ -302,7 +273,6 @@ impl Listener {
     }
 }
 
-/// Answers when somebody calls the agent. "Unavailable" without a text makes curl ask again.
 async fn wait(State(relay): Shared, Query(listener): Query<Listener>) -> Response {
     if !listener.is_valid(&relay) {
         return (StatusCode::UNAUTHORIZED, "This listener is not valid. Call overview for a new one.\n")

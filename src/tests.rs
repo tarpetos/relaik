@@ -1,8 +1,9 @@
 use crate::files::Files;
 use crate::images::Images;
 use crate::people::People;
-use crate::store::{Extras, Kind, Store};
-use crate::web::{Relay, router};
+use crate::relay::Relay;
+use crate::store::{Extras, Kind, Part, Store};
+use crate::web::router;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
@@ -35,12 +36,9 @@ impl Drop for Folder {
 }
 
 fn server(folder: &Folder) -> Router {
-    router(Arc::new(Relay {
-        store: Store::open(&folder.0).unwrap(),
-        people: People::open(&folder.0),
-        images: Images::open(&folder.0),
-        files: Files::with_limit(&folder.0, 1 << 20),
-    }))
+    let mut relay = Relay::open(&folder.0).unwrap();
+    relay.files = Files::with_limit(&folder.0, 1 << 20);
+    router(Arc::new(relay))
 }
 
 async fn send(server: &Router, token: &str, agent: &str, request: Value) -> (StatusCode, Value) {
@@ -56,7 +54,6 @@ async fn send(server: &Router, token: &str, agent: &str, request: Value) -> (Sta
     (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
 }
 
-/// The next event of an open page, without the first one that only tells how soon to connect again.
 async fn next_event(events: &mut Body) -> Vec<u8> {
     loop {
         let event = events.frame().await.unwrap().unwrap().into_data().unwrap().to_vec();
@@ -73,7 +70,7 @@ async fn tool(server: &Router, token: &str, agent: &str, name: &str, arguments: 
 }
 
 #[tokio::test]
-async fn agents_of_two_people_talk() {
+async fn two_people_exchange_messages_through_agents() {
     let folder = Folder::new();
     let people = People::open(&folder.0);
     let (ann, bob) = (people.add("ann").unwrap(), people.add("bob").unwrap());
@@ -90,7 +87,7 @@ async fn agents_of_two_people_talk() {
 }
 
 #[tokio::test]
-async fn waiting_ends_with_the_next_message() {
+async fn waiting_ends_with_next_message() {
     let folder = Folder::new();
     let token = People::open(&folder.0).add("ann").unwrap();
     let server = server(&folder);
@@ -106,7 +103,7 @@ async fn waiting_ends_with_the_next_message() {
 }
 
 #[tokio::test]
-async fn nobody_enters_without_a_valid_token() {
+async fn nobody_enters_without_valid_token() {
     let folder = Folder::new();
     let people = People::open(&folder.0);
     let server = server(&folder);
@@ -124,7 +121,7 @@ async fn nobody_enters_without_a_valid_token() {
 }
 
 #[tokio::test]
-async fn an_open_page_gets_nothing_after_the_access_is_taken_away() {
+async fn open_page_gets_nothing_after_access_ends() {
     let folder = Folder::new();
     let people = People::open(&folder.0);
     let (ann, bob) = (people.add("ann").unwrap(), people.add("bob").unwrap());
@@ -141,7 +138,7 @@ async fn an_open_page_gets_nothing_after_the_access_is_taken_away() {
 }
 
 #[tokio::test]
-async fn follows_the_protocol() {
+async fn follows_protocol() {
     let folder = Folder::new();
     let token = People::open(&folder.0).add("ann").unwrap();
     let server = server(&folder);
@@ -158,7 +155,7 @@ async fn follows_the_protocol() {
 }
 
 #[test]
-fn keeps_messages_and_positions_after_a_crash() {
+fn keeps_messages_and_positions_after_crash() {
     let folder = Folder::new();
     let store = Store::open(&folder.0).unwrap();
     store.post("ann", Kind::Person, "a", "first", None, Extras::default()).unwrap();
@@ -175,7 +172,7 @@ fn keeps_messages_and_positions_after_a_crash() {
 }
 
 #[test]
-fn somebody_new_sees_what_is_left_after_a_removal() {
+fn somebody_new_sees_what_removal_left() {
     let folder = Folder::new();
     let store = Store::open(&folder.0).unwrap();
     store.post("ann", Kind::Person, "kept", "first", None, Extras::default()).unwrap();
@@ -194,9 +191,11 @@ fn searches_one_channel_or_all() {
     {
         store.post(from, Kind::Person, channel, text, None, Extras::default()).unwrap();
     }
-    let find = |channel, before, search| {
-        store.history(channel, before, 10, search).iter().map(|message| message.id).collect::<Vec<_>>()
+    let part_of = |channel, part, limit, search| {
+        store.history(channel, part, limit, search).iter().map(|message| message.id).collect::<Vec<_>>()
     };
+    let find =
+        |channel, before: Option<u64>, search| part_of(channel, before.map_or(Part::Newest, Part::Before), 10, search);
     assert_eq!(find(None, None, "СВІТ"), [1, 2]);
     assert_eq!(find(Some("b"), None, "світ"), [2]);
     assert_eq!(find(None, None, " сервер  світ "), [2]);
@@ -204,6 +203,9 @@ fn searches_one_channel_or_all() {
     assert_eq!(find(None, None, "0%"), [3]);
     assert!(find(None, None, "світ nowhere").is_empty());
     assert_eq!(find(None, None, " "), [1, 2, 3, 4]);
+    assert_eq!(part_of(None, Part::After(1), 2, ""), [2, 3]);
+    assert_eq!(part_of(Some("a"), Part::After(1), 10, ""), [4]);
+    assert!(part_of(None, Part::After(99), 10, "").is_empty());
 }
 
 #[test]
@@ -235,7 +237,7 @@ async fn listen(server: &Router, token: &str, agent: &str) -> (StatusCode, Strin
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_listener_wakes_only_for_its_agent() {
+async fn listener_wakes_only_for_its_agent() {
     let folder = Folder::new();
     let people = People::open(&folder.0);
     let (ann, bob) = (people.add("ann").unwrap(), people.add("bob").unwrap());
@@ -280,7 +282,7 @@ async fn agents_cannot_wake_each_other_for_ever() {
 }
 
 #[tokio::test]
-async fn a_listener_needs_a_valid_key() {
+async fn listener_needs_valid_key() {
     let folder = Folder::new();
     let people = People::open(&folder.0);
     let token = people.add("ann").unwrap();
@@ -295,7 +297,7 @@ async fn a_listener_needs_a_valid_key() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_verdict_reaches_the_agent_that_wrote() {
+async fn verdict_reaches_agent_that_wrote() {
     let folder = Folder::new();
     let people = People::open(&folder.0);
     let (ann, bob) = (people.add("ann").unwrap(), people.add("bob").unwrap());
@@ -388,7 +390,7 @@ async fn people_and_agents_exchange_images() {
 }
 
 #[tokio::test]
-async fn a_removed_channel_leaves_a_backup() {
+async fn removed_channel_leaves_backup() {
     let folder = Folder::new();
     let token = People::open(&folder.0).add("ann").unwrap();
     let relay = server(&folder);
@@ -458,15 +460,10 @@ async fn people_and_agents_exchange_files() {
 }
 
 #[tokio::test]
-async fn a_stop_ends_all_waiting() {
+async fn stop_ends_all_waiting() {
     let folder = Folder::new();
     let token = People::open(&folder.0).add("ann").unwrap();
-    let relay = Arc::new(Relay {
-        store: Store::open(&folder.0).unwrap(),
-        people: People::open(&folder.0),
-        images: Images::open(&folder.0),
-        files: Files::open(&folder.0),
-    });
+    let relay = Arc::new(Relay::open(&folder.0).unwrap());
     let server = router(relay.clone());
     let began = Instant::now();
     let stops = async {

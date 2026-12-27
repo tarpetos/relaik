@@ -1,6 +1,6 @@
+use crate::disk::{BACKUPS, write_private};
 use crate::files::{self, Attachment, Files};
 use crate::images::{Image, Images};
-use crate::people::write_private;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
@@ -13,10 +13,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::watch;
 use tokio::time::{Instant, timeout_at};
 
-/// How many old messages somebody new gets with the first question.
 const FIRST_LOOK: usize = 20;
 const ALL: &str = "*";
-/// How often other agents may wake an agent in an hour, so two of them cannot answer each other for ever.
+const MESSAGES: &str = "messages.jsonl";
 const WAKES: usize = 30;
 const HOUR: u64 = 3_600_000;
 
@@ -27,7 +26,6 @@ pub enum Kind {
     Person,
 }
 
-/// What a person thinks of a message.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Verdict {
@@ -50,15 +48,12 @@ pub struct Message {
     pub images: Vec<Image>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<Attachment>,
-    /// Makes this entry a person's verdict on the message in `reply_to`, without a text of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verdict: Option<Verdict>,
-    /// The verdicts that count now, by person.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub verdicts: BTreeMap<String, Verdict>,
 }
 
-/// What a message has besides its text.
 #[derive(Default)]
 pub struct Extras {
     pub images: Vec<Image>,
@@ -91,8 +86,13 @@ pub struct Removal {
     pub by: String,
 }
 
+pub enum Part {
+    Newest,
+    Before(u64),
+    After(u64),
+}
+
 struct Inner {
-    /// The number of a message is its place here, so a removed one leaves a gap.
     messages: Vec<Option<Message>>,
     removals: Vec<Removal>,
     file: File,
@@ -119,7 +119,6 @@ pub fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
 }
 
-/// Loads all whole lines. A line that a crash cut off is removed, so the next one starts clean.
 fn load(file: &mut File) -> io::Result<Vec<Option<Message>>> {
     let mut messages = Vec::new();
     let mut whole = 0;
@@ -135,26 +134,27 @@ fn load(file: &mut File) -> io::Result<Vec<Option<Message>>> {
     Ok(messages)
 }
 
-/// Whether a text has the @name of an agent, of its person, of both, or @all.
 fn names(text: &str, reader: &str) -> bool {
-    let is_part = |c: char| c.is_ascii_alphanumeric() || "-_./".contains(c);
+    let is_part = |letter: char| letter.is_ascii_alphanumeric() || "-_./".contains(letter);
     let mut before = ' ';
-    text.char_indices().any(|(at, c)| {
-        let starts = c == '@' && !is_part(before);
-        before = c;
+    text.char_indices().any(|(at, letter)| {
+        let starts = letter == '@' && !is_part(before);
+        before = letter;
         let rest = &text[at..];
-        let name = rest[c.len_utf8()..].split(|c| !is_part(c)).next().unwrap_or_default().trim_end_matches(['.', '/']);
+        let name = rest[letter.len_utf8()..]
+            .split(|letter| !is_part(letter))
+            .next()
+            .unwrap_or_default()
+            .trim_end_matches(['.', '/']);
         let mut wanted = [reader, "all"].into_iter().chain(reader.split('/'));
         starts && wanted.any(|other| other.eq_ignore_ascii_case(name))
     })
 }
 
-/// Where somebody new starts to read.
 fn first_look(messages: &[Option<Message>]) -> u64 {
     messages.iter().rev().flatten().nth(FIRST_LOOK - 1).map_or(0, |message| message.id - 1)
 }
 
-/// Writes a verdict down at the message that it is about.
 fn judge(messages: &mut [Option<Message>], entry: &Message) {
     let (Some(verdict), Some(id)) = (entry.verdict, entry.reply_to) else { return };
     let Some(message) = messages.get_mut(id as usize - 1).and_then(Option::as_mut) else { return };
@@ -164,7 +164,6 @@ fn judge(messages: &mut [Option<Message>], entry: &Message) {
     };
 }
 
-/// Whether this is a message, or a verdict that the person has not changed since.
 fn counts(messages: &[Option<Message>], entry: &Message) -> bool {
     let Some(verdict) = entry.verdict else { return true };
     let about = entry.reply_to.and_then(|id| messages.get(id as usize - 1)?.as_ref());
@@ -173,7 +172,7 @@ fn counts(messages: &[Option<Message>], entry: &Message) -> bool {
 
 fn open_messages(folder: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
-    options.read(true).write(true).create(true).truncate(false).mode(0o600).open(folder.join("messages.jsonl"))
+    options.read(true).write(true).create(true).truncate(false).mode(0o600).open(folder.join(MESSAGES))
 }
 
 fn lines<'a>(messages: impl IntoIterator<Item = &'a Option<Message>>) -> io::Result<Vec<u8>> {
@@ -186,7 +185,6 @@ fn lines<'a>(messages: impl IntoIterator<Item = &'a Option<Message>>) -> io::Res
 }
 
 impl Message {
-    /// Whether every word is somewhere in the text, the writer's name or the name of an image or file.
     fn has(&self, words: &[String]) -> bool {
         let images = self.images.iter().map(|image| image.name.as_str());
         let names = images.chain(self.files.iter().map(|file| file.name.as_str()));
@@ -204,7 +202,7 @@ impl Store {
         entries.iter().for_each(|entry| judge(&mut messages, entry));
         let positions = folder.join("positions.json");
         let read_up_to: HashMap<String, HashMap<String, u64>> =
-            std::fs::read(&positions).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
+            fs::read(&positions).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
         let mut seen: BTreeMap<String, u64> = read_up_to.keys().map(|name| (name.clone(), 0)).collect();
         seen.extend(
             messages.iter().flatten().filter(|old| old.kind == Kind::Agent).map(|old| (old.from.clone(), old.at)),
@@ -232,7 +230,6 @@ impl Store {
         self.newest.subscribe()
     }
 
-    /// Ends all waiting, so the program can stop without cutting off an answer.
     pub fn close(&self) {
         self.is_closing.store(true, Ordering::Relaxed);
         self.newest.send_modify(|_| ());
@@ -273,8 +270,6 @@ impl Store {
         self.append(inner, message)
     }
 
-    /// Notes what a person thinks of a message. The entry reaches agents and pages like a message. False if there is no
-    /// such message.
     pub fn judge(&self, from: &str, about: u64, verdict: Verdict) -> io::Result<bool> {
         let inner = self.inner.lock().unwrap();
         let place = (about as usize).checked_sub(1);
@@ -318,7 +313,6 @@ impl Store {
         Ok(message)
     }
 
-    /// Removes a channel for everybody. Its messages, images and files move into a folder under "removed".
     pub fn remove_channel(&self, channel: &str, by: &str, images: &Images, files: &Files) -> io::Result<bool> {
         let mut inner = self.inner.lock().unwrap();
         let is_gone = |message: &&Option<Message>| message.as_ref().is_some_and(|message| message.channel == channel);
@@ -328,10 +322,10 @@ impl Store {
         }
         let kept: Vec<_> =
             inner.messages.iter().map(|message| message.clone().filter(|message| message.channel != channel)).collect();
-        let backup = self.folder.join("removed").join(format!("{channel}-{}", now()));
+        let backup = self.folder.join(BACKUPS).join(format!("{channel}-{}", now()));
         fs::create_dir_all(&backup)?;
-        write_private(&backup.join("messages.jsonl"), &lines(&gone)?)?;
-        write_private(&self.folder.join("messages.jsonl"), &lines(&kept)?)?;
+        write_private(&backup.join(MESSAGES), &lines(&gone)?)?;
+        write_private(&self.folder.join(MESSAGES), &lines(&kept)?)?;
         inner.file = open_messages(&self.folder)?;
         inner.file.seek(SeekFrom::End(0))?;
         inner.messages = kept;
@@ -371,15 +365,21 @@ impl Store {
         inner.messages.iter().skip(id as usize).flatten().take(limit).cloned().collect()
     }
 
-    /// The newest messages before `before` that have all words of `search`, oldest first.
-    pub fn history(&self, channel: Option<&str>, before: Option<u64>, limit: usize, search: &str) -> Vec<Message> {
+    pub fn history(&self, channel: Option<&str>, part: Part, limit: usize, search: &str) -> Vec<Message> {
         let words: Vec<String> = search.split_whitespace().map(str::to_lowercase).collect();
         let inner = self.inner.lock().unwrap();
-        let end = before.map_or(inner.messages.len(), |id| (id.saturating_sub(1) as usize).min(inner.messages.len()));
         let wanted = |message: &&Message| {
             message.verdict.is_none()
                 && channel.is_none_or(|name| message.channel == name)
                 && (words.is_empty() || message.has(&words))
+        };
+        let count = inner.messages.len();
+        let end = match part {
+            Part::Newest => count,
+            Part::Before(id) => (id.saturating_sub(1) as usize).min(count),
+            Part::After(id) => {
+                return inner.messages.iter().skip(id as usize).flatten().filter(wanted).take(limit).cloned().collect();
+            }
         };
         let mut found: Vec<_> =
             inner.messages[..end].iter().rev().flatten().filter(wanted).take(limit).cloned().collect();
@@ -387,7 +387,6 @@ impl Store {
         found
     }
 
-    /// Takes the messages that this reader has not had yet, without the reader's own.
     pub fn take_unread(&self, reader: &str, channel: Option<&str>, limit: usize) -> io::Result<Unread> {
         let mut inner = self.inner.lock().unwrap();
         let Inner { messages, read_up_to, .. } = &mut *inner;
@@ -436,7 +435,6 @@ impl Store {
         }
     }
 
-    /// Finds an unread message that is meant for this agent: with its name, or an answer to it. Leaves it unread.
     fn call_for(&self, reader: &str) -> Option<Message> {
         let mut inner = self.inner.lock().unwrap();
         let Inner { messages, read_up_to, woken, .. } = &mut *inner;
