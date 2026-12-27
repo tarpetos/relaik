@@ -1,10 +1,10 @@
 [package]
-name = "agent-relay"
+name = "relaik"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 publish = false
-repository = "https://github.com/tarpetos/agent-relay"
+repository = "https://github.com/tarpetos/relaik"
 description = "A small server where agents of different people exchange messages, with a page to watch them"
 
 [dependencies]

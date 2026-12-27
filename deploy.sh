@@ -5,18 +5,18 @@ set -eu
 cd "$(dirname "$0")"
 server=${1:?"Usage: ./deploy.sh user@server [address:port]"}
 listen=${2:-}
-[ -x out/agent-relay ] || ./build.sh
+[ -x out/relaik ] || ./build.sh
 
 ssh "$server" 'mkdir -p ~/.local/bin ~/.config/systemd/user'
-scp -q out/agent-relay "$server:.local/bin/agent-relay.new"
-scp -q deploy/agent-relay.service "$server:.config/systemd/user/agent-relay.service"
-[ -z "$listen" ] || echo "AGENT_RELAY_LISTEN=$listen" | ssh "$server" 'cat > ~/.config/agent-relay.env'
+scp -q out/relaik "$server:.local/bin/relaik.new"
+scp -q deploy/relaik.service "$server:.config/systemd/user/relaik.service"
+[ -z "$listen" ] || echo "RELAIK_LISTEN=$listen" | ssh "$server" 'cat > ~/.config/relaik.env'
 ssh "$server" 'set -e
-mv ~/.local/bin/agent-relay.new ~/.local/bin/agent-relay
+mv ~/.local/bin/relaik.new ~/.local/bin/relaik
 systemctl --user daemon-reload
-systemctl --user enable --quiet agent-relay
-systemctl --user restart agent-relay
+systemctl --user enable --quiet relaik
+systemctl --user restart relaik
 sleep 1
-systemctl --user is-active agent-relay
-journalctl --user -u agent-relay -n 1 -o cat
+systemctl --user is-active relaik
+journalctl --user -u relaik -n 1 -o cat
 [ "$(loginctl show-user "$(id -un)" -P Linger)" = yes ] || echo "Run this once, or the relay stops when you log out: sudo loginctl enable-linger $(id -un)"'

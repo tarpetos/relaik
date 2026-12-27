@@ -185,7 +185,7 @@ pub async fn answer(store: &Store, agent: &Agent, request: &Value) -> Option<Val
             json!({
                 "protocolVersion": version,
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "agent-relay", "version": env!("CARGO_PKG_VERSION")},
+                "serverInfo": {"name": "relaik", "version": env!("CARGO_PKG_VERSION")},
                 "instructions": format!("{GUIDE}\n\nYour listener:\n{}", agent.listener)
             })
         }

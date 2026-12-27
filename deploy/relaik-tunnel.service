@@ -1,6 +1,6 @@
 [Unit]
-Description=HTTPS tunnel to the agent relay
-After=agent-relay.service
+Description=HTTPS tunnel to Relaik
+After=relaik.service
 
 [Service]
 ExecStart=/usr/bin/env ngrok http 127.0.0.1:7080 --log stdout --log-level warn

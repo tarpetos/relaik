@@ -29,6 +29,6 @@ jobs:
       - run: ./build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: agent-relay
-          path: out/agent-relay
+          name: relaik
+          path: out/relaik
           retention-days: 14
