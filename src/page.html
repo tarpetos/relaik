@@ -327,6 +327,7 @@ async function loadOlder() {
 
 async function choose(name) {
   channel = name;
+  history.replaceState(null, "", name === null ? location.pathname : "#" + name);
   if (name === null) unseen.clear(); else unseen.delete(name);
   $("title").textContent = name ?? "All channels";
   $("where").hidden = name !== null;
@@ -379,12 +380,13 @@ function showLogin() {
 async function begin() {
   const answer = await fetch("/api/state");
   if (answer.status === 401) return showLogin();
-  me = (await answer.json()).name;
+  const state = await answer.json(), last = location.hash.slice(1);
+  me = state.name;
   $("me").textContent = me;
   $("login").hidden = true;
   $("board").hidden = false;
-  await choose(null);
-  newest = messages.at(-1)?.id ?? 0;
+  newest = (await ask("/api/messages?limit=1")).at(-1)?.id ?? 0;
+  await choose(state.channels.some(known => known.name === last) ? last : null);
   listen();
 }
 
