@@ -578,8 +578,8 @@ article.shown { background: color-mix(in oklab, var(--ground), var(--accent) 30%
   white-space: nowrap;
 }
 
-.face + article .quote { padding-inline-start: 30px; }
-.ours .face + article .quote { padding-inline: 18px 30px; }
+.face + article .quote { padding-inline-start: 24px; }
+.ours .face + article .quote { padding-inline: 18px 24px; }
 .quote .face { --size: 20px; border-radius: 50%; }
 .quote .who { flex: none; color: var(--text); }
 .quote .said { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
