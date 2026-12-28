@@ -18,6 +18,7 @@ const PEOPLE_COLORS = 6;
 const LONGEST_NAME = 32;
 const NAMING_WIDTH = 288;
 const EVERYBODY = "all";
+const FIRST_CHANNEL = "general";
 const FOLDED = "folded";
 const MOST_RESULTS = 100;
 const SHOWN_BEFORE = 60;
@@ -25,7 +26,7 @@ const SHOWN_TEXT = 400;
 const DEEPEST_QUOTE = 4;
 const VERDICTS = { like: "Like: yes, go ahead", dislike: "Dislike: no, do not do it" };
 const isCalm = matchMedia("(prefers-reduced-motion: reduce)");
-let me = "", channel = null, answered = null, source = null, newest = 0;
+let me = "", channel = null, lastTarget = null, answered = null, source = null, newest = 0;
 let messages = [], present = [], hints = [], chosen = 0, pending = [], shownImages = [], shownImage = 0;
 let tail = null, follows = true, lastTop = 0, waiting = 0, firstNew = null, isSending = false;
 let hasOlder = false, hasNewer = false, olderLoad = null, newerLoad = null, loading = 0, loaded;
@@ -636,7 +637,9 @@ function openMenu(entries, left, top, bottom = top) {
   menu.showPopover();
   menu.style.left = Math.max(8, Math.min(left, innerWidth - menu.offsetWidth - 8)) + "px";
   menu.style.top = Math.max(8, bottom + menu.offsetHeight + 8 > innerHeight ? top - menu.offsetHeight : bottom) + "px";
-  menu.firstElementChild.focus({ preventScroll: true });
+  const first = menu.querySelector(".chosen") ?? menu.firstElementChild;
+  first.focus({ preventScroll: true });
+  first.scrollIntoView({ block: "nearest" });
 }
 
 function closeMenu() {
@@ -820,15 +823,30 @@ function channelButton(name, label) {
   return button;
 }
 
+const channelNames = () => [...channels.map(entry => entry.name), ...unmade];
+
+function targetChannel() {
+  const names = channelNames();
+  return [lastTarget, FIRST_CHANNEL].find(name => names.includes(name)) ?? names[0] ?? FIRST_CHANNEL;
+}
+
+function offerTargets() {
+  const names = channelNames(), at = $("where").getBoundingClientRect(), current = targetChannel();
+  openMenu((names.length ? names : [current]).map(name => {
+    const isChosen = name === current;
+    return [isChosen ? "chosen" : "stop", name, () => { lastTarget = name; drawChannels(); $("draft").focus(); }, isChosen ? "chosen" : ""];
+  }), at.left, at.top - 8, at.bottom + 8);
+}
+
 function drawChannels() {
-  const names = [...channels.map(entry => entry.name), ...unmade], focused = $("channels").contains(document.activeElement) ? document.activeElement.dataset.name : null;
+  const names = channelNames(), focused = $("channels").contains(document.activeElement) ? document.activeElement.dataset.name : null;
   $("channels").replaceChildren(
     ...names.map(name => make("li", unseen.has(name) ? "stop fresh" : "stop", channelButton(name, name))),
     make("li", "everything", channelButton(null, "All channels")),
   );
   if (focused !== null) [...$("channels").querySelectorAll("button")].find(button => button.dataset.name === focused)?.focus({ preventScroll: true });
   $("more").hidden = channel === null || unmade.has(channel);
-  $("known").replaceChildren(...channels.map(entry => { const option = make("option"); option.value = entry.name; return option; }));
+  $("where").querySelector("span").textContent = targetChannel();
   if ($("removal").open) drawLoss();
 }
 
@@ -1015,14 +1033,14 @@ function startAnswer(message) {
   answered = message;
   $("answering").hidden = false;
   $("answering").querySelector("span").replaceChildren(nameOf(message.from), "  ", ...briefOf(message));
-  $("to").hidden = true;
+  $("where").hidden = true;
   $("draft").focus();
 }
 
 function stopAnswer() {
   answered = null;
   $("answering").hidden = true;
-  $("to").hidden = channel !== null;
+  $("where").hidden = channel !== null;
 }
 
 function receive(message) {
@@ -1239,7 +1257,7 @@ $("login").onsubmit = async event => {
 $("write").onsubmit = async event => {
   event.preventDefault();
   const text = $("draft").value.trim();
-  const target = answered?.channel ?? channel ?? ($("where").value.trim() || "general");
+  const destination = answered?.channel ?? channel ?? targetChannel();
   if (isSending || !text && !pending.length) return;
   $("failed").hidden = true;
   isSending = true;
@@ -1253,7 +1271,7 @@ $("write").onsubmit = async event => {
       follows = true;
       waiting = 0;
     }
-    await ask("/api/messages", { channel: target, text, reply_to: answered?.id, images, files });
+    await ask("/api/messages", { channel: destination, text, reply_to: answered?.id, images, files });
     $("draft").value = "";
     $("draft").style.height = "";
     [...pending].forEach(dropPending);
@@ -1282,6 +1300,7 @@ $("draft").onpaste = event => {
   addFiles(event.clipboardData.files);
 };
 
+$("where").onclick = offerTargets;
 $("attach").onclick = () => $("files").click();
 $("files").onchange = () => { addFiles([...$("files").files]); $("files").value = ""; };
 const main = document.querySelector("main");
@@ -1331,7 +1350,7 @@ document.addEventListener("pointerdown", event => {
   if (!$("naming").contains(event.target) && !$("create").contains(event.target)) closeNaming();
 }, true);
 $("line").onwheel = event => { $("line").scrollLeft += event.deltaY; };
-document.addEventListener("scroll", () => closeMenu(), { capture: true, passive: true });
+document.addEventListener("scroll", event => { if (event.target !== $("options")) closeMenu(); }, { capture: true, passive: true });
 addEventListener("blur", () => closeMenu());
 addEventListener("resize", () => closeMenu());
 document.addEventListener("contextmenu", event => {

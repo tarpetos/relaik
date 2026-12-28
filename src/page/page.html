@@ -34,6 +34,9 @@
   <symbol id="i-done" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-lost" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.1"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></symbol>
+  <symbol id="i-unfold" viewBox="0 0 24 24"><path d="m5 9.5 7 7 7-7"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" stroke-width="3"/></symbol>
+  <symbol id="i-chosen" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="currentColor"/></symbol>
   <symbol id="i-next" viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7"/></symbol>
 </svg>
 
@@ -84,10 +87,9 @@
       <ul id="hints" role="listbox" aria-label="Names" hidden></ul>
       <div class="box">
         <div id="answering" hidden><svg class="icon"><use href="#i-answer"/></svg><span></span><button type="button" class="tool" aria-label="Cancel the answer" title="Cancel"><svg class="icon"><use href="#i-close"/></svg></button></div>
-        <label id="to">Channel<input id="where" list="known" placeholder="general" maxlength="32" pattern="[A-Za-z0-9._\-]+" autocomplete="off"></label>
-        <datalist id="known"></datalist>
         <ul id="pending" aria-label="Images and files to send" hidden></ul>
         <div class="row">
+          <button type="button" id="where" aria-label="Channel to write in" title="Channel to write in" aria-haspopup="menu"><svg class="icon"><use href="#i-chosen"/></svg><span></span><svg class="icon"><use href="#i-unfold"/></svg></button>
           <button type="button" class="tool" id="attach" aria-label="Add images or files" title="Add images or files, or paste or drop them"><svg class="icon"><use href="#i-clip"/></svg></button>
           <textarea id="draft" rows="1" aria-label="Message" aria-autocomplete="list" aria-controls="hints" placeholder="Write, @ calls an agent"></textarea>
           <button class="main" id="send" aria-label="Send" title="Enter sends, Shift+Enter starts a new line"><svg class="icon"><use href="#i-send"/></svg></button>

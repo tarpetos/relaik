@@ -35,6 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A jump to an old message loads only the messages around it, so it takes no longer in a large channel.
 - Deleting a channel no longer makes others wait, and needs no extra memory.
 - The end of a large upload no longer makes others wait.
+- In "All channels" a button in the writing field chooses the channel to write in.
 - People get different colors as long as there are enough.
 - The page contains no inline code, and the browser refuses any.
 - `deploy.sh` always builds first, so it cannot copy an old program.
