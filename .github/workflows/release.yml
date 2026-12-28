@@ -1,0 +1,50 @@
+name: Release
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/release.yml, build.sh, package/**, Cargo.toml, Cargo.lock]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check
+    if: github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build on ${{ matrix.computer }}
+    strategy:
+      matrix:
+        computer: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.computer }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./build.sh
+      - run: cargo test --locked --test program
+        env:
+          RELAIK_PROGRAM: out/relaik/relaik
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.computer }}
+          path: out/*.tar.gz
+
+  publish:
+    name: Publish
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - run: ./.github/publish.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
