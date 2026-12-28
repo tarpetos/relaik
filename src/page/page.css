@@ -380,10 +380,7 @@ button.channel:hover { color: var(--accent); }
   display: flex;
   align-items: center;
   gap: 10px;
-  inline-size: 100%;
-  max-inline-size: 1128px;
-  margin: 0 auto;
-  padding: 12px 24px;
+  padding: 12px calc(24px + var(--bar, 0px)) 12px 24px;
 }
 
 #wanted { flex: 1 1 0; min-inline-size: 0; border-color: transparent; border-radius: 14px; }
@@ -408,8 +405,14 @@ button.channel:hover { color: var(--accent); }
 
 .scope button:hover { color: var(--text); }
 .scope button[aria-pressed=true] { background: var(--card); color: var(--text); font-weight: 600; }
-.found { overflow-y: auto; overscroll-behavior: contain; padding: 0 24px calc(var(--write-height) + 20px); }
-.found > * { max-inline-size: 1080px; margin: 0 auto; }
+.found {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block-end: var(--write-height);
+  padding: 0 24px calc(var(--write-height) + 20px);
+}
+
 #tally { color: var(--soft); font-size: 14px; padding: 2px 0 8px; }
 
 .result {
@@ -428,6 +431,7 @@ button.channel:hover { color: var(--accent); }
 .result small { color: var(--soft); font-size: 13px; }
 
 .result p {
+  max-inline-size: 1080px;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -828,8 +832,6 @@ tr > :last-child { padding-inline-end: 0; }
 #write > * { pointer-events: auto; }
 
 .box {
-  max-inline-size: 1080px;
-  margin: 0 auto;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 26px;
@@ -958,7 +960,7 @@ tr > :last-child { padding-inline-end: 0; }
 #hints {
   position: absolute;
   z-index: 3;
-  inset-inline-start: max(24px, 50% - 540px);
+  inset-inline-start: 24px;
   inset-block-end: calc(100% - 12px);
   inline-size: min(440px, calc(100% - 48px));
   max-block-size: 286px;
@@ -1273,6 +1275,6 @@ tr > :last-child { padding-inline-end: 0; }
   #unfind { order: -1; }
   .scope { flex: 1 0 100%; }
   .scope button { flex: 1 1 0; max-inline-size: none; }
-  .found { padding: 0 6px calc(var(--write-height) + 12px); }
+  .found { padding: 0 6px calc(var(--write-height) + 12px); scrollbar-gutter: auto; }
   #tally { padding-inline-start: 12px; }
 }

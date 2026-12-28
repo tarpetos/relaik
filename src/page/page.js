@@ -467,7 +467,7 @@ function stay() {
   if (follows) $("list").scrollTop = $("list").scrollHeight;
   lastSize = sizeOfList();
   lastTop = $("list").scrollTop;
-  $("write").style.setProperty("--bar", $("list").offsetWidth - $("list").clientWidth + "px");
+  main.style.setProperty("--bar", $("list").offsetWidth - $("list").clientWidth + "px");
   drawEnd();
 }
 
