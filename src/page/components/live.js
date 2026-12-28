@@ -15,6 +15,7 @@ import { askState } from "../shared/relay.js";
 import { claim } from "../shared/room.js";
 import { drawLoss, loseChannel } from "./deletion.js";
 import { hasUnsent } from "./send.js";
+import { countInTab } from "./tab.js";
 
 const LOST_AFTER = 2500;
 const SLEPT = 30 * 1000;
@@ -86,6 +87,7 @@ function openSource() {
     const entries = JSON.parse(data);
     newest = Math.max(newest, entries.at(-1).id);
     receive(entries);
+    countInTab(entries);
     refresh().catch(ignore);
   };
 }

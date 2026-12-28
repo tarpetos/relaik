@@ -1315,6 +1315,34 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await holds(page, "#misnamed", "more than dots");
   });
 
+  alone("counts new messages in tab while hidden", async (other, page) => {
+    const show = (isHidden) =>
+      page.run((isHidden) => {
+        Object.defineProperty(document, "hidden", {
+          value: isHidden,
+          configurable: true,
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, isHidden);
+    const titled = (title) =>
+      page.until((title) => document.title === title, title);
+    await other.post("bob", "general", "comes while the page is open");
+    await holds(page, "#messages", "while the page is open");
+    await titled("Relaik");
+    await show(true);
+    const { id } = await other.post("ann", "general", "from my phone");
+    await other.judge("bob", id, "like");
+    await other.post("bob", "backend", "one");
+    await titled("(1) Relaik");
+    await other.call("ann/web", "post_message", {
+      channel: "general",
+      text: "two",
+    });
+    await titled("(2) Relaik");
+    await show(false);
+    await titled("Relaik");
+  });
+
   alone("offers new version and keeps unsent text", async (other, page) => {
     assert.ok(!(await isShown(page, "#reload")));
     await page.run(() => {

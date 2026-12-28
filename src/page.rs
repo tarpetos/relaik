@@ -52,6 +52,7 @@ const FILES: &[(&str, &str)] = files![
     "components/search.js",
     "components/send.css",
     "components/send.js",
+    "components/tab.js",
     "components/theme.js",
     "components/viewer.css",
     "components/viewer.js",

@@ -121,6 +121,7 @@ A room links the styles it needs: `shared/base.css` and those of its component. 
 | `panel`          | The side panel                                                   |
 | `search`         | Searching                                                        |
 | `send`           | Sending with images and files                                    |
+| `tab`            | How many messages came while the tab was hidden                  |
 | `theme`          | Light, dark, or like the system                                  |
 | `viewer`         | Large images                                                     |
 
