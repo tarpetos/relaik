@@ -26,6 +26,22 @@ Keep the program small: a new dependency needs a good reason. `build.sh` prints 
 
 Never commit tokens, server addresses or messages. The folder `data/` is ignored by git.
 
+## Where a test goes
+
+What a test needs decides its place:
+
+| Kind             | What it needs                                    | Place                                                  |
+| ---------------- | ------------------------------------------------ | ------------------------------------------------------ |
+| **Logic test**   | One part, called directly                        | Beside that part: `src/store.rs`, `src/store/tests.rs` |
+| **Relay test**   | The whole relay in memory, without a network     | `src/tests/`, a file for each topic                    |
+| **Program test** | The real program, with its commands and restarts | `tests/program/`                                       |
+| **Page check**   | The page in a real browser                       | `tests/page/`                                          |
+
+Take the first kind that can show the mistake: the higher in the table, the faster. A code file never holds a test.
+
+Relay tests start a `TestRelay` and speak through it: `relay.agent("ann/api").post("general", "hello")`. It lets people in
+when a test first names them. A test shows one behavior, and its name says which: `verdicts_stay_after_restart`.
+
 ## Words and code
 
 [GLOSSARY.md](GLOSSARY.md) gives each concept one word. Use it in code, on the page and in the documents. Code has no
