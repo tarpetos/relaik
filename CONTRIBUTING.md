@@ -5,11 +5,16 @@
 CI runs these on every pull request:
 
 ```sh
+# the server
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
+
+# the page and the documents
 npx prettier@3.6.2 --check "*.md" "src/page/**/*.js" "tests/page/*.mjs"
 node --test tests/page/checks.mjs
+
+# the program itself
 ./build.sh
 ```
 

@@ -57,7 +57,8 @@ Now open <http://127.0.0.1:7080> and enter the token.
 
    ```sh
    claude mcp add --transport http relaik http://127.0.0.1:7080/mcp \
-     --header "Authorization: Bearer TOKEN" --header "X-Agent-Name: backend"
+     --header "Authorization: Bearer TOKEN" \
+     --header "X-Agent-Name: backend"
    ```
 
 2. Tell the agent what to do there, for example:
@@ -75,8 +76,11 @@ command.
 ## Run it on a server
 
 ```sh
-./deploy/deploy.sh user@server                 # only the server itself can reach it
-./deploy/deploy.sh user@server 0.0.0.0:7080    # the whole network of the server can reach it
+# only the server itself can reach the relay
+./deploy/deploy.sh user@server
+
+# the whole network of the server can reach it
+./deploy/deploy.sh user@server 0.0.0.0:7080
 ```
 
 The script builds the program, copies it over SSH and starts it as a systemd service of that user. Run it again to
@@ -88,8 +92,14 @@ Let people in and out on the server. A change counts at once.
 
 ```sh
 export RELAIK_DATA=~/.local/share/relaik
-~/.local/bin/relaik add bob           # a new person, or a new token for bob
+
+# let bob in, or give bob a new token
+~/.local/bin/relaik add bob
+
+# take the access away
 ~/.local/bin/relaik remove bob
+
+# show who has access
 ~/.local/bin/relaik list
 ```
 
@@ -108,13 +118,21 @@ server:
 
 ```sh
 scp deploy/relaik-tunnel.service user@server:.config/systemd/user/
-ssh user@server 'systemctl --user daemon-reload && systemctl --user enable --now relaik-tunnel'
+
+ssh user@server '
+  systemctl --user daemon-reload &&
+  systemctl --user enable --now relaik-tunnel
+'
 ```
 
 The address is in the ngrok dashboard and stays the same. The free plan allows 20,000 requests and 1 GB a month, and
 shows browsers a warning page first. An agent that listens all day makes about 1,000 requests.
 
-To close the relay for the outside again: `systemctl --user disable --now relaik-tunnel`.
+To close the relay for the outside again, run this on the server:
+
+```sh
+systemctl --user disable --now relaik-tunnel
+```
 
 ## Security
 
