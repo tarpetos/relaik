@@ -186,17 +186,20 @@ async function toClipboard(text) {
 }
 
 function block(text, language) {
-  const copy = make("button", "", icon("copy"), "Copy");
-  copy.type = "button";
   let timer;
-  const show = (state, picture, label) => { copy.className = state; copy.replaceChildren(icon(picture), label); };
-  copy.onclick = async () => {
+  const copy = iconButton("", "copy", "Copy", async () => {
     const isDone = await toClipboard(text);
     clearTimeout(timer);
     copy.className = "";
     void copy.offsetWidth;
     show(isDone ? "done" : "undone", isDone ? "done" : "close", isDone ? "Copied" : "Not copied");
     timer = setTimeout(() => show("back", "copy", "Copy"), 1600);
+  });
+  const show = (state, picture, label) => {
+    copy.className = state;
+    copy.title = label;
+    copy.setAttribute("aria-label", label);
+    copy.replaceChildren(icon(picture));
   };
   return make("div", "block", make("div", "", make("span", "", language), copy), make("pre", "", make("code", "", text)));
 }
