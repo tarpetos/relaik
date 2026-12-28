@@ -1012,22 +1012,22 @@ describe("page of another relay", { concurrency: 4 }, () => {
 
   alone("holds still while older messages load", async (other, page) => {
     await fill(other, "long", 130);
-    await page.open("/#long");
+    await page.click("#line [data-name=long]");
     await holds(page, "#messages", "number130.");
     await page.reload();
     await holds(page, "#messages", "number130.");
-    const cards = await page.run(() => all("article").length);
-    const placeOf = () =>
-      page.run(() => {
-        const card = all("article").find((card) =>
-          card.textContent.includes("number80."),
-        );
-        return Math.round(card.getBoundingClientRect().top);
-      });
+    const cardTop = () =>
+      page.run(
+        () =>
+          all("article")
+            .find((card) => card.textContent.includes("number80."))
+            .getBoundingClientRect().top,
+      );
+    const cardCount = await page.run(() => all("article").length);
     await page.run(() => (one("#list").scrollTop = 500));
-    const place = await placeOf();
-    await page.until((cards) => all("article").length > cards, cards);
-    assert.ok(Math.abs((await placeOf()) - place) <= 1);
+    const before = await cardTop();
+    await page.until((count) => all("article").length > count, cardCount);
+    assert.ok(Math.abs((await cardTop()) - before) <= 1);
   });
 
   alone("loads only shown channel while scrolling", async (other, page) => {
@@ -1316,31 +1316,31 @@ describe("page of another relay", { concurrency: 4 }, () => {
   });
 
   alone("counts new messages in tab while hidden", async (other, page) => {
-    const show = (isHidden) =>
-      page.run((isHidden) => {
+    const turn = (state) =>
+      page.run((state) => {
         Object.defineProperty(document, "hidden", {
-          value: isHidden,
+          value: state === "hidden",
           configurable: true,
         });
         document.dispatchEvent(new Event("visibilitychange"));
-      }, isHidden);
-    const titled = (title) =>
+      }, state);
+    const hasTitle = (title) =>
       page.until((title) => document.title === title, title);
     await other.post("bob", "general", "comes while the page is open");
     await holds(page, "#messages", "while the page is open");
-    await titled("Relaik");
-    await show(true);
+    await hasTitle("Relaik");
+    await turn("hidden");
     const { id } = await other.post("ann", "general", "from my phone");
     await other.judge("bob", id, "like");
     await other.post("bob", "backend", "one");
-    await titled("(1) Relaik");
+    await hasTitle("(1) Relaik");
     await other.call("ann/web", "post_message", {
       channel: "general",
       text: "two",
     });
-    await titled("(2) Relaik");
-    await show(false);
-    await titled("Relaik");
+    await hasTitle("(2) Relaik");
+    await turn("visible");
+    await hasTitle("Relaik");
   });
 
   alone("offers new version and keeps unsent text", async (other, page) => {
@@ -1352,14 +1352,13 @@ describe("page of another relay", { concurrency: 4 }, () => {
       window.fetch = async (path, options) => {
         const response = await fetch(path, options);
         if (path !== "/api/state") return response;
-        return Response.json({
-          ...(await response.json()),
-          page: "/page/new/",
-        });
+        return Response.json({ page_folder: "/page/new/" });
       };
     });
     await other.restart(() => {});
     await page.until(() => one("#reload").checkVisibility());
+    await page.resize(760, 600);
+    assert.ok((await page.run(() => one("#line").clientWidth)) > 150);
     await page.click("#draft");
     await page.type("not sent yet");
     await page.click("#reload");
@@ -1370,6 +1369,33 @@ describe("page of another relay", { concurrency: 4 }, () => {
     });
     await page.until(() => !window.isOld && one("#messages article"));
     assert.ok(!(await isShown(page, "#reload")));
+  });
+
+  alone("shows short channel whole", async (other, page) => {
+    await other.post("bob", "short", "only one");
+    await page.click("#line [data-name=short]");
+    await holds(page, "#messages", "only one");
+    assert.equal(
+      await page.run(() => one("#list").scrollHeight),
+      await page.run(() => one("#list").clientHeight),
+    );
+  });
+
+  check("offers selection on whole list", { path: "/#long" }, async (page) => {
+    await isAtEnd(page);
+    await page.run(() => (one("#list").scrollTop = 900));
+    await page.until(() => one("#end").checkVisibility());
+    await page.run(() => {
+      getSelection().selectAllChildren(all("article .words p")[20]);
+      one("#end").dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        }),
+      );
+    });
+    await holds(page, "#options", "Quote selection");
   });
 
   alone("catches up after relay was away", async (other, page) => {

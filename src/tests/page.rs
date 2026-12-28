@@ -48,12 +48,12 @@ async fn page_comes_whole_without_token() {
 }
 
 #[tokio::test]
-async fn state_names_folder_of_page() {
+async fn state_names_page_folder() {
     let relay = TestRelay::start();
     let page = relay.respond(Request::get("/").body(Body::empty()).unwrap()).await;
     let document = page.into_body().collect().await.unwrap().to_bytes();
     let state = relay.person("ann").get("/api/state").await.json();
-    let script = format!("src=\"{}index.js\"", state["page"].as_str().unwrap());
+    let script = format!("src=\"{}index.js\"", state["page_folder"].as_str().unwrap());
     assert!(str::from_utf8(&document).unwrap().contains(&script), "{script}");
 }
 

@@ -18,7 +18,7 @@ import {
   goToEnd,
   keepPlace,
   leaveEnd,
-  limitNew,
+  limitNewCount,
   stay,
   topEdge,
 } from "./list.js";
@@ -384,20 +384,28 @@ export async function forgetMessages(channel) {
   if (firstNew !== null && !hasNewer) {
     const unread = messages.filter((message) => message.id >= firstNew);
     firstNew = unread[0]?.id ?? null;
-    limitNew(unread.length);
+    limitNewCount(unread.length);
   }
   keepPlace(drawAll, () => (kept ? topOf(kept.id) : 0));
 }
 
-fillList({ hasNewer: () => hasNewer, load, loadOlder, loadNewer });
-onChoose((firstUnseen) => {
-  firstNew = firstUnseen;
-  return load();
-});
-room.addEventListener("contextmenu", (event) => {
+function openMessageMenu(event) {
   const { target } = event;
   const message = messageAt(target);
   const selected = selectedPart();
   openMenuBy(event, entriesFor({ message, selected, ...partAt(target) }));
+}
+
+fillList({
+  hasNewer: () => hasNewer,
+  load: () => load().catch(complain),
+  loadOlder,
+  loadNewer,
+  openMenu: openMessageMenu,
 });
+onChoose((firstUnseen) => {
+  firstNew = firstUnseen;
+  return load();
+});
+room.addEventListener("contextmenu", openMessageMenu);
 new ResizeObserver(stay).observe(content, { box: "border-box" });

@@ -73,7 +73,7 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
     hash(contents.collect::<String>())[..VERSION_LENGTH].to_owned()
 });
 
-pub fn folder() -> String {
+pub fn versioned_folder() -> String {
     format!("{FOLDER}{}/", *VERSION)
 }
 
@@ -104,7 +104,7 @@ fn headers(name: &str, cache: &'static str) -> [(HeaderName, &'static str); 4] {
 }
 
 pub fn router<S: Clone + Send + Sync + 'static>() -> Router<S> {
-    let folder = folder();
+    let folder = versioned_folder();
     let document = Bytes::from(DOCUMENT.replace(FOLDER, &folder));
     let link_to = |(name, _): &(&str, _)| Some(format!("<{folder}{name}>; rel={}", preload_of(name)?));
     let links: Vec<_> = FILES.iter().filter_map(link_to).collect();

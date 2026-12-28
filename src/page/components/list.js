@@ -1,5 +1,4 @@
 import { focusStill } from "../shared/dom.js";
-import { complain } from "./notice.js";
 import { claim } from "../shared/room.js";
 
 const NEAR_EDGE = 800;
@@ -12,10 +11,10 @@ let follows = true;
 let newCount = 0;
 let lastTop = 0;
 let lastSize = "";
-let source;
+let messages;
 
-export function fillList(parts) {
-  source = parts;
+export function fillList(loaded) {
+  messages = loaded;
 }
 
 const leftBelow = () => list.scrollHeight - list.clientHeight - list.scrollTop;
@@ -27,11 +26,11 @@ export const topEdge = () => list.getBoundingClientRect().top;
 export const isFarFromEnd = () => leftBelow() > FAR;
 
 export function countNew() {
-  if (follows && !source.hasNewer()) return 0;
+  if (follows && !messages.hasNewer()) return 0;
   return ++newCount;
 }
 
-export function limitNew(most) {
+export function limitNewCount(most) {
   newCount = Math.min(newCount, most);
 }
 
@@ -42,7 +41,7 @@ function rememberPlace() {
 
 function drawEnd() {
   const isNeeded =
-    !follows && (source.hasNewer() || newCount > 0 || isFarFromEnd());
+    !follows && (messages.hasNewer() || newCount > 0 || isFarFromEnd());
   if (!isNeeded && room.activeElement === end) focusStill(list);
   end.hidden = !isNeeded;
   end.classList.toggle("counts", newCount > 0);
@@ -81,7 +80,7 @@ export function leaveEnd(scroll) {
 }
 
 export function goToEnd(behavior) {
-  if (source.hasNewer()) return source.load().catch(complain);
+  if (messages.hasNewer()) return messages.load();
   const isSmooth = behavior === "smooth" && !reducedMotion.matches;
   follow();
   if (isSmooth && leftBelow() > list.clientHeight)
@@ -97,14 +96,15 @@ export function goToEnd(behavior) {
 function onScroll() {
   if (sizeNow() !== lastSize) return stay();
   const top = list.scrollTop;
-  if (leftBelow() <= AT_END && !source.hasNewer()) follow();
+  if (leftBelow() <= AT_END && !messages.hasNewer()) follow();
   else if (top < lastTop) follows = false;
   lastTop = top;
-  if (top < NEAR_EDGE && !follows) source.loadOlder();
-  if (leftBelow() < NEAR_EDGE) source.loadNewer();
+  if (top < NEAR_EDGE && !follows) messages.loadOlder();
+  if (leftBelow() < NEAR_EDGE) messages.loadNewer();
   drawEnd();
 }
 
 list.onscroll = onScroll;
+room.addEventListener("contextmenu", (event) => messages.openMenu(event));
 end.onclick = () => goToEnd("smooth");
 new ResizeObserver(stay).observe(list);

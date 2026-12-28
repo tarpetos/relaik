@@ -14,7 +14,7 @@ import { takePeople } from "../shared/people.js";
 import { askState } from "../shared/relay.js";
 import { claim } from "../shared/room.js";
 import { drawLoss, loseChannel } from "./deletion.js";
-import { hasUnsent } from "./send.js";
+import { hasUnsentMessage } from "./send.js";
 import { countInTab } from "./tab.js";
 
 const LOST_AFTER = 2500;
@@ -22,8 +22,7 @@ const SLEPT = 30 * 1000;
 const RETRY = 3000;
 const LATER = 5000;
 const REFRESH = 60 * 1000;
-const ADDRESS = new URL(import.meta.url).pathname;
-const UNSENT = "Your message is not sent yet. Reload without it?";
+const UNSENT_QUESTION = "Your message is not sent yet. Reload without it?";
 const ignore = () => {};
 const { link, reload } = claim("link");
 let source = null;
@@ -35,13 +34,13 @@ let hiddenAt = 0;
 
 export async function refresh() {
   const state = await askState();
+  reload.hidden = import.meta.url.includes(state.page_folder);
   takeChannels(state);
   takePeople(state);
   drawPanel();
   nameDays();
   drawDraft();
   drawLoss();
-  reload.hidden = ADDRESS.startsWith(state.page);
 }
 
 async function catchUp() {
@@ -119,7 +118,7 @@ function wake() {
 }
 
 reload.onclick = () => {
-  if (!hasUnsent() || confirm(UNSENT)) location.reload();
+  if (!hasUnsentMessage() || confirm(UNSENT_QUESTION)) location.reload();
 };
 document.addEventListener("visibilitychange", wake);
 addEventListener("online", wake);

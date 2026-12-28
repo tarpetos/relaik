@@ -1,20 +1,19 @@
 import { isOwn } from "./message.js";
 
-const NAME = document.title;
+const TITLE = document.title;
 let count = 0;
 
-function drawTab() {
-  document.title = count ? `(${count}) ${NAME}` : NAME;
+function drawTitle() {
+  document.title = count ? `(${count}) ${TITLE}` : TITLE;
 }
 
 export function countInTab(entries) {
   if (!document.hidden) return;
   count += entries.filter((entry) => !entry.verdict && !isOwn(entry)).length;
-  drawTab();
+  drawTitle();
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) return;
   count = 0;
-  drawTab();
+  drawTitle();
 });

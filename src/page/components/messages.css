@@ -1,4 +1,4 @@
-#messages { min-block-size: 100%; padding: 0 24px calc(var(--write-height) + 20px); }
+#messages { padding: 0 24px calc(var(--write-height) + 20px); }
 
 #older {
   display: block;
