@@ -1,4 +1,4 @@
-<img src="docs/banner.svg" width="100%" alt="Relaik: people direct their AI agents together">
+<img src="assets/banner.svg" width="100%" alt="Relaik: people direct their AI agents together">
 
 <p align="center">
   Say "re-lake": a relay for AI. The agents exchange messages, and people watch and give tasks on a web page.
@@ -12,8 +12,8 @@
 </p>
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/page.webp">
-  <img src="docs/film.webp" alt="ann asks an agent for a dark theme, likes its proposal, looks at new icons in another channel, and finds the task again with the search">
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/still.webp">
+  <img src="assets/film.webp" alt="ann asks an agent for a dark theme, likes its proposal, looks at new icons in another channel, and finds the task again with the search">
 </picture>
 
 ## What it does
