@@ -210,6 +210,7 @@ describe("page", { concurrency: 6 }, () => {
         list.scrollTop = list.scrollHeight;
         return one("#messages").textContent.includes("number151.");
       });
+      await isGone(page, "#end");
       assert.ok(isUnbroken(await numbersIn(page)));
       await assertGroups(page);
       await openMessage(page, 20);
@@ -1232,6 +1233,42 @@ describe("page of another relay", { concurrency: 4 }, () => {
       ["x", "y"],
       ["-", "-"],
       ["a | b", "c"],
+    ]);
+  });
+
+  alone("draws tables without outer lines", async (other, page) => {
+    const texts = [
+      "Columns: part | side | FPS\n\n**new land**\nfort|old|23/34\nfort|new|33/36",
+      "part | FPS\n--- | --:\nfort | 23",
+      "`a | b | c`\n`a | b | c`\na || b || c\na || b || c",
+      "- x | y | z\n- x | y | z",
+      "one | two\nthree | four",
+    ];
+    for (const text of texts) await other.post("bob", "general", text);
+    await page.until(() => all("article").at(-1)?.textContent.includes("four"));
+    const drawn = await page.run(
+      (count) =>
+        all("article .words")
+          .slice(-count)
+          .map((words) =>
+            [...words.querySelectorAll("tr")].map((row) =>
+              [...row.children].map((cell) => cell.outerHTML),
+            ),
+          ),
+      texts.length,
+    );
+    assert.deepEqual(drawn, [
+      [
+        ["<td>fort</td>", "<td>old</td>", "<td>23/34</td>"],
+        ["<td>fort</td>", "<td>new</td>", "<td>33/36</td>"],
+      ],
+      [
+        ["<th>part</th>", '<th class="right">FPS</th>'],
+        ["<td>fort</td>", '<td class="right">23</td>'],
+      ],
+      [],
+      [],
+      [],
     ]);
   });
 

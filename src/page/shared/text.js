@@ -12,8 +12,9 @@ const QUOTE = /^\s*> ?/;
 const QUOTES = /^\s*(?:> ?)+/gm;
 const ITEM = /^(\s*)([-*•]|\d{1,3}[.)])\s+(.+)/;
 const TITLE = /^#{1,4}\s+(.+)/;
-const ROW = /^\s*\|.*\|\s*$/;
+const FRAMED_ROW = /^\s*\|.*\|\s*$/;
 const RULE_CELL = /^:?-+:?$/;
+const RULE_LINE = /^[\s|:-]*\|[\s|:-]*$/;
 
 function linkTo(address) {
   const link = make("a", address);
@@ -71,10 +72,30 @@ function drawCode(text, language) {
 const cellsOf = (row) =>
   row
     .trim()
-    .slice(1, -1)
+    .replace(/^\||(?<!\\)\|$/g, "")
     .split(/(?<!\\)\|/)
     .map((cell) => cell.replaceAll("\\|", "|").trim());
 const isRule = (cells) => cells.every((cell) => RULE_CELL.test(cell));
+const isWhole = (cell) => cell !== "" && cell.split("`").length % 2 === 1;
+
+function rowTestFor(first, second) {
+  const width = cellsOf(first).length;
+  const isPlain = (line) => !ITEM.test(line) && !TITLE.test(line);
+  const isWide = (line) => cellsOf(line).length === width;
+  if (FRAMED_ROW.test(first)) return (line) => FRAMED_ROW.test(line);
+  if (width === 1 || !isPlain(first)) return () => false;
+  if (isWide(second) && isRule(cellsOf(second)))
+    return (line) => cellsOf(line).length > 1;
+  return (line) =>
+    width > 2 && isWide(line) && isPlain(line) && cellsOf(line).every(isWhole);
+}
+
+function tableEnd(lines, start) {
+  const isRow = rowTestFor(lines[start], lines[start + 1] ?? "");
+  let end = start;
+  while (end < lines.length && isRow(lines[end])) end++;
+  return end - start > 1 ? end : start;
+}
 
 function drawTable(lines) {
   const rows = lines.map(cellsOf);
@@ -114,21 +135,24 @@ function drawLine(line) {
 }
 
 function drawProse(text) {
+  const lines = text.split("\n");
   const nodes = [];
-  let lines = [];
-  let isTable = false;
+  let paragraph = [];
   const flush = () => {
-    if (isTable && lines.length > 1) nodes.push(drawTable(lines));
-    else if (lines.length) nodes.push(make("p", ...phrase(lines.join("\n"))));
-    lines = [];
+    if (paragraph.length)
+      nodes.push(make("p", ...phrase(paragraph.join("\n"))));
+    paragraph = [];
   };
-  for (const line of text.split("\n")) {
-    const isRow = ROW.test(line);
-    const single = isRow ? null : drawLine(line);
-    if (isRow !== isTable || single || !line.trim()) flush();
-    isTable = isRow;
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index];
+    const end = tableEnd(lines, index);
+    const single =
+      end > index ? drawTable(lines.slice(index, end)) : drawLine(line);
+    if (single || !line.trim()) flush();
     if (single) nodes.push(single);
-    else if (line.trim()) lines.push(line);
+    else if (line.trim()) paragraph.push(line);
+    index = Math.max(index + 1, end);
   }
   flush();
   return nodes;
@@ -204,9 +228,7 @@ export function drawBrief({ text, files, images }) {
   return parts.flatMap((part, index) => {
     if (index % 2)
       return [" ", make("code", part.trim().replace(/\s+/g, " ")), " "];
-    const lines = part
-      .split("\n")
-      .filter((line) => !/^\s*\|[\s|:-]+\|\s*$/.test(line));
+    const lines = part.split("\n").filter((line) => !RULE_LINE.test(line));
     return phrase(lines.map(drawBriefLine).join(" "), "brief");
   });
 }
