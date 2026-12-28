@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The writing field tints known names, code and quotes, so a mistyped name stands out before it is sent.
 - A button creates the new channel, since not every phone keyboard has a key named Enter.
 - On a phone a button shows the open channel and the number of new messages, and opens the list of channels.
+- The browser keeps the scripts and styles of the page until an update changes them.
 - Scroll bars are thin and have the colors of the page.
 - The name of a new channel is typed into the line of channels, as its next stop.
 - Buttons get a colored border only while the Tab key moves between them, not after a click.

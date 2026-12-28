@@ -1,12 +1,11 @@
-use crate::disk::{ID_LENGTH, hex, write_private};
+use crate::disk::{ID_LENGTH, hash, hex, write_private};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-const NAME_LENGTH: usize = 32;
+pub const NAME_LENGTH: usize = 32;
 
 pub fn is_name(text: &str) -> bool {
     text.contains(|letter| letter != '.')
@@ -19,10 +18,6 @@ struct Register(BTreeMap<String, String>);
 
 pub struct People {
     file: PathBuf,
-}
-
-pub fn hash(token: impl AsRef<[u8]>) -> String {
-    hex(Sha256::digest(token))
 }
 
 fn read(file: &Path) -> io::Result<Register> {

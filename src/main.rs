@@ -2,6 +2,7 @@ mod disk;
 mod files;
 mod images;
 mod mcp;
+mod page;
 mod people;
 mod relay;
 mod store;

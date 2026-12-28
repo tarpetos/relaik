@@ -1,11 +1,12 @@
-use crate::disk::{BACKUPS, ID_LENGTH, is_id, short_name, write_private};
-use crate::people::hash;
+use crate::disk::{BACKUPS, ID_LENGTH, hash, is_id, short_name, write_private};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 pub const LARGEST: usize = 5 * 1024 * 1024;
 pub const MOST: usize = 4;
+pub const TYPES: [(&str, &str); 4] =
+    [("png", "image/png"), ("jpg", "image/jpeg"), ("webp", "image/webp"), ("gif", "image/gif")];
 const MOST_PIXELS: u64 = 100_000_000;
 const LARGEST_FOLDER: u64 = 1024 * 1024 * 1024;
 const MOST_FILES: usize = 20_000;
@@ -83,14 +84,8 @@ fn measure(bytes: &[u8]) -> Option<(&'static str, u32, u32)> {
 
 fn type_of(id: &str) -> Option<&'static str> {
     let (name, ending) = id.split_once('.')?;
-    match ending {
-        _ if !is_id(name) => None,
-        "png" => Some("image/png"),
-        "jpg" => Some("image/jpeg"),
-        "gif" => Some("image/gif"),
-        "webp" => Some("image/webp"),
-        _ => None,
-    }
+    let (_, kind) = TYPES.into_iter().find(|(known, _)| *known == ending)?;
+    is_id(name).then_some(kind)
 }
 
 impl Images {

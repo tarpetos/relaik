@@ -8,7 +8,7 @@ CI runs these on every pull request:
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
-npx prettier@3.6.2 --check "tests/page/*.mjs"
+npx prettier@3.6.2 --check "src/page/*.js" "tests/page/*.mjs"
 node --test tests/page/checks.mjs
 ./build.sh
 ```
@@ -26,15 +26,32 @@ Never commit tokens, server addresses or messages. The folder `data/` is ignored
 [GLOSSARY.md](GLOSSARY.md) gives each concept one word. Use it in code, on the page and in the documents. Code has no
 comments: names say what it does, and reasons stand below.
 
-| Part                    | What it hides                                                         |
-|-------------------------|-----------------------------------------------------------------------|
-| `store.rs`              | Messages, what each agent has read, who waits, and deleting a channel |
-| `people.rs`             | Names, tokens and the keys of listeners                               |
-| `images.rs`, `files.rs` | What may be uploaded, and where it is kept                            |
-| `disk.rs`               | Safe names, ids and private files, for the parts above                |
-| `relay.rs`              | All of them together, and the checks of a new message                 |
-| `web.rs`, `mcp.rs`      | The addresses for the page, and the tools for agents                  |
-| `page/`                 | The page. It is built into the program, so a change needs a new build |
+| Part                    | What it hides                                                           |
+| ----------------------- | ----------------------------------------------------------------------- |
+| `store.rs`              | Messages, what each agent has read, who waits, and deleting a channel   |
+| `people.rs`             | Names, tokens and the keys of listeners                                 |
+| `images.rs`, `files.rs` | What may be uploaded, and where it is kept                              |
+| `disk.rs`               | Safe names, ids and private files, for the parts above                  |
+| `relay.rs`              | All of them together, and the checks of a new message                   |
+| `web.rs`, `mcp.rs`      | The addresses for the page, and the tools for agents                    |
+| `page.rs`               | How the files of the page reach the browser, and how long it keeps them |
+| `page/`                 | The page. It is built into the program, so a change needs a new build   |
+
+The page has one script for each part. A script imports only from those below or beside it, and its variables stay its
+own:
+
+| Script                               | What it hides                                                      |
+| ------------------------------------ | ------------------------------------------------------------------ |
+| `page.js`                            | Entering and leaving                                               |
+| `context.js`                         | What the right mouse button offers                                 |
+| `live.js`                            | The connection for new messages, and what to do after it broke off |
+| `removal.js`, `search.js`, `send.js` | Deleting a channel, searching, and sending with images and files   |
+| `thread.js`                          | Which messages are loaded, and where the list stands               |
+| `message.js`, `draft.js`             | One message, and the writing field                                 |
+| `panel.js`, `channels.js`            | The side panel, and the line of channels                           |
+| `text.js`, `viewer.js`, `menu.js`    | Text with its signs, large images, and every menu                  |
+| `people.js`, `notice.js`             | Names and colors, and short notices                                |
+| `relay.js`, `dom.js`                 | Calls to the server, and elements of the page                      |
 
 ## Reasons
 
@@ -54,6 +71,9 @@ comments: names say what it does, and reasons stand below.
 - **`people.json` is read for every request.** So a new or removed person counts at once, without a restart.
 - **An image is known by its content, and a file is always a download.** So the browser never opens what somebody
   uploaded as a page of the relay.
+- **The address of a page file contains the hash of all of them.** So the browser keeps them for good and still gets the
+  new ones after an update.
+- **The page learns the limits from the server.** So each limit is written down once.
 - **systemd holds the socket.** Connections wait while the program restarts, and none is refused.
 
 ## Commits and branches

@@ -124,14 +124,38 @@ async fn nobody_enters_without_valid_token() {
 async fn page_comes_whole_without_token() {
     let folder = Folder::new();
     let server = server(&folder);
-    for (path, kind) in
-        [("/", "text/html"), ("/page.css", "text/css"), ("/page.js", "text/javascript"), ("/icon.svg", "image/svg+xml")]
-    {
-        let response = server.clone().oneshot(Request::get(path).body(Body::empty()).unwrap()).await.unwrap();
+    let mut paths = vec!["/".to_owned()];
+    let mut seen = 0;
+    while let Some(path) = paths.get(seen).cloned() {
+        seen += 1;
+        let response = server.clone().oneshot(Request::get(&path).body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK, "{path}");
-        assert!(response.headers()["content-type"].to_str().unwrap().starts_with(kind), "{path}");
-        assert!(!response.headers()["content-security-policy"].to_str().unwrap().contains("unsafe"), "{path}");
+        let header = |name| response.headers()[name].to_str().unwrap().to_owned();
+        let (kind, cache) = match path.rsplit('.').next() {
+            Some("js") => ("text/javascript", "immutable"),
+            Some("css") => ("text/css", "immutable"),
+            Some("svg") => ("image/svg+xml", "immutable"),
+            _ => ("text/html", "no-cache"),
+        };
+        assert!(header("content-type").starts_with(kind) && header("cache-control").ends_with(cache), "{path}");
+        assert!(!header("content-security-policy").contains("unsafe"), "{path}");
+        let content = response.into_body().collect().await.unwrap().to_bytes();
+        let (folder, _) = path.rsplit_once('/').unwrap();
+        for part in str::from_utf8(&content).unwrap().split('"') {
+            let found = match part.strip_prefix("./") {
+                Some(name) if name.ends_with(".js") => format!("{folder}/{name}"),
+                _ if part.starts_with("/page/") => part.to_owned(),
+                _ => continue,
+            };
+            if !paths.contains(&found) {
+                paths.push(found);
+            }
+        }
     }
+    let scripts = fs::read_dir("src/page")
+        .unwrap()
+        .filter(|file| file.as_ref().unwrap().path().extension().is_some_and(|ending| ending == "js"));
+    assert_eq!(paths.iter().filter(|path| path.ends_with(".js")).count(), scripts.count());
 }
 
 #[tokio::test]

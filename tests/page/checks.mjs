@@ -48,7 +48,9 @@ function check(name, { path = "/", person = "ann", ...screen }, work) {
     try {
       await page.open(path);
       if (person)
-        await page.until(() => !document.getElementById("inside").hidden && document.querySelector("#thread > *"));
+        await page.until(
+          () => document.getElementById("inside")?.hidden === false && document.querySelector("#thread > *"),
+        );
       await work(page);
       assert.deepEqual(page.problems, []);
     } finally {
