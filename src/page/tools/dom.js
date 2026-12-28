@@ -9,12 +9,14 @@ export function make(kind, ...content) {
   return node;
 }
 
+export const iconAddress = (name) => `${ICONS}#i-${name}`;
+
 export function icon(name) {
   const picture = document.createElementNS(VECTORS, "svg");
   const use = document.createElementNS(VECTORS, "use");
   picture.setAttribute("class", "icon");
   picture.setAttribute("aria-hidden", "true");
-  use.setAttribute("href", `${ICONS}#i-${name}`);
+  use.setAttribute("href", iconAddress(name));
   picture.append(use);
   return picture;
 }
@@ -32,8 +34,12 @@ export function iconButton(kind, name, text, action) {
   return button;
 }
 
-export function badge(count) {
-  return count ? [make("span.new", `${count} new`)] : [];
+export function refill(parent, ...nodes) {
+  const old = [...parent.children];
+  const isSame =
+    nodes.length === old.length &&
+    nodes.every((node, index) => node.isEqualNode(old[index]));
+  if (!isSame) parent.replaceChildren(...nodes);
 }
 
 export function focusStill(node) {

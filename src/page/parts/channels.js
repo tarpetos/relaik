@@ -1,4 +1,4 @@
-import { badge, icon, make, placeInWindow } from "../tools/dom.js";
+import { iconAddress, make, placeInWindow } from "../tools/dom.js";
 import { openMenu, openMenuBy, placeBeside } from "../tools/menu.js";
 import { complain, hideNotice } from "../tools/notice.js";
 import { limits } from "../tools/relay.js";
@@ -7,6 +7,7 @@ import { claim, rememberFocus } from "../tools/room.js";
 const listeners = [];
 const unseen = new Map();
 const unmade = new Set();
+const stops = new Map();
 const {
   room,
   current: picker,
@@ -20,6 +21,7 @@ const {
   misnamed,
 } = claim("channels");
 let made = [];
+const whole = makeButton(null);
 let entriesFor = () => [];
 let welcome = () => {};
 let giveFocusBack = () => {};
@@ -88,17 +90,31 @@ async function createChannel(name) {
   welcome();
 }
 
-function drawButton(name, text) {
+function makeButton(name) {
   const button = make(
     "button.channel",
-    make("span", text),
-    ...badge(unseen.get(name)?.count),
+    make("span", name ?? "All channels"),
+    make("span.new"),
   );
-  button.classList.toggle("unmade", unmade.has(name));
-  button.setAttribute("aria-current", name === current);
   button.dataset.name = name ?? "";
   button.onclick = () => go(name);
   return button;
+}
+
+function stopOf(name) {
+  if (!stops.has(name)) stops.set(name, make("li.stop", makeButton(name)));
+  return stops.get(name);
+}
+
+function drawStop(name) {
+  const stop = stopOf(name);
+  const button = stop.firstElementChild;
+  const count = unseen.get(name)?.count;
+  stop.classList.toggle("fresh", unseen.has(name));
+  button.classList.toggle("unmade", unmade.has(name));
+  button.setAttribute("aria-current", name === current);
+  button.lastElementChild.textContent = count ? `${count} new` : "";
+  return stop;
 }
 
 function drawCurrent() {
@@ -107,30 +123,26 @@ function drawCurrent() {
     (total, entry) => total + entry.count,
     0,
   );
-  picker.firstElementChild.replaceWith(
-    icon(current === null ? "all" : "chosen"),
-  );
+  picker
+    .querySelector("use")
+    .setAttribute("href", iconAddress(current === null ? "all" : "chosen"));
   name.textContent = current ?? "All channels";
   count.textContent = `${sum} new`;
   count.hidden = !sum;
 }
 
 function drawChannels() {
-  const focused = room.activeElement?.closest("button.channel")?.dataset.name;
-  const stops = channelNames().map((name) =>
-    make(
-      unseen.has(name) ? "li.stop.fresh" : "li.stop",
-      drawButton(name, name),
-    ),
-  );
-  channels.replaceChildren(...stops);
-  everything.replaceChildren(drawButton(null, "All channels"));
-  if (focused !== undefined) {
-    const buttons = [...line.querySelectorAll("button.channel")];
-    buttons
-      .find((button) => button.dataset.name === focused)
-      ?.focus({ preventScroll: true });
+  const names = channelNames();
+  for (const [name, stop] of stops) {
+    if (names.includes(name)) continue;
+    stop.remove();
+    stops.delete(name);
   }
+  names.map(drawStop).forEach((stop, index) => {
+    const place = channels.children[index];
+    if (stop !== place) channels.insertBefore(stop, place ?? null);
+  });
+  whole.setAttribute("aria-current", current === null);
   more.hidden = current === null || unmade.has(current);
   drawCurrent();
 }
@@ -194,6 +206,7 @@ picker.onclick = () => {
   openMenu(entries, placeBeside(picker));
 };
 
+everything.append(whole);
 line.onwheel = (event) => {
   line.scrollLeft += event.deltaY;
 };

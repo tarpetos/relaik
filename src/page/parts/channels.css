@@ -32,6 +32,7 @@
 
 .channel { display: flex; align-items: center; gap: 7px; padding: 3px 2px; white-space: nowrap; }
 button.channel:hover { color: var(--accent); }
+button.channel .new:empty { display: none; }
 
 .stop .channel::before {
   content: "";

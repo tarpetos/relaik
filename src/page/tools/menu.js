@@ -1,4 +1,4 @@
-import { badge, focusStill, icon, make, placeInWindow } from "./dom.js";
+import { focusStill, icon, make, placeInWindow } from "./dom.js";
 import { claim, rememberFocus } from "./room.js";
 
 const GAP = 8;
@@ -11,7 +11,7 @@ function drawEntry({ picture, text, action, kind = "", count = 0 }) {
     "button",
     icon(picture),
     make("span", text),
-    ...badge(count),
+    ...(count ? [make("span.new", `${count} new`)] : []),
   );
   button.className = kind;
   button.setAttribute("role", "menuitem");

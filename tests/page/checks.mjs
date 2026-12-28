@@ -954,6 +954,17 @@ describe("page of another relay", { concurrency: 4 }, () => {
     assert.ok(!(await textIn(page, "#messages")).includes("soon gone"));
   });
 
+  alone("opens channel while messages come", async (other, page) => {
+    for (const channel of ["general", "backend"]) {
+      await page.click(`#line [data-name=${channel}]`, "left", async () => {
+        await other.post("bob", "backend", "comes while button is pressed");
+        await other.post("bob", `later-${channel}`, "makes new channel");
+        await holds(page, "#channels", `later-${channel}`);
+      });
+      await isOpen(page, channel);
+    }
+  });
+
   alone("scrolls long list to chosen channel", async (other, page) => {
     for (let number = 10; number < 40; number++)
       await other.post("bob", `more${number}`, "one");

@@ -1,7 +1,7 @@
 import { choose, current, onChoose } from "../parts/channels.js";
 import { focusList, jump } from "../parts/list.js";
 import { closePanel } from "../parts/panel.js";
-import { make } from "../tools/dom.js";
+import { make, refill } from "../tools/dom.js";
 import { complain } from "../tools/notice.js";
 import { colored, face, nameTag } from "../tools/people.js";
 import { askMessages } from "../tools/relay.js";
@@ -71,7 +71,8 @@ async function find() {
     found.length,
     channel === null ? "all channels" : `#${channel}`,
   );
-  results.replaceChildren(
+  refill(
+    results,
     ...found.reverse().map((message) => make("li", drawResult(message, text))),
   );
 }

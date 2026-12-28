@@ -135,7 +135,7 @@ export async function startBrowser() {
       }
     }
 
-    async function click(selector, button = "left") {
+    async function click(selector, button = "left", whilePressed = null) {
       const [x, y] = await until((selector) => {
         const node = one(selector);
         const middle = () => {
@@ -155,6 +155,7 @@ export async function startBrowser() {
         ...event,
         type: "mousePressed",
       });
+      await whilePressed?.();
       await tell("Input.dispatchMouseEvent", {
         ...event,
         type: "mouseReleased",
