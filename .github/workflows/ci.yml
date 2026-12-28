@@ -26,6 +26,13 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npx --yes prettier@3.6.2 --check "tests/page/*.mjs"
+      - run: node --test tests/page/checks.mjs
+        env:
+          BROWSER_PROGRAM: google-chrome
       - run: ./build.sh
       - uses: actions/upload-artifact@v4
         with:

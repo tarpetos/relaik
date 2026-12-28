@@ -1,0 +1,714 @@
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import { pause, startBrowser } from "./browser.mjs";
+import { startRelay } from "./relay.mjs";
+
+const PEOPLE = ["ann", "bob", "dan", "eve", "kim", "lea"];
+const LONG = 300;
+const PHONE = { width: 350, height: 860, scheme: "dark" };
+let relay, browser;
+
+async function fillRelay() {
+  for (const person of PEOPLE) await relay.call(`${person}/web`, "overview");
+  const task = await relay.post("ann", "general", "@bob/web please add a dark theme to the settings page.");
+  await relay.call("bob/web", "post_message", {
+    channel: "general",
+    text: "Two ways:\n\n1. **Follow the system** with `light-dark()`\n2. A switch\n\n> please add\n\n| a | b |\n|---|--:|\n| 1 | 2 |",
+    reply_to: task.id,
+  });
+  await relay.judge("ann", task.id + 1, "like");
+  await relay.call("bob/web", "post_message", {
+    channel: "general",
+    text: "Done:\n\n```css\n:root { color: red; }\n```",
+  });
+  await relay.post("ann", "general", "Looks good. @ann/api does anything else read the old setting?", task.id + 1);
+  await relay.call("ann/web", "post_message", {
+    channel: "general",
+    text: "Checked, @bob: only this page.",
+    reply_to: task.id,
+  });
+  await relay.post("bob", "general", "Great, then we can release it today.");
+  await relay.post("bob", "backend", "The endpoint is gone.");
+  await relay.post("bob", "design", "New icons are ready.");
+  await relay.post("bob", "news", "The first news.");
+  for (let number = 1; number <= 150; number++)
+    await relay.post(number % 4 ? "ann" : "bob", "reading", `number${number}.`);
+  for (let number = 1; number <= LONG; number++) {
+    await relay.post(
+      number % 7 < 3 ? "ann" : "bob",
+      "long",
+      `number${number}.${number % 5 ? "" : "\n\nSecond paragraph"}`,
+    );
+  }
+}
+
+function check(name, { path = "/", person = "ann", ...screen }, work) {
+  it(name, async () => {
+    const page = await browser.openPage({ address: relay.address, token: relay.tokens[person], ...screen });
+    try {
+      await page.open(path);
+      if (person)
+        await page.until(() => !document.getElementById("inside").hidden && document.querySelector("#thread > *"));
+      await work(page);
+      assert.deepEqual(page.problems, []);
+    } finally {
+      await page.close();
+    }
+  });
+}
+
+const textIn = (page, selector) =>
+  page.run((selector) => document.querySelector(selector)?.textContent.trim(), selector);
+const isShown = (page, selector) =>
+  page.run((selector) => !!document.querySelector(selector)?.checkVisibility(), selector);
+const isGone = (page, selector) =>
+  page.until((selector) => !document.querySelector(selector)?.checkVisibility(), selector);
+const isFocused = (page, selector) => page.until((selector) => document.activeElement.matches(selector), selector);
+const holds = (page, selector, text) =>
+  page.until((selector, text) => document.querySelector(selector)?.textContent.includes(text), selector, text);
+const isOpen = (page, name) =>
+  page.until((name) => document.querySelector("#line [aria-current=true]")?.dataset.name === name, name);
+const isAtEnd = (page) =>
+  page.until(() => {
+    const list = document.getElementById("list");
+    return list.scrollHeight - list.clientHeight - list.scrollTop < 5;
+  });
+const numbersIn = (page) =>
+  page.run(() =>
+    [...document.querySelectorAll("#thread .words")]
+      .map((words) => Number(words.textContent.match(/^number(\d+)\./)?.[1]))
+      .filter(Boolean),
+  );
+const isUnbroken = (numbers) => numbers.every((number, index) => !index || number === numbers[index - 1] + 1);
+const write = async (page, text) => {
+  await page.click("#draft");
+  await page.type(text);
+  await page.key("Enter");
+};
+
+async function openMessage(page, number) {
+  await page.key("k", { withControl: true });
+  await page.type(`number${number}.`);
+  await holds(page, "#tally", "found in");
+  await page.click("#results button");
+  await holds(page, "article.shown", `number${number}.`);
+}
+
+async function assertGroups(page) {
+  const { days, dates, isSplit } = await page.run(() => ({
+    days: document.querySelectorAll("#thread .day").length,
+    dates: new Set([...document.querySelectorAll("#thread time")].map((time) => new Date(time.dateTime).toDateString()))
+      .size,
+    isSplit: [...document.querySelectorAll("#thread .group + .group")].some((group) => {
+      return (
+        group.querySelector(".head .who").textContent ===
+        group.previousElementSibling.querySelector(".head .who").textContent
+      );
+    }),
+  }));
+  assert.equal(days, dates);
+  assert.ok(!isSplit);
+}
+
+before(async () => {
+  relay = await startRelay(...PEOPLE);
+  [browser] = await Promise.all([startBrowser(), fillRelay()]);
+});
+
+after(async () => {
+  await browser?.end();
+  await relay?.end();
+});
+
+describe("page", { concurrency: 6 }, () => {
+  check("opens newest messages and loads older ones", { path: "/#long" }, async (page) => {
+    await isAtEnd(page);
+    assert.deepEqual([(await numbersIn(page)).length, (await numbersIn(page)).at(-1)], [60, LONG]);
+    await page.until(() => {
+      const list = document.getElementById("list");
+      list.scrollTop = list.scrollTop > 1000 ? list.scrollTop - 1000 : 0;
+      return document.querySelectorAll("article").length >= 120;
+    });
+    assert.ok(isUnbroken(await numbersIn(page)));
+    await assertGroups(page);
+  });
+
+  check("reads old messages while new ones come", { path: "/#reading" }, async (page) => {
+    await openMessage(page, 20);
+    const isInView = await page.run(() => {
+      const card = document.querySelector("article.shown").getBoundingClientRect(),
+        list = document.getElementById("list").getBoundingClientRect();
+      return card.top >= list.top && card.bottom <= list.bottom;
+    });
+    assert.ok(isInView && (await isShown(page, "#end")));
+    await relay.post("bob", "reading", "number151.");
+    await holds(page, "#end", "1 new");
+    assert.ok(!(await numbersIn(page)).includes(151));
+    await page.until(() => {
+      const list = document.getElementById("list");
+      list.scrollTop = list.scrollHeight;
+      return document.getElementById("thread").textContent.includes("number151.");
+    });
+    assert.ok(isUnbroken(await numbersIn(page)));
+    await assertGroups(page);
+    await openMessage(page, 20);
+    await relay.post("bob", "reading", "number152.");
+    await holds(page, "#end", "1 new");
+    await page.click("#end");
+    await isGone(page, "#end");
+    await holds(page, "#thread", "number152.");
+    await isAtEnd(page);
+    assert.ok(await isShown(page, ".fresh-line"));
+    await openMessage(page, 20);
+    await write(page, "sent while reading");
+    await holds(page, "#thread", "sent while reading");
+    await isAtEnd(page);
+  });
+
+  check("answers old message and jumps to it", { path: "/#long" }, async (page) => {
+    const [{ id }] = await page.run(() =>
+      fetch("/api/messages?limit=1&channel=long&before=230").then((answer) => answer.json()),
+    );
+    await relay.post("bob", "long", "late answer", id);
+    await holds(page, "#thread", "late answer");
+    assert.equal(await textIn(page, "article:last-child .quote[data-missing]"), `Answers #${id}`);
+    await page.click(".quote[data-missing]");
+    await page.until((id) => document.getElementById(`m${id}`)?.matches(".shown"), id);
+    await page.click(`#m${id} button.answer`);
+    await isFocused(page, "#draft");
+    assert.ok(await isShown(page, "#answering"));
+    await page.key("Escape");
+    assert.ok(!(await isShown(page, "#answering")));
+  });
+
+  check("lights up both kinds of messages", { path: "/#general" }, async (page) => {
+    for (const kind of [".group.ours", ".group:not(.ours)"]) {
+      const target = await page.run((kind) => {
+        const cards = [...document.querySelectorAll(`${kind} article`)],
+          strips = [...document.querySelectorAll(".quote")];
+        const isTarget = (strip, card) =>
+          strip.querySelector(".said").textContent.slice(0, 8) ===
+          card.querySelector(".words").textContent.trim().slice(0, 8);
+        const strip = strips.find((strip) => cards.some((card) => isTarget(strip, card)));
+        strip.id = "strip";
+        return {
+          id: cards.find((card) => isTarget(strip, card)).id,
+          color: getComputedStyle(cards.find((card) => isTarget(strip, card))).backgroundColor,
+        };
+      }, kind);
+      await page.click("#strip");
+      await page.until(
+        ({ id, color }) => getComputedStyle(document.getElementById(id)).backgroundColor !== color,
+        target,
+      );
+      await page.run(() => document.getElementById("strip").removeAttribute("id"));
+    }
+  });
+
+  check("draws text of messages", { path: "/#general" }, async (page) => {
+    const parts = await page.run(() =>
+      ["strong", ".item", "blockquote", "td.right", "pre code", ".words .at"].map(
+        (part) => document.querySelectorAll(`#thread ${part}`).length,
+      ),
+    );
+    assert.ok(
+      parts.every((count) => count > 0),
+      parts.join(),
+    );
+    const mentions = await page.run(() => [
+      ...new Set(
+        [...document.querySelectorAll(".at")].map((node) => {
+          const { color, backgroundColor, fontWeight, borderRadius } = getComputedStyle(node);
+          return [color, backgroundColor, fontWeight, borderRadius].join(" ");
+        }),
+      ),
+    ]);
+    assert.equal(mentions.length, 1);
+  });
+
+  check("copies code with icon only", { path: "/#general" }, async (page) => {
+    const look = () =>
+      page.run(() => {
+        const button = document.querySelector(".block button");
+        return [button.textContent, button.title, button.offsetWidth, button.offsetHeight].join();
+      });
+    assert.equal(await look(), ",Copy,28,28");
+    await page.click(".block button");
+    await page.until(() => document.querySelector(".block button").title === "Copied");
+    assert.equal(await look(), ",Copied,28,28");
+    assert.equal(await page.run(() => navigator.clipboard.readText()), ":root { color: red; }");
+    await page.until(() => document.querySelector(".block button").title === "Copy");
+  });
+
+  check("collapses side panel and remembers it", { path: "/#general" }, async (page) => {
+    const isWide = (width) =>
+      page.until((width) => Math.round(document.getElementById("side").getBoundingClientRect().width) === width, width);
+    await page.click("#fold");
+    await isWide(76);
+    await page.reload();
+    await isWide(76);
+    await page.click("#fold");
+    await isWide(264);
+  });
+
+  check("shows people in colors of their own", { path: "/#general" }, async (page) => {
+    const colors = await page.run(() =>
+      [...document.querySelectorAll("#present > .team")].map((team) => team.style.getPropertyValue("--person")),
+    );
+    assert.deepEqual([colors.length, new Set(colors).size], [PEOPLE.length, PEOPLE.length]);
+    assert.ok(await page.run(() => document.querySelector("#present > .team").matches(".mine")));
+    await page.click(".team:not(.mine) .agent", "right");
+    await page.click("#options button");
+    await page.until(() => /^@\w+\/web $/.test(document.getElementById("draft").value));
+  });
+
+  check("shows new messages on their channel", { path: "/#general" }, async (page) => {
+    await relay.post("bob", "news", "something new");
+    await holds(page, ".stop.fresh [data-name=news]", "1 new");
+    await page.click("#line [data-name=news]");
+    await isOpen(page, "news");
+    await page.until(
+      () => document.querySelector(".fresh-line") && !document.querySelector(".stop.fresh [data-name=news]"),
+    );
+    assert.equal(await page.run(() => location.hash), "#news");
+  });
+
+  check("chooses channel to write in", {}, async (page) => {
+    assert.equal(await textIn(page, "#where"), "general");
+    await page.click("#where");
+    const offered = await page.run(() =>
+      [...document.querySelectorAll("#options button span")].map((node) => node.textContent),
+    );
+    assert.ok(
+      ["backend", "design", "general", "long"].every((name) => offered.includes(name)),
+      offered.join(),
+    );
+    assert.equal(await textIn(page, "#options .chosen span"), "general");
+    const isAbove = await page.run(
+      () =>
+        document.getElementById("options").getBoundingClientRect().bottom <=
+        document.getElementById("where").getBoundingClientRect().top,
+    );
+    assert.ok(isAbove);
+    await relay.post("bob", "backend", "comes while the list is open");
+    await holds(page, "#thread", "comes while the list is open");
+    const wires = await page.run(() =>
+      [...document.querySelectorAll("#options .stop + .stop")].map((stop) => {
+        const middle = (node) => {
+          const box = node.getBoundingClientRect();
+          return box.left + box.width / 2;
+        };
+        const style = getComputedStyle(stop, "::before");
+        const wire = stop.getBoundingClientRect().left + parseFloat(style.left) + parseFloat(style.marginLeft) + 1;
+        return Math.abs(wire - middle(stop.querySelector(".icon")));
+      }),
+    );
+    assert.ok(wires.length > 2 && wires.every((gap) => gap < 0.6), wires.join());
+    await page.key("ArrowUp");
+    await page.key("Enter");
+    await isFocused(page, "#draft");
+    const chosen = await textIn(page, "#where");
+    assert.notEqual(chosen, "general");
+    await page.type("into another channel");
+    await page.key("Enter");
+    await holds(page, "#thread", "into another channel");
+    const place = await page.run(() => {
+      const groups = [...document.querySelectorAll("#thread .group")];
+      return groups.find((group) => group.textContent.includes("into another channel")).querySelector(".place")
+        .textContent;
+    });
+    assert.equal(place, chosen);
+    await page.click("article button.answer");
+    assert.ok(!(await isShown(page, "#where")));
+    await page.click("#answering button");
+    assert.ok(await isShown(page, "#where"));
+  });
+
+  check("offers actions with right click", { path: "/#general" }, async (page) => {
+    await page.click(".group:not(.ours) article", "right");
+    await holds(page, "#options", "Copy message");
+    await page.key("Escape");
+    await isGone(page, "#options");
+    await page.run(() => getSelection().selectAllChildren(document.querySelector(".group.ours .words p")));
+    await page.click(".group.ours .words p", "right");
+    await holds(page, "#options", "Quote selection");
+    await page.run(() =>
+      [...document.querySelectorAll("#options button")]
+        .find((button) => button.textContent === "Quote selection")
+        .click(),
+    );
+    await page.until(() => document.getElementById("draft").value.startsWith("> "));
+    assert.ok(await isShown(page, "#answering"));
+  });
+
+  check("searches", { path: "/#general" }, async (page) => {
+    await page.key("k", { withControl: true });
+    await isFocused(page, "#wanted");
+    await page.type("setting");
+    await page.until(() => document.querySelectorAll("#results button mark").length >= 2);
+    await page.click("#anywhere");
+    await holds(page, "#tally", "all channels");
+    await page.click("#wanted");
+    await page.key("ArrowDown");
+    await isFocused(page, "#results button");
+    await page.key("Enter");
+    await isGone(page, "#search");
+    await page.until(() => document.querySelector("article.shown"));
+    await page.click("#find");
+    await page.key("Escape");
+    await isFocused(page, "#find");
+  });
+
+  check("gives verdict and takes it back", { path: "/#general" }, async (page) => {
+    const button = ".group:not(.ours) article [data-verdict=dislike]";
+    await page.click(button);
+    await page.until((button) => document.querySelector(button).matches(".given[aria-pressed=true]"), button);
+    await page.click(button);
+    await page.until((button) => document.querySelector(button).matches("[aria-pressed=false]:not(.given)"), button);
+  });
+
+  check("stands in line", { path: "/#general" }, async (page) => {
+    const { strips, gaps } = await page.run(async () => {
+      const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+      const middle = (node) => {
+        const { top, height } = node.getBoundingClientRect();
+        return top + height / 2;
+      };
+      const field = box(".box"),
+        left = box(".group:not(.ours) .face").left,
+        right = box(".ours .face").right,
+        list = box("#list");
+      document.getElementById("find").click();
+      const wanted = box("#wanted"),
+        unfind = box("#unfind");
+      const above = document.elementFromPoint(wanted.left + 50, wanted.top + 4).id;
+      document.getElementById("unfind").click();
+      return {
+        strips: [...document.querySelectorAll(".quote")].flatMap((quote) =>
+          [...quote.children].map((part) => middle(part) - middle(quote)),
+        ),
+        gaps: {
+          edges: left - list.left - (list.left + document.getElementById("list").clientWidth - right),
+          field: Math.max(Math.abs(field.left - left), Math.abs(field.right - right)),
+          search: Math.max(Math.abs(wanted.left - field.left), Math.abs(unfind.right - field.right)),
+          bottom: innerHeight - list.bottom,
+          above: above === "wanted" ? 0 : above,
+        },
+      };
+    });
+    assert.ok(strips.length > 2 && strips.every((gap) => Math.abs(gap) <= 0.1), strips.join());
+    assert.ok(
+      Object.values(gaps).every((gap) => Math.abs(gap) < 1),
+      JSON.stringify(gaps),
+    );
+  });
+
+  check("keeps last message above writing field", { path: "/#general" }, async (page) => {
+    const isAbove = () =>
+      page.until(() => {
+        const last = [...document.querySelectorAll("article")].at(-1).getBoundingClientRect().bottom;
+        return Math.abs(document.querySelector(".box").getBoundingClientRect().top - last - 20) < 1.5;
+      });
+    await isAbove();
+    await page.click("#draft");
+    await page.type("line\n".repeat(8));
+    await page.until(() => document.getElementById("draft").clientHeight > 150);
+    await isAbove();
+  });
+
+  check("fits writing field to its text", { path: "/#general", width: 900 }, async (page) => {
+    const height = () =>
+      page.run(() => {
+        const draft = document.getElementById("draft");
+        return { isWhole: draft.scrollHeight <= draft.clientHeight + 1, height: draft.clientHeight };
+      });
+    await page.click("#draft");
+    await page.type("@ann/api and some more words that fit into two lines at most in this field");
+    const wide = await height();
+    await page.resize(400, 720);
+    const narrow = await height();
+    assert.ok(wide.isWhole && narrow.isWhole && narrow.height > wide.height, JSON.stringify([wide, narrow]));
+  });
+
+  check("tints names, code and quotes in writing field", { path: "/#general" }, async (page) => {
+    const tints = () =>
+      page.run(() => [...document.querySelectorAll("#trace :is(.at, code, .cited)")].map((node) => node.textContent));
+    await page.click("#draft");
+    await page.type("hi @ann/w");
+    await isFocused(page, "#draft[aria-activedescendant]");
+    await page.key("Tab");
+    assert.deepEqual(await tints(), ["@ann/web"]);
+    await page.type("@nobody `x @bob` **@bob** @all");
+    assert.deepEqual(await tints(), ["@ann/web", "`x @bob`", "@bob", "@all"]);
+    await page.run(() => document.getElementById("draft").select());
+    await page.type("> said @bob\nplain\n```js\n@bob > no\n```\n@bob");
+    assert.deepEqual(await tints(), ["> said @bob", "@bob", "```js", "@bob > no", "```", "@bob"]);
+    assert.ok(
+      await page.run(() => document.getElementById("trace").textContent === document.getElementById("draft").value),
+    );
+  });
+
+  check("sends images and files", { path: "/#design" }, async (page) => {
+    await page.run(async () => {
+      const canvas = document.createElement("canvas");
+      canvas.getContext("2d").fillRect(0, 0, 9, 9);
+      const picture = await new Promise((done) => canvas.toBlob(done)),
+        files = new DataTransfer();
+      files.items.add(new File([picture], "square.png", { type: "image/png" }));
+      files.items.add(new File([picture], "circle.png", { type: "image/png" }));
+      files.items.add(new File(["some words"], "notes.txt", { type: "text/plain" }));
+      files.items.add(new File(["more words"], "other.txt", { type: "text/plain" }));
+      const input = document.getElementById("files");
+      input.files = files.files;
+      input.dispatchEvent(new Event("change"));
+    });
+    await page.until(() => document.querySelectorAll("#pending li").length === 4);
+    await page.click("#pending li:last-child button");
+    await page.until(() => document.querySelectorAll("#pending li").length === 3);
+    await page.click("#send");
+    await holds(page, ".paper", "notes.txt10 bytes");
+    await isGone(page, "#pending");
+    assert.equal(
+      await page.run(() => fetch(document.querySelector(".paper").href).then((answer) => answer.text())),
+      "some words",
+    );
+    await page.click(".picture");
+    await holds(page, "#viewer", "square.pngann, 300 × 150, 1 of 2");
+    await page.click("#next");
+    await holds(page, "#viewer", "circle.png");
+    await page.key("Escape");
+    await isGone(page, "#viewer");
+  });
+
+  check("says what cannot be sent", { path: "/#general" }, async (page) => {
+    await page.run(() => {
+      const files = new DataTransfer(),
+        input = document.getElementById("files");
+      for (let number = 0; number < 11; number++) files.items.add(new File(["words"], `${number}.txt`));
+      input.files = files.files;
+      input.dispatchEvent(new Event("change"));
+    });
+    await holds(page, "#failed", "A message has at most 10 files");
+    assert.equal(await page.run(() => document.querySelectorAll("#pending li").length), 10);
+  });
+
+  check("enters with token and leaves", { person: null }, async (page) => {
+    await page.until(() => document.getElementById("login").checkVisibility());
+    await page.click("#token");
+    await page.type("wrong");
+    await page.key("Enter");
+    await holds(page, "#refused", "This token is not known");
+    await page.run(() => document.getElementById("token").select());
+    await page.type(relay.tokens.ann);
+    await page.key("Enter");
+    await holds(page, "#me", "ann");
+    await page.click("#leave");
+    await page.until(
+      () => document.getElementById("login").checkVisibility() && document.getElementById("inside").hidden,
+    );
+    page.problems.splice(0);
+  });
+
+  check("chooses channel from list on phone", { path: "/#general", ...PHONE }, async (page) => {
+    assert.deepEqual(await Promise.all(["#current", "#line", "#create"].map((selector) => isShown(page, selector))), [
+      true,
+      false,
+      false,
+    ]);
+    assert.equal(await textIn(page, "#current span"), "general");
+    await relay.post("bob", "backend", "for the phone");
+    await holds(page, "#current .new", "new");
+    await page.click("#current");
+    const list = await page.run(() => {
+      const menu = document.getElementById("options").getBoundingClientRect(),
+        range = document.createRange();
+      const buttons = [...document.querySelectorAll("#options button")];
+      const starts = buttons.map((button) => {
+        range.selectNodeContents(button.querySelector("span"));
+        return Math.round(range.getBoundingClientRect().left * 10);
+      });
+      return {
+        names: buttons.map((button) => button.querySelector("span").textContent),
+        isInLine: new Set(starts).size === 1,
+        isInside: menu.left >= 0 && menu.right <= innerWidth && menu.bottom <= innerHeight,
+        isTappable: buttons.every((button) => button.offsetHeight >= 40),
+        isNarrow: document.documentElement.scrollWidth <= innerWidth,
+      };
+    });
+    assert.deepEqual(list.names.slice(-2), ["All channels", "New channel"]);
+    assert.ok(list.isInLine && list.isInside && list.isTappable && list.isNarrow, JSON.stringify(list));
+    await page.click("#options .stop");
+    await holds(page, "#current span", "backend");
+    await holds(page, "#thread", "for the phone");
+    await page.click("#current");
+    await page.click("#options button:nth-last-child(2)");
+    await holds(page, "#current span", "All channels");
+  });
+
+  check("names channel on phone", { path: "/#general", ...PHONE }, async (page) => {
+    await page.click("#current");
+    await page.click("#options button:last-child");
+    await isFocused(page, "#newname");
+    assert.ok(!(await isShown(page, "#current")));
+    assert.ok(
+      await page.run(() => document.getElementById("line").scrollWidth <= document.getElementById("line").clientWidth),
+    );
+    await page.type("bad name");
+    await page.key("Enter");
+    await holds(page, "#misnamed", "A space");
+    assert.ok(await page.run(() => document.getElementById("misnamed").getBoundingClientRect().right <= innerWidth));
+    await page.key("Escape");
+    await isFocused(page, "#current");
+  });
+
+  check("goes to end on phone", { path: "/#long", ...PHONE }, async (page) => {
+    await isAtEnd(page);
+    await page.until(() => {
+      document.getElementById("list").scrollTop -= 1500;
+      return document.getElementById("end").checkVisibility();
+    });
+    await page.click("#end");
+    await isAtEnd(page);
+    await page.click("#menu");
+    await isFocused(page, "#side");
+    await page.key("Escape");
+    await isFocused(page, "#menu");
+  });
+});
+
+describe("page of another relay", { concurrency: 4 }, () => {
+  const alone = (name, work) =>
+    it(name, async () => {
+      const other = await startRelay("ann", "bob");
+      await other.post("bob", "backend", "hello");
+      const { id } = await other.post("bob", "general", "hello");
+      await other.post("ann", "general", "hello bob", id);
+      const page = await browser.openPage({ address: other.address, token: other.tokens.ann });
+      try {
+        await page.open("/");
+        await holds(page, "#thread", "hello");
+        await work(other, page);
+      } finally {
+        await page.close();
+        await other.end();
+      }
+    });
+
+  alone("creates channel and deletes it", async (other, page) => {
+    await page.click("#line [data-name=general]");
+    await isOpen(page, "general");
+    await page.click("#create");
+    await isFocused(page, "#newname");
+    await page.until(() => {
+      const box = (node) => node.getBoundingClientRect(),
+        field = box(document.getElementById("newname"));
+      const last = box([...document.querySelectorAll("#channels .stop")].at(-1)),
+        naming = box(document.getElementById("naming"));
+      return [naming.left - last.right, field.top + field.height / 2 - last.top - last.height / 2].every(
+        (gap) => Math.abs(gap) < 1,
+      );
+    });
+    await page.type("bad name");
+    await page.key("Enter");
+    await holds(page, "#misnamed", "A space");
+    await page.click("#draft");
+    await isGone(page, "#naming");
+    await page.click("#create");
+    await page.type("ideas");
+    await other.post("bob", "backend", "comes while somebody types");
+    await holds(page, "#line [data-name=backend]", "new");
+    await isFocused(page, "#newname");
+    await page.key("Enter");
+    await isOpen(page, "ideas");
+    await isFocused(page, "#draft");
+    assert.ok(!(await isShown(page, "#more")));
+    await holds(page, "#thread .empty", "Write the first message to create #ideas");
+    await page.type("first idea");
+    await page.key("Enter");
+    await holds(page, "#thread article", "first idea");
+    await page.click("#more");
+    assert.equal(await textIn(page, "#options"), "Search in #ideasDelete channel");
+    await page.click("#options .bad");
+    await holds(page, "#removal", "1 message goes with it");
+    await page.click("#remove");
+    await isOpen(page, "");
+    await page.until(
+      () => !document.querySelector("#line [data-name=ideas]") && !document.getElementById("removal").open,
+    );
+    await page.click("#create");
+    await page.type("made-by-button");
+    await page.click("#finish");
+    await isOpen(page, "made-by-button");
+  });
+
+  alone("shows rings only with Tab", async (other, page) => {
+    await page.click("#line [data-name=general]");
+    await isOpen(page, "general");
+    const ring = () =>
+      page.run(() => {
+        const { outlineStyle } = getComputedStyle(document.activeElement);
+        return outlineStyle === "none" ? "" : document.activeElement.outerHTML.slice(0, 80);
+      });
+    const press = async (name) => {
+      await page.key(name);
+      assert.equal(await ring(), "", name);
+    };
+    const click = async (selector) => {
+      await page.click(selector);
+      assert.equal(await ring(), "", selector);
+    };
+    await click("#thread .day");
+    for (const name of ["Shift", "PageUp", "End", "ArrowUp", "a"]) await press(name);
+    for (const selector of ["#find", "#unfind", "#find"]) await click(selector);
+    await press("Escape");
+    await click("#create");
+    await press("Escape");
+    await click("#draft");
+    await click("#more");
+    await press("Escape");
+    await click(".quote");
+    await press("ArrowDown");
+    await page.key("Tab");
+    assert.notEqual(await ring(), "");
+    await click("#thread .day");
+  });
+
+  alone("leaves channel that somebody else deletes", async (other, page) => {
+    await other.post("bob", "short-lived", "soon gone");
+    await page.click("#line [data-name=short-lived]");
+    await holds(page, "#thread", "soon gone");
+    await other.remove("bob", "short-lived");
+    await holds(page, "#notice", "bob deleted #short-lived");
+    await isOpen(page, "");
+    assert.ok(!(await textIn(page, "#thread")).includes("soon gone"));
+  });
+
+  alone("scrolls long list to chosen channel", async (other, page) => {
+    for (let number = 10; number < 40; number++) await other.post("bob", `more${number}`, "one");
+    await page.until(() => document.querySelectorAll("#channels li").length === 32);
+    await page.click("#where");
+    await page.run(() =>
+      [...document.querySelectorAll("#options button")]
+        .find((button) => button.textContent.startsWith("more30"))
+        .click(),
+    );
+    await page.click("#where");
+    const list = await page.run(() => {
+      const menu = document.getElementById("options").getBoundingClientRect(),
+        one = document.activeElement.getBoundingClientRect();
+      return {
+        top: menu.top,
+        isSeen: one.top >= menu.top && one.bottom <= menu.bottom,
+        text: document.activeElement.textContent,
+      };
+    });
+    assert.ok(list.top >= 8 && list.isSeen && list.text.startsWith("more30"), JSON.stringify(list));
+  });
+
+  alone("catches up after relay was away", async (other, page) => {
+    await other.restart(() => pause(3000));
+    await other.post("bob", "general", "after the break");
+    await holds(page, "#thread", "after the break");
+    await page.until(() => !document.getElementById("link").textContent);
+  });
+});

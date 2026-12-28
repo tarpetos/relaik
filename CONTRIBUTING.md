@@ -8,8 +8,14 @@ CI runs these on every pull request:
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
+npx prettier@3.6.2 --check "tests/page/*.mjs"
+node --test tests/page/checks.mjs
 ./build.sh
 ```
+
+The last but one opens the page in Chromium and uses it like a person. It needs Node 22 or newer. If the browser is not
+called `chromium`, put its name into `BROWSER_PROGRAM`. The checks start a relay of their own, with its own address and
+folder, so one that already runs is safe.
 
 Keep the program small: a new dependency needs a good reason. `build.sh` prints the size.
 
