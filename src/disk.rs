@@ -1,8 +1,9 @@
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::{self, Write};
 use std::iter;
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::Path;
 
 pub const BACKUPS: &str = "removed";
@@ -36,8 +37,9 @@ pub fn usage_of(folder: &Path, place_in_backup: &str) -> Usage {
     let entries = |folder: &Path| fs::read_dir(folder).into_iter().flatten().flatten();
     let backups = entries(&folder.with_file_name(BACKUPS)).map(|backup| backup.path().join(place_in_backup));
     let all = iter::once(folder.to_owned()).chain(backups).flat_map(|folder| entries(&folder));
-    let sizes = all.filter_map(|file| file.metadata().ok()).filter(Metadata::is_file).map(|file| file.len());
-    sizes.fold(Usage { count: 0, bytes: 0 }, |sum, size| Usage { count: sum.count + 1, bytes: sum.bytes + size })
+    let files = all.filter_map(|file| file.metadata().ok()).filter(Metadata::is_file);
+    let sizes: HashMap<u64, u64> = files.map(|file| (file.ino(), file.len())).collect();
+    Usage { count: sizes.len(), bytes: sizes.values().sum() }
 }
 
 pub fn create_private(file: &Path) -> io::Result<File> {
