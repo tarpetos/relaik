@@ -76,20 +76,18 @@ command.
 
 ## Run it on a server
 
-Download the program on the server, as in the [quick start](#quick-start). Then install it, without `sudo`:
+Run this on the server, without `sudo`. It downloads the program and starts it as a systemd service of that user.
 
 ```sh
-# only the server itself can reach the relay
-./install.sh
-
-# the whole network of the server can reach it
-./install.sh 0.0.0.0:7080
+curl -fL https://github.com/tarpetos/relaik/releases/latest/download/relaik-$(uname -m).tar.gz | tar -xz &&
+  ./relaik/install.sh
 ```
 
-The relay now runs as a systemd service of that user, and starts again by itself.
+Only the server itself can reach the relay now. To open it to the whole network of the server, end the command with
+`./relaik/install.sh 0.0.0.0:7080`.
 
-To update, download it again and run `./install.sh` without an address: the address stays, and nobody is interrupted.
-Only a large upload or download that is still running breaks off.
+To update, run the command again without an address: the address stays, and nobody is interrupted. Only a large upload
+or download that is still running breaks off.
 
 ### People
 
