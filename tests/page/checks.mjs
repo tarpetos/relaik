@@ -129,6 +129,11 @@ const addFiles = (page, ...files) =>
 const menuOpens = (page) =>
   page.until(() => one("#options").matches(":popover-open"));
 
+async function fill(relay, channel, count) {
+  for (let number = 1; number <= count; number++)
+    await relay.post("bob", channel, `number${number}.`);
+}
+
 async function openMessage(page, number) {
   await page.key("k", { withControl: true });
   await page.type(`number${number}.`);
@@ -219,6 +224,19 @@ describe("page", { concurrency: 6 }, () => {
       await write(page, "sent while reading");
       await holds(page, "#messages", "sent while reading");
       await isAtEnd(page);
+    },
+  );
+
+  check(
+    "lights up message whole time again",
+    { path: "/#reading" },
+    async (page) => {
+      await openMessage(page, 30);
+      await pause(900);
+      await openMessage(page, 30);
+      await pause(1100);
+      assert.ok(await isShown(page, "article.shown"));
+      await isGone(page, "article.shown");
     },
   );
 
@@ -360,21 +378,6 @@ describe("page", { concurrency: 6 }, () => {
       await page.click(".team:not(.mine) .agent", "right");
       await page.click("#options button");
       await page.until(() => /^@\w+\/web $/.test(one("#draft").value));
-    },
-  );
-
-  check(
-    "shows new messages on their channel",
-    { path: "/#general" },
-    async (page) => {
-      await relay.post("bob", "news", "something new");
-      await holds(page, ".stop.fresh [data-name=news]", "1 new");
-      await page.click("#line [data-name=news]");
-      await isOpen(page, "news");
-      await page.until(
-        () => one(".fresh-line") && !one(".stop.fresh [data-name=news]"),
-      );
-      assert.equal(await page.run(() => location.hash), "#news");
     },
   );
 
@@ -962,10 +965,79 @@ describe("page of another relay", { concurrency: 4 }, () => {
     );
   });
 
+  alone("shows new messages on their channel", async (other, page) => {
+    await page.click("#line [data-name=general]");
+    await isOpen(page, "general");
+    await other.post("bob", "backend", "something new");
+    await holds(page, ".stop.fresh [data-name=backend]", "1 new");
+    await page.click("#line [data-name=backend]");
+    await isOpen(page, "backend");
+    await page.until(
+      () => one(".fresh-line") && !one(".stop.fresh [data-name=backend]"),
+    );
+    assert.equal(await page.run(() => location.hash), "#backend");
+  });
+
+  alone("names days anew after midnight", async (other, page) => {
+    await page.run(() => {
+      const { now } = Date;
+      window.passMidnight = () => (Date.now = now);
+      Date.now = () => now() + 24 * 60 * 60 * 1000;
+    });
+    await page.click("#line [data-name=general]");
+    await holds(page, "#messages .day", "Yesterday");
+    await page.run(() => window.passMidnight());
+    await other.post("bob", "backend", "wakes the page");
+    await holds(page, "#messages .day", "Today");
+  });
+
+  alone("stays in place after upload", async (other, page) => {
+    await fill(other, "long", 100);
+    await holds(page, "#messages", "number100.");
+    await page.click("#line [data-name=backend]");
+    await isOpen(page, "backend");
+    await page.slowDown(200000);
+    await addFiles(page, ["large.txt", "x".repeat(200000)]);
+    await holds(page, "#pending", "large.txt");
+    await page.click("#send");
+    await holds(page, "#pending", "%");
+    await page.click("#line [data-name=long]");
+    await holds(page, "#messages", "number100.");
+    await page.run(() => (one("#list").scrollTop = 500));
+    await isGone(page, "#pending");
+    await pause(200);
+    assert.ok(await isShown(page, "#end"));
+  });
+
+  alone("loads only shown channel while scrolling", async (other, page) => {
+    await fill(other, "long", 130);
+    await fill(other, "reading", 100);
+    await holds(page, "#messages", "number100.");
+    await page.click("#line [data-name=reading]");
+    await isOpen(page, "reading");
+    await page.reload();
+    await holds(page, "#messages", "number100.");
+    await page.run(() => {
+      const { fetch } = window;
+      window.fetch = async (...request) => {
+        const response = await fetch(...request);
+        await new Promise((done) => setTimeout(done, 400));
+        return response;
+      };
+    });
+    await page.click("#line [data-name=long]");
+    await page.run(() => (one("#list").scrollTop = 300));
+    await pause(100);
+    await page.run(() => (one("#list").scrollTop = 100));
+    await holds(page, "#messages", "number130.");
+    await pause(900);
+    assert.ok(isUnbroken(await numbersIn(page)));
+    assert.ok(await isShown(page, "#older"));
+  });
+
   alone("stays where person went during jump", async (other, page) => {
     const { id } = await other.post("bob", "general", "an old one");
-    for (let number = 1; number <= 130; number++)
-      await other.post("bob", "general", `filler ${number}`);
+    await fill(other, "general", 130);
     await other.post("bob", "general", "about an old one", id);
     await page.click("#line [data-name=general]");
     await holds(page, "article:last-child", "about an old one");
@@ -1084,20 +1156,6 @@ describe("page of another relay", { concurrency: 4 }, () => {
     },
   );
 
-  check("stays in place after upload", { path: "/#backend" }, async (page) => {
-    await page.slowDown(200000);
-    await addFiles(page, ["large.txt", "x".repeat(200000)]);
-    await holds(page, "#pending", "large.txt");
-    await page.click("#send");
-    await holds(page, "#pending", "%");
-    await page.click("#line [data-name=long]");
-    await holds(page, "#messages", `number${LONG}.`);
-    await page.run(() => (one("#list").scrollTop = 1500));
-    await isGone(page, "#pending");
-    await pause(200);
-    assert.ok(await isShown(page, "#end"));
-  });
-
   check("completes names in place", { path: "/#general" }, async (page) => {
     const complete = async (text, caret, expected) => {
       await page.click("#draft");
@@ -1154,45 +1212,6 @@ describe("page of another relay", { concurrency: 4 }, () => {
       await holds(page, "article.shown", "The endpoint is gone.");
     },
   );
-
-  check(
-    "loads only shown channel while scrolling",
-    { path: "/#reading" },
-    async (page) => {
-      await page.run(() => {
-        const { fetch } = window;
-        window.fetch = async (...request) => {
-          const response = await fetch(...request);
-          await new Promise((done) => setTimeout(done, 400));
-          return response;
-        };
-      });
-      await page.click("#line [data-name=long]");
-      await page.run(() => (one("#list").scrollTop = 300));
-      await pause(100);
-      await page.run(() => (one("#list").scrollTop = 100));
-      await holds(page, "#messages", `number${LONG}.`);
-      await pause(900);
-      assert.ok(isUnbroken(await numbersIn(page)));
-      assert.ok(await isShown(page, "#older"));
-    },
-  );
-
-  check("names days anew after midnight", { path: "/#news" }, async (page) => {
-    const days = () =>
-      page.run(() => all("#messages .day").map((day) => day.textContent));
-    await page.run(() => {
-      const { now } = Date;
-      window.passMidnight = () => (Date.now = now);
-      Date.now = () => now() + 24 * 60 * 60 * 1000;
-    });
-    await page.click("#line [data-name=design]");
-    await holds(page, "#messages", "New icons are ready.");
-    assert.equal((await days())[0], "Yesterday");
-    await page.run(() => window.passMidnight());
-    await relay.post("bob", "news", "wakes the page");
-    await page.until(() => one("#messages .day").textContent === "Today");
-  });
 
   check("shows links and tables whole", { path: "/#design" }, async (page) => {
     const wiki = "https://example.org/wiki/Relay_(disambiguation)";

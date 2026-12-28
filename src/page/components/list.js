@@ -43,6 +43,7 @@ let newerLoad = null;
 
 let follows = true;
 let newCount = 0;
+let lightTimer = 0;
 let firstNew = null;
 let lastTop = 0;
 let lastSize = "";
@@ -285,8 +286,14 @@ export async function jump(id) {
   stay();
   card.scrollIntoView({ block: "center" });
   onScroll();
+  lightUp(card);
+}
+
+function lightUp(card) {
+  clearTimeout(lightTimer);
+  content.querySelector(".shown")?.classList.remove("shown");
   card.classList.add("shown");
-  setTimeout(() => card.classList.remove("shown"), LIT);
+  lightTimer = setTimeout(() => card.classList.remove("shown"), LIT);
 }
 
 async function jumpToOther(id) {
