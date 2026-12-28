@@ -5,6 +5,7 @@ mod mcp;
 mod page;
 mod people;
 mod relay;
+mod service;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -13,7 +14,7 @@ mod web;
 use people::{People, is_name};
 use relay::Relay;
 use std::error::Error;
-use std::net::TcpListener;
+use std::net::{SocketAddr, TcpListener};
 use std::os::fd::FromRawFd;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::PathBuf;
@@ -23,6 +24,7 @@ use std::{env, fs};
 use tokio::signal::unix::{SignalKind, signal};
 
 const USAGE: &str = "relaik serve               start the server
+relaik install [address]   keep it running in the background, for example at 0.0.0.0:7080
 relaik add <name>          let a person in and show their token, or give them a new one
 relaik remove <name>       take the access away
 relaik list                show who has access
@@ -72,6 +74,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let words: Vec<String> = env::args().skip(1).collect();
     match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["serve"] => serve(folder).await?,
+        ["install"] => service::install(&home, None)?,
+        ["install", address] => {
+            let address: SocketAddr = address.parse().map_err(|_| "An address looks like this: 0.0.0.0:7080")?;
+            service::install(&home, Some(address))?;
+        }
         ["add", name] if is_name(name) => println!("{}", people.add(name)?),
         ["add", _] => return Err("A name has 1 to 32 letters, digits, '-', '_' or '.'".into()),
         ["remove", name] => println!("{}", if people.remove(name)? { "Removed" } else { "Nobody has this name" }),

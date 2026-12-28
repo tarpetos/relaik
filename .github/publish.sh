@@ -10,5 +10,5 @@ gh release create "v$version" \
   --target "$(git rev-parse HEAD)" \
   --title "Relaik $version" \
   --notes "$changes" \
-  "out/relaik-x86_64.tar.gz#Relaik for Intel and AMD" \
-  "out/relaik-aarch64.tar.gz#Relaik for ARM"
+  "out/relaik-x86_64#Relaik for Intel and AMD" \
+  "out/relaik-aarch64#Relaik for ARM"

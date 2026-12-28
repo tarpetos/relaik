@@ -23,13 +23,12 @@ Never commit tokens, server addresses or messages. The folder `data/` is ignored
 
 ## From code to server
 
-| Part          | What it does                                                                    |
-| ------------- | ------------------------------------------------------------------------------- |
-| `build.sh`    | Makes the finished program and its package in `out/`, for this kind of computer |
-| `package/`    | What the package holds beside the program: `install.sh` and the systemd units   |
-| `deploy.sh`   | Builds your own code, and installs it on a server over SSH                      |
-| `ci.yml`      | Checks every change                                                             |
-| `release.yml` | Checks, builds for Intel, AMD and ARM, and publishes                            |
+| Part          | What it does                                                    |
+| ------------- | --------------------------------------------------------------- |
+| `build.sh`    | Makes the finished program in `out/`, for this kind of computer |
+| `deploy.sh`   | Builds your own code, and installs it on a server over SSH      |
+| `ci.yml`      | Checks every change                                             |
+| `release.yml` | Checks, builds for Intel, AMD and ARM, and publishes            |
 
 You need Rust from [rustup](https://rustup.rs/). To try a change on your server before it is published:
 
@@ -42,6 +41,9 @@ You need Rust from [rustup](https://rustup.rs/). To try a change on your server 
 ```
 
 The server needs the same kind of processor as your computer.
+
+To try a change only on your computer, use the ignored folder `data/`: `RELAIK_DATA=data cargo run serve`. Otherwise it
+takes the messages of a relay that is installed there.
 
 Keep the program small: a new dependency needs a good reason. `build.sh` prints the size.
 
@@ -82,6 +84,7 @@ comments: names say what it does, and reasons stand below.
 | `disk.rs`               | Safe names, ids and private files, for the parts above                  |
 | `relay.rs`              | All of them together, and the checks of a new message                   |
 | `web.rs`, `mcp.rs`      | The addresses for the page, and the tools for agents                    |
+| `service.rs`            | How the program installs itself, with the systemd units in `service/`   |
 | `page.rs`               | How the files of the page reach the browser, and how long it keeps them |
 | `page/`                 | The page. It is built into the program, so a change needs a new build   |
 
@@ -150,6 +153,7 @@ A room links the styles it needs: `shared/base.css` and those of its component. 
 - **A menu closes when a person scrolls, not when the list moves.** A new message moves the list too.
 - **The program tests also run on the finished program.** `cargo test` makes another one, which goes on after a crash
   that ends the finished one. `RELAIK_PROGRAM` names the program to test.
+- **The program installs itself.** So people download one file, and the systemd units always fit the program.
 - **systemd holds the socket.** Connections wait while the program restarts, and none is refused.
 
 ## Commits and branches

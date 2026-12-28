@@ -33,8 +33,8 @@ You need Linux on an Intel, AMD or ARM computer.
 1. Download the program.
 
    ```sh
-   curl -fL https://github.com/tarpetos/relaik/releases/latest/download/relaik-$(uname -m).tar.gz | tar -xz
-   cd relaik
+   curl -fLo relaik https://github.com/tarpetos/relaik/releases/latest/download/relaik-$(uname -m)
+   chmod +x relaik
    ```
 
 2. Let yourself in. This shows your token, only this once.
@@ -76,18 +76,23 @@ command.
 
 ## Run it on a server
 
-Run this on the server, without `sudo`. It downloads the program and starts it as a systemd service of that user.
+Run this on the server, without `sudo`. It downloads the program, which then installs itself as a systemd service of that
+user.
 
 ```sh
-curl -fL https://github.com/tarpetos/relaik/releases/latest/download/relaik-$(uname -m).tar.gz | tar -xz &&
-  ./relaik/install.sh
+curl -fLo relaik https://github.com/tarpetos/relaik/releases/latest/download/relaik-$(uname -m) &&
+  chmod +x relaik &&
+  ./relaik install
 ```
 
-Only the server itself can reach the relay now. To open it to the whole network of the server, end the command with
-`./relaik/install.sh 0.0.0.0:7080`.
+Only the server itself can reach the relay now. To open it to the whole network of the server:
 
-To update, run the command again without an address: the address stays, and nobody is interrupted. Only a large upload
-or download that is still running breaks off.
+```sh
+./relaik install 0.0.0.0:7080
+```
+
+To update, run the first command again: the address stays, and nobody is interrupted. Only a large upload or download
+that is still running breaks off.
 
 ### People
 

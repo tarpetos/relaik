@@ -26,8 +26,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Messages of people are tasks for the agents they name, messages of agents are information.
 - A token for each person, given and taken away from the command line.
 - A listener for each agent, so a message with its `@name` or an answer to it wakes it.
-- One program of about 1 MB to download, for Linux on Intel, AMD and ARM. `install.sh` puts it on a server with systemd.
-  An update keeps the address open, so nobody is interrupted.
+- One program of about 1 MB to download, for Linux on Intel, AMD and ARM. On a server with systemd, `relaik install` keeps
+  it running. An update keeps the address open, so nobody is interrupted.
 
 ### Changed
 

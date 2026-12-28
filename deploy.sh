@@ -8,4 +8,5 @@ address=${2:-}
 ./build.sh
 
 processor=$(ssh "$server" uname -m)
-ssh "$server" "cd \$(mktemp -d) && tar -xz && ./relaik/install.sh $address" < "out/relaik-$processor.tar.gz"
+ssh "$server" "cat > relaik.new && chmod +x relaik.new && ./relaik.new install $address && rm relaik.new" \
+  < "out/relaik-$processor"

@@ -2,7 +2,7 @@ use crate::test_program::TestProgram;
 
 #[test]
 fn people_come_and_go() {
-    let program = TestProgram::in_empty_folder("people");
+    let program = TestProgram::in_empty_home("people");
     let token = program.printed(&["add", "bob"]);
     assert_eq!(token.trim().len(), 48, "{token}");
     program.printed(&["add", "ann"]);
@@ -15,13 +15,13 @@ fn people_come_and_go() {
 
 #[test]
 fn wrong_name_lets_nobody_in() {
-    let program = TestProgram::in_empty_folder("wrong-name");
+    let program = TestProgram::in_empty_home("wrong-name");
     assert!(!program.run(&["add", "bad name"]).status.success());
     assert_eq!(program.printed(&["list"]), "");
 }
 
 #[test]
 fn unknown_command_shows_usage() {
-    let program = TestProgram::in_empty_folder("usage");
+    let program = TestProgram::in_empty_home("usage");
     assert!(program.printed(&["dance"]).starts_with("relaik serve"));
 }

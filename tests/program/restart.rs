@@ -22,7 +22,7 @@ fn answer(mut connection: TcpStream) -> String {
 
 #[test]
 fn restart_refuses_nobody() {
-    let program = TestProgram::in_empty_folder("restart");
+    let program = TestProgram::in_empty_home("restart");
     let socket = TcpListener::bind("127.0.0.1:0").unwrap();
     let relay = program.serve_on(&socket);
     assert!(answer(ask(&socket, "/", "")).starts_with("HTTP/1.1 200"));
@@ -34,7 +34,7 @@ fn restart_refuses_nobody() {
 
 #[test]
 fn restart_does_not_wait_for_open_pages() {
-    let program = TestProgram::in_empty_folder("open-page");
+    let program = TestProgram::in_empty_home("open-page");
     let token = program.printed(&["add", "ann"]);
     let socket = TcpListener::bind("127.0.0.1:0").unwrap();
     let relay = program.serve_on(&socket);
