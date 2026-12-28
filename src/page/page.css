@@ -351,6 +351,8 @@ header :is(#create, #more) { inline-size: 32px; block-size: 32px; }
   background: var(--back);
 }
 
+#search[hidden] { opacity: 0; pointer-events: none; }
+
 #search form {
   display: flex;
   align-items: center;
@@ -1107,6 +1109,7 @@ tr > :last-child { padding-inline-end: 0; }
 
   .block button:is(.back, .undone) .icon { animation: pop .2s ease-out; }
   #options:popover-open, #naming:not([hidden]) { animation: open .12s ease-out; }
+  #search { transition: opacity .12s ease-out, display .12s allow-discrete; }
   #search:not([hidden]), #notice:not([hidden]) { animation: open .14s ease-out; }
   @keyframes write { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
   @keyframes pop { 0% { transform: scale(.4); } 60% { transform: scale(1.25); } }
