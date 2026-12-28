@@ -623,7 +623,7 @@ function openMenu(entries, left, top, bottom = top) {
   menuFrom = document.activeElement;
   delete menu.dataset.channel;
   menu.replaceChildren(...entries.filter(Boolean).map(([picture, label, action, className = ""]) => {
-    const button = make("button", className, icon(picture), label);
+    const button = make("button", className, icon(picture), make("span", "", label));
     button.setAttribute("role", "menuitem");
     button.onclick = () => { leaveMenu(); action(); };
     return button;
@@ -828,7 +828,7 @@ function offerTargets() {
   const names = channelNames(), at = $("where").getBoundingClientRect(), current = targetChannel();
   openMenu((names.length ? names : [current]).map(name => {
     const isChosen = name === current;
-    return [isChosen ? "chosen" : "stop", name, () => { lastTarget = name; drawChannels(); $("draft").focus(); }, isChosen ? "chosen" : ""];
+    return [isChosen ? "chosen" : "stop", name, () => { lastTarget = name; drawChannels(); $("draft").focus(); }, isChosen ? "stop chosen" : "stop"];
   }), at.left, at.top - 8, at.bottom + 8);
 }
 
@@ -1346,7 +1346,7 @@ document.addEventListener("pointerdown", event => {
   if (!$("naming").contains(event.target) && !$("create").contains(event.target)) closeNaming();
 }, true);
 $("line").onwheel = event => { $("line").scrollLeft += event.deltaY; };
-document.addEventListener("scroll", event => { if (event.target !== $("options")) closeMenu(); }, { capture: true, passive: true });
+document.addEventListener("scroll", event => { if (event.target !== $("options") && menuFrom !== $("where")) closeMenu(); }, { capture: true, passive: true });
 addEventListener("blur", () => closeMenu());
 addEventListener("resize", () => closeMenu());
 document.addEventListener("contextmenu", event => {

@@ -1015,6 +1015,20 @@ tr > :last-child { padding-inline-end: 0; }
 #options .icon { inline-size: 16px; block-size: 16px; color: var(--soft); }
 #options button:hover, #options button:focus-visible { background: var(--tint); outline: none; }
 #options .bad, #options .bad .icon { color: var(--bad); }
+#options .stop { position: relative; padding-block: 3px; gap: 4px; }
+#options .stop span { flex: 1 1 0; padding: 4px 10px; border-radius: 10px; }
+#options .stop:is(:hover, :focus-visible) { background: none; }
+#options .stop:is(:hover, :focus-visible) span { background: var(--tint); }
+
+#options .stop + .stop::before {
+  position: absolute;
+  inset-block-start: -8px;
+  inset-inline-start: 17px;
+  inline-size: 2px;
+  block-size: 16px;
+  margin: 0;
+}
+
 #options .chosen { font-weight: 600; }
 #options .chosen .icon { color: var(--accent); }
 
