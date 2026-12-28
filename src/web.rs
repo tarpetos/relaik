@@ -52,6 +52,20 @@ impl FromRequestParts<Arc<Relay>> for Owner {
     }
 }
 
+struct OnPage(String);
+
+impl FromRequestParts<Arc<Relay>> for OnPage {
+    type Rejection = Failure;
+
+    async fn from_request_parts(parts: &mut Parts, relay: &Arc<Relay>) -> Result<Self, Failure> {
+        let Owner(name) = Owner::from_request_parts(parts, relay).await?;
+        if parts.headers.contains_key(AUTHORIZATION) {
+            return Err((StatusCode::FORBIDDEN, "Only people can do this, on the page".into()));
+        }
+        Ok(Self(name))
+    }
+}
+
 struct Guest;
 
 impl FromRequestParts<Arc<Relay>> for Guest {
@@ -144,13 +158,9 @@ struct Judgement {
 
 async fn judge(
     State(relay): Shared,
-    Owner(name): Owner,
-    headers: HeaderMap,
+    OnPage(name): OnPage,
     Json(judgement): Json<Judgement>,
 ) -> Result<Json<Value>, Failure> {
-    if headers.contains_key(AUTHORIZATION) {
-        return Err((StatusCode::FORBIDDEN, "Only people give verdicts, on the page".into()));
-    }
     match relay.store.judge(&name, judgement.message, judgement.verdict) {
         Ok(true) => Ok(Json(json!({}))),
         Ok(false) => Err((StatusCode::NOT_FOUND, "There is no such message".into())),
@@ -160,13 +170,9 @@ async fn judge(
 
 async fn remove(
     State(relay): Shared,
-    Owner(name): Owner,
-    headers: HeaderMap,
+    OnPage(name): OnPage,
     Path(channel): Path<String>,
 ) -> Result<Json<Value>, Failure> {
-    if headers.contains_key(AUTHORIZATION) {
-        return Err((StatusCode::FORBIDDEN, "Only people remove channels, on the page".into()));
-    }
     match relay.remove_channel(channel, name).await {
         Ok(true) => Ok(Json(json!({}))),
         Ok(false) => Err((StatusCode::NOT_FOUND, "There is no such channel".into())),

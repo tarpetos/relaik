@@ -1,4 +1,4 @@
-use crate::disk::{BACKUPS, ID_LENGTH, create_private, hex, is_id, short_name, size_of};
+use crate::disk::{ID_LENGTH, create_private, hex, is_id, short_name, usage_of};
 use futures_util::{Stream, StreamExt, stream};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -10,7 +10,7 @@ use tokio::task::spawn_blocking;
 
 pub const LARGEST: u64 = 512 << 20;
 pub const MOST: usize = 10;
-pub const FOLDER: &str = "files";
+const FOLDER: &str = "files";
 const LARGEST_FOLDER: u64 = 10 << 30;
 const PIECE: usize = 256 << 10;
 const CHECK_EVERY: u64 = 64 << 20;
@@ -75,13 +75,18 @@ impl Files {
         Self { folder, uploads: AtomicU64::new(0), largest }
     }
 
-    pub fn path(&self, id: &str) -> PathBuf {
+    fn path(&self, id: &str) -> PathBuf {
         self.folder.join(id)
     }
 
+    pub fn back_up(&self, id: &str, backup: &Path) -> io::Result<()> {
+        fs::create_dir_all(backup.join(FOLDER))?;
+        let _ = fs::rename(self.path(id), backup.join(FOLDER).join(id));
+        Ok(())
+    }
+
     fn used(&self) -> u64 {
-        let backups = fs::read_dir(self.folder.with_file_name(BACKUPS)).into_iter().flatten().flatten();
-        size_of(&self.folder) + backups.map(|backup| size_of(&backup.path().join(FOLDER))).sum::<u64>()
+        usage_of(&self.folder, FOLDER).bytes
     }
 
     fn too_large(&self) -> String {

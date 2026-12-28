@@ -1,4 +1,4 @@
-use crate::disk::{BACKUPS, ID_LENGTH, hash, is_id, short_name, write_private};
+use crate::disk::{ID_LENGTH, hash, is_id, short_name, usage_of, write_private};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -93,16 +93,17 @@ impl Images {
         Self { folder: folder.join("images") }
     }
 
-    pub fn path(&self, id: &str) -> PathBuf {
+    fn path(&self, id: &str) -> PathBuf {
         self.folder.join(id)
     }
 
+    pub fn back_up(&self, id: &str, backup: &Path) {
+        let _ = fs::rename(self.path(id), backup.join(id));
+    }
+
     fn has_room(&self, bytes: usize) -> bool {
-        let files = |folder: &Path| fs::read_dir(folder).into_iter().flatten().flatten().collect::<Vec<_>>();
-        let backups = files(&self.folder.with_file_name(BACKUPS)).into_iter().flat_map(|backup| files(&backup.path()));
-        let all = files(&self.folder).into_iter().chain(backups);
-        let sizes: Vec<_> = all.filter_map(|file| file.metadata().ok()).map(|file| file.len()).collect();
-        sizes.len() < MOST_FILES && sizes.iter().sum::<u64>() + bytes as u64 <= LARGEST_FOLDER
+        let used = usage_of(&self.folder, "");
+        used.files < MOST_FILES && used.bytes + bytes as u64 <= LARGEST_FOLDER
     }
 
     pub fn save(&self, name: &str, bytes: &[u8]) -> Result<Image, String> {

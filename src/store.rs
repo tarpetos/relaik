@@ -1,5 +1,5 @@
 use crate::disk::{BACKUPS, create_private, write_private};
-use crate::files::{self, Files, StoredFile};
+use crate::files::{Files, StoredFile};
 use crate::images::{Image, Images};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -103,11 +103,14 @@ pub struct Split {
     end: u64,
 }
 
+#[derive(Serialize, Deserialize)]
+struct Marks(HashMap<String, u64>);
+
 struct Inner {
     messages: Vec<Option<Message>>,
     removals: Vec<Removal>,
     file: File,
-    read_up_to: HashMap<String, HashMap<String, u64>>,
+    read_up_to: HashMap<String, Marks>,
     seen: BTreeMap<String, u64>,
     waiting: HashMap<String, usize>,
     woken: HashMap<String, Vec<u64>>,
@@ -162,8 +165,29 @@ fn names(text: &str, reader: &str) -> bool {
     })
 }
 
-fn first_look(messages: &[Option<Message>]) -> u64 {
-    messages.iter().rev().flatten().nth(FIRST_LOOK - 1).map_or(0, |message| message.id - 1)
+impl Marks {
+    fn at_first_look(messages: &[Option<Message>]) -> Self {
+        let first = messages.iter().rev().flatten().nth(FIRST_LOOK - 1);
+        Self(HashMap::from([(ALL.to_owned(), first.map_or(0, |message| message.id - 1))]))
+    }
+
+    fn mark_in(&self, channel: Option<&str>) -> u64 {
+        self.0.get(ALL).max(channel.and_then(|name| self.0.get(name))).copied().unwrap_or(0)
+    }
+
+    fn unread<'a>(
+        &self,
+        messages: &'a [Option<Message>],
+        reader: &str,
+        channel: Option<&str>,
+    ) -> impl Iterator<Item = &'a Message> {
+        messages.iter().skip(self.mark_in(channel) as usize).flatten().filter(move |message| {
+            channel.is_none_or(|name| message.channel == name)
+                && message.from != reader
+                && message.id > self.mark_in(Some(&message.channel))
+                && counts(messages, message)
+        })
+    }
 }
 
 fn judge(messages: &mut [Option<Message>], entry: &Message) {
@@ -213,6 +237,22 @@ impl Split {
 }
 
 impl Message {
+    fn new(id: u64, channel: &str, from: &str, kind: Kind) -> Self {
+        Self {
+            id,
+            at: now(),
+            channel: channel.to_owned(),
+            from: from.to_owned(),
+            kind,
+            text: String::new(),
+            reply_to: None,
+            images: Vec::new(),
+            files: Vec::new(),
+            verdict: None,
+            verdicts: BTreeMap::new(),
+        }
+    }
+
     fn has(&self, words: &[String]) -> bool {
         let images = self.images.iter().map(|image| image.name.as_str());
         let names = images.chain(self.files.iter().map(|file| file.name.as_str()));
@@ -229,7 +269,7 @@ impl Store {
         let entries: Vec<_> = messages.iter().flatten().filter(|entry| entry.verdict.is_some()).cloned().collect();
         entries.iter().for_each(|entry| judge(&mut messages, entry));
         let positions = folder.join("positions.json");
-        let read_up_to: HashMap<String, HashMap<String, u64>> =
+        let read_up_to: HashMap<String, Marks> =
             fs::read(&positions).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
         let mut seen: BTreeMap<String, u64> = read_up_to.keys().map(|name| (name.clone(), 0)).collect();
         seen.extend(
@@ -283,17 +323,11 @@ impl Store {
         let inner = self.inner.lock().unwrap();
         let id = inner.messages.len() as u64 + 1;
         let message = Message {
-            id,
-            at: now(),
-            channel: channel.to_owned(),
-            from: from.to_owned(),
-            kind,
             text: text.to_owned(),
             reply_to: reply_to.filter(|&other| other > 0 && other < id),
             images,
             files,
-            verdict: None,
-            verdicts: BTreeMap::new(),
+            ..Message::new(id, channel, from, kind)
         };
         self.append(inner, message)
     }
@@ -308,18 +342,11 @@ impl Store {
         if message.verdicts.get(from).copied().unwrap_or(Verdict::Withdrawn) == verdict {
             return Ok(true);
         }
+        let id = inner.messages.len() as u64 + 1;
         let entry = Message {
-            id: inner.messages.len() as u64 + 1,
-            at: now(),
-            channel: message.channel.clone(),
-            from: from.to_owned(),
-            kind: Kind::Person,
-            text: String::new(),
             reply_to: Some(about),
-            images: Vec::new(),
-            files: Vec::new(),
             verdict: Some(verdict),
-            verdicts: BTreeMap::new(),
+            ..Message::new(id, &message.channel, from, Kind::Person)
         };
         self.append(inner, entry).map(|_| true)
     }
@@ -380,21 +407,14 @@ impl Store {
             }
         }
         for message in inner.messages.iter().flatten() {
-            for image in &message.images {
-                lost_images.remove(&image.id);
-            }
-            for file in &message.files {
-                lost_files.remove(&file.id);
-            }
+            message.images.iter().for_each(|image| _ = lost_images.remove(&image.id));
+            message.files.iter().for_each(|file| _ = lost_files.remove(&file.id));
         }
         for id in lost_images {
-            let _ = fs::rename(images.path(&id), backup.join(id));
-        }
-        if !lost_files.is_empty() {
-            fs::create_dir_all(backup.join(files::FOLDER))?;
+            images.back_up(&id, &backup);
         }
         for id in lost_files {
-            let _ = fs::rename(files.path(&id), backup.join(files::FOLDER).join(id));
+            files.back_up(&id, &backup)?;
         }
         inner.removals.push(Removal { channel, by: by.to_owned() });
         let newest = inner.messages.len() as u64;
@@ -442,26 +462,37 @@ impl Store {
         let mut inner = self.inner.lock().unwrap();
         let Inner { messages, read_up_to, .. } = &mut *inner;
         let newest = messages.len() as u64;
-        let marks = read_up_to
-            .entry(reader.to_owned())
-            .or_insert_with(|| HashMap::from([(ALL.to_owned(), first_look(messages))]));
-        let mark_of = |name: &str| marks.get(ALL).max(marks.get(name)).copied().unwrap_or(0);
-        let start = channel.map_or(marks.get(ALL).copied().unwrap_or(0), mark_of).min(newest);
-        let mut unread: Vec<Message> = messages[start as usize..]
-            .iter()
-            .flatten()
-            .filter(|message| channel.is_none_or(|name| message.channel == name))
-            .filter(|message| message.from != reader && message.id > mark_of(&message.channel))
-            .filter(|message| counts(messages, message))
-            .cloned()
-            .collect();
+        let marks = read_up_to.entry(reader.to_owned()).or_insert_with(|| Marks::at_first_look(messages));
+        let mut unread: Vec<Message> = marks.unread(messages, reader, channel).cloned().collect();
         let left = unread.len().saturating_sub(limit);
         unread.truncate(limit);
-        let mark = if left > 0 { unread.last().map_or(start, |message| message.id) } else { newest };
-        if marks.insert(channel.unwrap_or(ALL).to_owned(), mark) != Some(mark) {
+        let mark = unread.last().filter(|_| left > 0).map_or(newest, |message| message.id);
+        if marks.0.insert(channel.unwrap_or(ALL).to_owned(), mark) != Some(mark) {
             write_private(&self.positions, &serde_json::to_vec(read_up_to)?)?;
         }
         Ok(Unread { messages: unread, left })
+    }
+
+    async fn wait_until<T>(
+        &self,
+        is_enough: impl Fn(&T) -> bool,
+        look: impl Fn() -> T,
+        reader: &str,
+        wait: Duration,
+    ) -> T {
+        let deadline = Instant::now() + wait;
+        let mut newest = self.newest();
+        let _waiting = Waiting::begin(self, reader);
+        loop {
+            newest.borrow_and_update();
+            let seen = look();
+            if is_enough(&seen)
+                || self.is_closing()
+                || !matches!(timeout_at(deadline, newest.changed()).await, Ok(Ok(())))
+            {
+                return seen;
+            }
+        }
     }
 
     pub async fn wait_for_unread(
@@ -471,39 +502,29 @@ impl Store {
         limit: usize,
         wait: Duration,
     ) -> io::Result<Unread> {
-        let deadline = Instant::now() + wait;
-        let mut newest = self.newest();
-        let _waiting = Waiting::begin(self, reader);
-        loop {
-            newest.borrow_and_update();
-            let unread = self.take_unread(reader, channel, limit)?;
-            if !unread.messages.is_empty()
-                || self.is_closing()
-                || !matches!(timeout_at(deadline, newest.changed()).await, Ok(Ok(())))
-            {
-                return Ok(unread);
-            }
-        }
+        let is_enough =
+            |unread: &io::Result<Unread>| unread.as_ref().map_or(true, |unread| !unread.messages.is_empty());
+        self.wait_until(is_enough, || self.take_unread(reader, channel, limit), reader, wait).await
     }
 
     fn call_for(&self, reader: &str) -> Option<Message> {
         let mut inner = self.inner.lock().unwrap();
         let Inner { messages, read_up_to, woken, .. } = &mut *inner;
-        let newest = messages.len() as u64;
-        let marks = read_up_to.get(reader);
-        let mark = |name: &str| marks.and_then(|marks| marks.get(name)).copied().unwrap_or(0);
-        let start = if marks.is_some() { mark(ALL) } else { first_look(messages) };
+        let first_marks;
+        let marks = if let Some(marks) = read_up_to.get(reader) {
+            marks
+        } else {
+            first_marks = Marks::at_first_look(messages);
+            &first_marks
+        };
         let wakes = woken.entry(reader.to_owned()).or_default();
         wakes.retain(|&at| at + HOUR > now());
         let is_rested = wakes.len() < WAKES;
         let is_answer = |id: u64| {
             messages.get(id as usize - 1).and_then(Option::as_ref).is_some_and(|message| message.from == reader)
         };
-        let call = messages[start.min(newest) as usize..].iter().flatten().find(|message| {
-            message.from != reader
-                && message.id > mark(&message.channel)
-                && counts(messages, message)
-                && (message.kind == Kind::Person || is_rested)
+        let call = marks.unread(messages, reader, None).find(|message| {
+            (message.kind == Kind::Person || is_rested)
                 && (names(&message.text, reader) || message.reply_to.is_some_and(is_answer))
         })?;
         if call.kind == Kind::Agent {
@@ -513,19 +534,7 @@ impl Store {
     }
 
     pub async fn wait_for_call(&self, reader: &str, wait: Duration) -> Option<Message> {
-        let deadline = Instant::now() + wait;
-        let mut newest = self.newest();
-        let _waiting = Waiting::begin(self, reader);
-        loop {
-            newest.borrow_and_update();
-            let call = self.call_for(reader);
-            if call.is_some()
-                || self.is_closing()
-                || !matches!(timeout_at(deadline, newest.changed()).await, Ok(Ok(())))
-            {
-                return call;
-            }
-        }
+        self.wait_until(Option::is_some, || self.call_for(reader), reader, wait).await
     }
 
     pub fn message(&self, id: u64) -> Option<Message> {
