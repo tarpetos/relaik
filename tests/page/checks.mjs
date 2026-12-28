@@ -514,7 +514,7 @@ describe("page", { concurrency: 6 }, () => {
   });
 
   check("enters with token and leaves", { person: null }, async (page) => {
-    await page.until(() => document.getElementById("login").checkVisibility());
+    await page.until(() => document.getElementById("login")?.checkVisibility());
     await page.click("#token");
     await page.type("wrong");
     await page.key("Enter");
