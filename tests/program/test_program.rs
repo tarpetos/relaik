@@ -25,7 +25,7 @@ impl TestProgram {
         let home = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
         let _ = fs::remove_dir_all(&home);
         fs::create_dir_all(home.join("substitutes")).unwrap();
-        for command in ["systemctl", "journalctl", "loginctl"] {
+        for command in ["systemctl", "loginctl"] {
             symlink(SUBSTITUTE, home.join("substitutes").join(command)).unwrap();
         }
         Self { home }
