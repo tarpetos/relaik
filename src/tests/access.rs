@@ -1,5 +1,6 @@
 use super::test_relay::TestRelay;
-use axum::http::StatusCode;
+use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
+use axum::http::{HeaderValue, Request, StatusCode};
 use serde_json::json;
 
 #[tokio::test]
@@ -32,4 +33,15 @@ async fn open_page_gets_nothing_after_access_ends() {
     relay.remove_person("ann");
     agent.post("a", "second").await;
     assert_eq!(events.next().await, None);
+}
+
+#[tokio::test]
+async fn unreadable_agent_name_is_refused() {
+    let relay = TestRelay::start();
+    let request = Request::post("/mcp")
+        .header(AUTHORIZATION, format!("Bearer {}", relay.give_new_token("ann")))
+        .header("x-agent-name", HeaderValue::from_bytes(b"caf\xe9").unwrap())
+        .header(CONTENT_TYPE, "application/json");
+    let ping = json!({"jsonrpc": "2.0", "id": 1, "method": "ping"}).to_string();
+    assert_eq!(relay.respond(request.body(ping.into()).unwrap()).await.status(), StatusCode::BAD_REQUEST);
 }

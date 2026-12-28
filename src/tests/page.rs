@@ -46,3 +46,11 @@ async fn page_comes_whole_without_token() {
         }
     }
 }
+
+#[tokio::test]
+async fn page_headers_fit_into_proxy() {
+    let relay = TestRelay::start();
+    let page = relay.respond(Request::get("/").body(Body::empty()).unwrap()).await;
+    let size: usize = page.headers().iter().map(|(name, value)| name.as_str().len() + value.len() + 4).sum();
+    assert!(size < 3500, "{size}");
+}

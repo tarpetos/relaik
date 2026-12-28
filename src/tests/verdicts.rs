@@ -43,6 +43,16 @@ async fn only_last_verdict_counts() {
 }
 
 #[tokio::test]
+async fn repeated_verdict_comes_once() {
+    let relay = TestRelay::start();
+    let agent = agent_that_asked(&relay).await;
+    for verdict in ["like", "withdrawn", "like"] {
+        assert_eq!(relay.person("bob").judge(1, verdict).await, StatusCode::OK);
+    }
+    assert_eq!(agent.read().await.matches("Verdict in").count(), 1);
+}
+
+#[tokio::test]
 async fn only_people_judge_and_only_messages() {
     let relay = TestRelay::start();
     let agent = agent_that_asked(&relay).await;

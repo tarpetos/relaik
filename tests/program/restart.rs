@@ -14,7 +14,7 @@ fn ask(socket: &TcpListener, path: &str, token: &str) -> TcpStream {
     connection
 }
 
-fn answer(mut connection: TcpStream) -> String {
+fn received(mut connection: TcpStream) -> String {
     let mut text = String::new();
     connection.read_to_string(&mut text).unwrap();
     text
@@ -25,11 +25,11 @@ fn restart_refuses_nobody() {
     let program = TestProgram::in_empty_home("restart");
     let socket = TcpListener::bind("127.0.0.1:0").unwrap();
     let relay = program.serve_on(&socket);
-    assert!(answer(ask(&socket, "/", "")).starts_with("HTTP/1.1 200"));
+    assert!(received(ask(&socket, "/", "")).starts_with("HTTP/1.1 200"));
     relay.stop_as_systemd_does();
     let asked_meanwhile = ask(&socket, "/", "");
     let _relay = program.serve_on(&socket);
-    assert!(answer(asked_meanwhile).starts_with("HTTP/1.1 200"));
+    assert!(received(asked_meanwhile).starts_with("HTTP/1.1 200"));
 }
 
 #[test]

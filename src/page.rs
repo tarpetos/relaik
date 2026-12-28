@@ -11,6 +11,7 @@ use axum::routing::get;
 
 const RULES: &str = "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; \
     img-src 'self' blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const VERSION_LENGTH: usize = 12;
 const FOLDER: &str = "/page/";
 const DOCUMENT: &str = include_str!("page/index.html");
 
@@ -90,7 +91,8 @@ fn headers(name: &str, cache: &'static str) -> [(HeaderName, &'static str); 4] {
 }
 
 pub fn router<S: Clone + Send + Sync + 'static>() -> Router<S> {
-    let version = hash(FILES.iter().flat_map(|(_, content)| content.bytes()).collect::<Vec<_>>());
+    let version =
+        hash(FILES.iter().flat_map(|(_, content)| content.bytes()).collect::<Vec<_>>())[..VERSION_LENGTH].to_owned();
     let folder = format!("{FOLDER}{version}/");
     let document = Bytes::from(DOCUMENT.replace(FOLDER, &folder));
     let link_to = |(name, _): &(&str, _)| Some(format!("<{folder}{name}>; rel={}", preload_of(name)?));

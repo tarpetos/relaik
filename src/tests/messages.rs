@@ -1,4 +1,5 @@
 use super::test_relay::TestRelay;
+use serde_json::json;
 use std::time::{Duration, Instant};
 
 const SOON: Duration = Duration::from_secs(5);
@@ -43,4 +44,22 @@ async fn stop_ends_all_waiting() {
     assert_eq!((heard, read.as_str()), (None, "No new messages."));
     assert_eq!(events.text(), "retry: 500\n\n");
     assert!(began.elapsed() < SOON);
+}
+
+#[tokio::test]
+async fn wrong_answer_is_refused() {
+    let relay = TestRelay::start();
+    let agent = relay.agent("ann/one");
+    agent.post("a", "question").await;
+    assert_eq!(agent.answer(99, "a", "x").await, "There is no message #99 to answer");
+    let refused = agent.tool("post_message", json!({"channel": "a", "text": "x", "reply_to": "one"})).await;
+    assert!(refused.contains("invalid type"), "{refused}");
+    assert_eq!(agent.answer(1, "a", "x").await, "Posted as #2 in a.");
+}
+
+#[tokio::test]
+async fn null_counts_as_left_out() {
+    let relay = TestRelay::start();
+    let message = json!({"channel": "a", "text": "x", "reply_to": null, "images": null, "files": null});
+    assert_eq!(relay.agent("ann/one").tool("post_message", message).await, "Posted as #1 in a.");
 }

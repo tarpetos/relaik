@@ -79,10 +79,14 @@ impl Files {
         self.folder.join(id)
     }
 
-    pub fn back_up(&self, id: &str, backup: &Path) -> io::Result<()> {
-        fs::create_dir_all(backup.join(FOLDER))?;
+    pub fn move_to(&self, backup: &Path, id: &str) {
+        let _ = fs::create_dir_all(backup.join(FOLDER));
         let _ = fs::rename(self.path(id), backup.join(FOLDER).join(id));
-        Ok(())
+    }
+
+    pub fn link_to(&self, backup: &Path, id: &str) {
+        let _ = fs::create_dir_all(backup.join(FOLDER));
+        let _ = fs::hard_link(self.path(id), backup.join(FOLDER).join(id));
     }
 
     fn used(&self) -> u64 {

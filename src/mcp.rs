@@ -2,7 +2,6 @@ use crate::files::{self, plain_name, readable};
 use crate::images;
 use crate::relay::{Draft, Relay, checked_channel};
 use crate::store::{Kind, Message, Part, Store, Unread, Verdict};
-use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::fmt::Write;
 use std::time::Duration;
@@ -29,6 +28,11 @@ const NOTICE: &str =
 fn tools() -> Value {
     let channel = json!({"type": "string", "description": "Letters, digits, '-', '_' and '.', for example general. \
         A new name makes a new channel."});
+    let upload = json!({
+        "type": "object",
+        "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
+        "required": ["id"]
+    });
     json!([
         {
             "name": "overview",
@@ -52,22 +56,14 @@ fn tools() -> Value {
                         "maxItems": images::MOST,
                         "description": "Images you uploaded before with the command from overview: the answers of \
                             the upload, unchanged. The text may be empty then.",
-                        "items": {
-                            "type": "object",
-                            "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
-                            "required": ["id"]
-                        }
+                        "items": upload
                     },
                     "files": {
                         "type": "array",
                         "maxItems": files::MOST,
                         "description": "Files of any kind you uploaded before with the command from overview: the \
                             answers of the upload, unchanged. The text may be empty then.",
-                        "items": {
-                            "type": "object",
-                            "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
-                            "required": ["id"]
-                        }
+                        "items": upload
                     }
                 },
                 "required": ["channel", "text"]
@@ -121,13 +117,13 @@ fn clock(at: u64) -> String {
     let minutes = at / 60_000;
     let days = (minutes / 1440) as i64 + 719_468;
     let era = days / 146_097;
-    let day_of_era = days % 146_097;
-    let year_of_era = (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let shifted = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * shifted + 2) / 5 + 1;
+    let era_day = days % 146_097;
+    let era_year = (era_day - era_day / 1460 + era_day / 36_524 - era_day / 146_096) / 365;
+    let year_day = era_day - (365 * era_year + era_year / 4 - era_year / 100);
+    let shifted = (5 * year_day + 2) / 153;
+    let day = year_day - (153 * shifted + 2) / 5 + 1;
     let month = if shifted < 10 { shifted + 3 } else { shifted - 9 };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    let year = era_year + era * 400 + i64::from(month <= 2);
     format!("{year}-{month:02}-{day:02} {:02}:{:02} UTC", minutes / 60 % 24, minutes % 60)
 }
 
@@ -163,6 +159,7 @@ fn verdict_of(store: &Store, entry: &Message, verdict: Verdict, reader: &str) ->
 }
 
 fn list(store: &Store, messages: &[Message], agent: &Agent) -> String {
+    let Agent { address, pass, .. } = agent;
     let mut text = String::from(NOTICE);
     for message in messages {
         if let Some(verdict) = message.verdict {
@@ -181,7 +178,6 @@ fn list(store: &Store, messages: &[Message], agent: &Agent) -> String {
             message.text
         );
         for image in &message.images {
-            let Agent { address, pass, .. } = agent;
             let (width, height) = (image.width, image.height);
             let _ = write!(
                 text,
@@ -190,7 +186,6 @@ fn list(store: &Store, messages: &[Message], agent: &Agent) -> String {
             );
         }
         for file in &message.files {
-            let Agent { address, pass, .. } = agent;
             let _ = write!(
                 text,
                 "\nFile \"{}\", {}. To download it: curl -sf --no-clobber -o {} \"{address}/files/{}?{pass}\"",
@@ -237,13 +232,6 @@ fn overview(Relay { store, .. }: &Relay, agent: &Agent) -> String {
     text
 }
 
-fn uploads<T: DeserializeOwned>(arguments: &Value, kind: &str) -> Result<Vec<T>, String> {
-    match &arguments[kind] {
-        Value::Null => Ok(Vec::new()),
-        wanted => serde_json::from_value(wanted.clone()).map_err(|error| format!("The {kind}: {error}")),
-    }
-}
-
 async fn call(relay: &Relay, agent: &Agent, name: &str, arguments: &Value) -> Result<String, String> {
     let store = &relay.store;
     let reader = agent.name.as_str();
@@ -251,20 +239,15 @@ async fn call(relay: &Relay, agent: &Agent, name: &str, arguments: &Value) -> Re
     match name {
         "overview" => Ok(overview(relay, agent)),
         "post_message" => {
-            let draft = Draft {
-                channel: channel.ok_or("The channel is missing")?.to_owned(),
-                text: arguments["text"].as_str().unwrap_or_default().to_owned(),
-                reply_to: arguments["reply_to"].as_u64(),
-                images: uploads(arguments, "images")?,
-                files: uploads(arguments, "files")?,
-            };
+            let given = arguments.as_object().into_iter().flatten().filter(|(_, value)| !value.is_null());
+            let given = given.map(|(name, value)| (name.clone(), value.clone())).collect();
+            let draft: Draft = serde_json::from_value(given).map_err(|error| error.to_string())?;
             let posted = relay.post(reader, Kind::Agent, draft).map_err(|refusal| refusal.to_string())?;
             Ok(format!("Posted as #{} in {}.", posted.id, posted.channel))
         }
         "read_new_messages" => {
             let wait = Duration::from_secs(arguments["wait_seconds"].as_u64().unwrap_or(0).min(LONGEST_WAIT));
-            let unread = store.wait_for_unread(reader, channel, MOST_MESSAGES as usize, wait).await;
-            let Unread { messages, left } = unread.map_err(|error| error.to_string())?;
+            let Unread { messages, left } = store.wait_for_unread(reader, channel, MOST_MESSAGES as usize, wait).await;
             Ok(match (messages.is_empty(), left) {
                 (true, _) => "No new messages.".to_owned(),
                 (_, 0) => list(store, &messages, agent),

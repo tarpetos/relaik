@@ -48,3 +48,17 @@ async fn deleted_channel_leaves_only_backup() {
     assert!(fs::read_to_string(backup.join("messages.jsonl")).unwrap().contains("secret"));
     assert_eq!(fs::read(backup.join(image)).unwrap(), PICTURE);
 }
+
+#[tokio::test]
+async fn backup_holds_image_that_other_channel_shows() {
+    let relay = TestRelay::start();
+    let person = relay.person("ann");
+    let image = person.send("POST", "/images?name=x.png", PICTURE).await.json();
+    let path = format!("/images/{}", image["id"].as_str().unwrap());
+    for channel in ["old", "new"] {
+        post(&person, channel, "", json!([image])).await;
+    }
+    assert_eq!(person.delete_channel("old").await, StatusCode::OK);
+    assert_eq!(person.get(&path).await.status, StatusCode::OK);
+    assert!(relay.folder.only_backup().join(image["id"].as_str().unwrap()).exists());
+}

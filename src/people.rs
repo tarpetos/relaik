@@ -6,6 +6,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 pub const NAME_LENGTH: usize = 32;
+pub const NAME_RULE: &str = "1 to 32 letters, digits, '-', '_' or '.'";
 
 pub fn is_name(text: &str) -> bool {
     text.contains(|letter| letter != '.')
@@ -64,7 +65,7 @@ impl People {
         Some(hash(format!("{kept} listens as {agent}"))[..ID_LENGTH].to_owned())
     }
 
-    pub fn owner_of(&self, token: &str) -> Option<String> {
+    pub fn person_of(&self, token: &str) -> Option<String> {
         let wanted = hash(token);
         read(&self.file).ok()?.0.into_iter().find(|(_, kept)| *kept == wanted).map(|(name, _)| name)
     }

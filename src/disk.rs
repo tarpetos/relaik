@@ -28,7 +28,7 @@ pub fn short_name(name: &str, otherwise: &str) -> String {
 }
 
 pub struct Usage {
-    pub files: usize,
+    pub count: usize,
     pub bytes: u64,
 }
 
@@ -37,7 +37,7 @@ pub fn usage_of(folder: &Path, place_in_backup: &str) -> Usage {
     let backups = entries(&folder.with_file_name(BACKUPS)).map(|backup| backup.path().join(place_in_backup));
     let all = iter::once(folder.to_owned()).chain(backups).flat_map(|folder| entries(&folder));
     let sizes = all.filter_map(|file| file.metadata().ok()).filter(Metadata::is_file).map(|file| file.len());
-    sizes.fold(Usage { files: 0, bytes: 0 }, |sum, size| Usage { files: sum.files + 1, bytes: sum.bytes + size })
+    sizes.fold(Usage { count: 0, bytes: 0 }, |sum, size| Usage { count: sum.count + 1, bytes: sum.bytes + size })
 }
 
 pub fn create_private(file: &Path) -> io::Result<File> {

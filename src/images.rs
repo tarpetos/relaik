@@ -9,7 +9,7 @@ pub const TYPES: [(&str, &str); 4] =
     [("png", "image/png"), ("jpg", "image/jpeg"), ("webp", "image/webp"), ("gif", "image/gif")];
 const MOST_PIXELS: u64 = 100_000_000;
 const LARGEST_FOLDER: u64 = 1024 * 1024 * 1024;
-const MOST_FILES: usize = 20_000;
+const MOST_STORED: usize = 20_000;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Image {
@@ -84,8 +84,8 @@ fn measure(bytes: &[u8]) -> Option<(&'static str, u32, u32)> {
 
 fn type_of(id: &str) -> Option<&'static str> {
     let (name, ending) = id.split_once('.')?;
-    let (_, kind) = TYPES.into_iter().find(|(known, _)| *known == ending)?;
-    is_id(name).then_some(kind)
+    let (_, media_type) = TYPES.into_iter().find(|(known, _)| *known == ending)?;
+    is_id(name).then_some(media_type)
 }
 
 impl Images {
@@ -97,13 +97,17 @@ impl Images {
         self.folder.join(id)
     }
 
-    pub fn back_up(&self, id: &str, backup: &Path) {
+    pub fn move_to(&self, backup: &Path, id: &str) {
         let _ = fs::rename(self.path(id), backup.join(id));
+    }
+
+    pub fn link_to(&self, backup: &Path, id: &str) {
+        let _ = fs::hard_link(self.path(id), backup.join(id));
     }
 
     fn has_room(&self, bytes: usize) -> bool {
         let used = usage_of(&self.folder, "");
-        used.files < MOST_FILES && used.bytes + bytes as u64 <= LARGEST_FOLDER
+        used.count < MOST_STORED && used.bytes + bytes as u64 <= LARGEST_FOLDER
     }
 
     pub fn save(&self, name: &str, bytes: &[u8]) -> Result<Image, String> {
@@ -121,8 +125,8 @@ impl Images {
     }
 
     pub fn load(&self, id: &str) -> Option<(&'static str, Vec<u8>)> {
-        let kind = type_of(id)?;
-        Some((kind, fs::read(self.path(id)).ok()?))
+        let media_type = type_of(id)?;
+        Some((media_type, fs::read(self.path(id)).ok()?))
     }
 
     pub fn check(&self, wanted: Vec<Image>) -> Result<Vec<Image>, String> {

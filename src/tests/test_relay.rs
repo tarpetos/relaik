@@ -53,6 +53,7 @@ impl TestRelay {
     }
 
     pub fn start_again(self) -> Self {
+        drop((self.router, self.relay));
         Self::start_in(self.folder, self.tokens)
     }
 
@@ -130,8 +131,8 @@ impl TestAgent<'_> {
     }
 
     pub async fn tool(&self, name: &str, arguments: Value) -> String {
-        let params = json!({"name": name, "arguments": arguments});
-        let request = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params});
+        let parameters = json!({"name": name, "arguments": arguments});
+        let request = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": parameters});
         self.call(request).await.json()["result"]["content"][0]["text"].as_str().unwrap().to_owned()
     }
 

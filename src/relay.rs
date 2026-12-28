@@ -1,6 +1,6 @@
 use crate::files::{Files, StoredFile};
 use crate::images::{Image, Images};
-use crate::people::{People, is_name};
+use crate::people::{NAME_RULE, People, is_name};
 use crate::store::{Extras, Kind, Message, Store};
 use serde::Deserialize;
 use std::fmt::{self, Display, Formatter};
@@ -17,12 +17,13 @@ pub struct Relay {
     pub people: People,
     pub images: Images,
     pub files: Files,
-    removal: Mutex<()>,
+    deletion: Mutex<()>,
 }
 
 #[derive(Deserialize)]
 pub struct Draft {
     pub channel: String,
+    #[serde(default)]
     pub text: String,
     pub reply_to: Option<u64>,
     #[serde(default)]
@@ -53,7 +54,7 @@ impl Display for Refusal {
 
 pub fn checked_channel(name: &str) -> Result<&str, String> {
     let name = name.trim_start_matches('#');
-    if is_name(name) { Ok(name) } else { Err("A channel has 1 to 32 letters, digits, '-', '_' or '.'".into()) }
+    if is_name(name) { Ok(name) } else { Err(format!("A channel has {NAME_RULE}")) }
 }
 
 fn checked_text<'a>(text: &'a str, extras: &Extras) -> Result<&'a str, String> {
@@ -71,7 +72,7 @@ impl Relay {
             people: People::open(folder),
             images: Images::open(folder),
             files: Files::open(folder),
-            removal: Mutex::new(()),
+            deletion: Mutex::new(()),
         })
     }
 
@@ -79,16 +80,19 @@ impl Relay {
         let channel = checked_channel(&draft.channel)?;
         let extras = Extras { images: self.images.check(draft.images)?, files: self.files.check(draft.files)? };
         let text = checked_text(&draft.text, &extras)?;
+        if let Some(id) = draft.reply_to.filter(|&id| self.store.message(id).is_none()) {
+            return Err(format!("There is no message #{id} to answer").into());
+        }
         self.store.post(from, kind, channel, text, draft.reply_to, extras).map_err(Refusal::Broken)
     }
 
-    pub async fn remove_channel(self: Arc<Self>, channel: String, by: String) -> io::Result<bool> {
-        let removal = spawn(async move {
-            let _alone = self.removal.lock().await;
+    pub async fn delete_channel(self: Arc<Self>, channel: String, by: String) -> io::Result<bool> {
+        let deletion = spawn(async move {
+            let _alone = self.deletion.lock().await;
             let relay = self.clone();
             let Some(split) = spawn_blocking(move || relay.store.split(&channel)).await?? else { return Ok(false) };
-            self.store.remove(split, &by, &self.images, &self.files).map(|()| true)
+            self.store.delete(split, &by, &self.images, &self.files).map(|()| true)
         });
-        removal.await?
+        deletion.await?
     }
 }
