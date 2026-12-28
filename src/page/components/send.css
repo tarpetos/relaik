@@ -1,0 +1,81 @@
+:host {
+  position: absolute;
+  z-index: 3;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 0 24px 18px;
+  pointer-events: none;
+}
+
+.gutter { overflow: hidden; scrollbar-gutter: stable; }
+
+.box {
+  min-inline-size: 0;
+  pointer-events: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  box-shadow: var(--shadow);
+}
+
+.row { display: flex; align-items: end; gap: 4px; padding: 7px; }
+.row .tool { inline-size: 38px; block-size: 38px; border-radius: 50%; }
+
+#send {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 38px;
+  block-size: 38px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+#send .icon { inline-size: 16px; block-size: 16px; }
+#pending { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 16px 6px; }
+#pending li { position: relative; }
+
+#pending img {
+  display: block;
+  block-size: 72px;
+  inline-size: auto;
+  max-inline-size: 150px;
+  min-inline-size: 48px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-inline-size: 0;
+  max-inline-size: 260px;
+  block-size: 72px;
+  padding: 0 14px 0 11px;
+  border-radius: 12px;
+  background: linear-gradient(to right, var(--tint) var(--sent, 0%), var(--well) var(--sent, 0%));
+}
+
+.file > .icon { inline-size: 20px; block-size: 20px; color: var(--soft); }
+
+#pending button {
+  position: absolute;
+  inset-block-start: -8px;
+  inset-inline-end: -8px;
+  inline-size: 24px;
+  block-size: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--back);
+}
+
+#pending button .icon { inline-size: 13px; block-size: 13px; stroke-width: 2.4; }
+
+@media (width <= 720px) {
+  :host { padding: 0 8px 8px; }
+  .gutter { display: none; }
+}

@@ -1,29 +1,24 @@
+use crate::disk::{ID_LENGTH, hash, hex, write_private};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Write};
-use std::os::unix::fs::OpenOptionsExt;
+use std::fs::{self, File};
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-const NAME_LENGTH: usize = 32;
+pub const NAME_LENGTH: usize = 32;
+pub const NAME_RULE: &str = "1 to 32 letters, digits, '-', '_' or '.'";
 
 pub fn is_name(text: &str) -> bool {
-    text.contains(|c| c != '.')
+    text.contains(|letter| letter != '.')
         && text.len() <= NAME_LENGTH
-        && text.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+        && text.chars().all(|letter| letter.is_ascii_alphanumeric() || "-_.".contains(letter))
 }
 
-/// Everybody who may enter: the name of a person and the hash of their token.
 #[derive(Default, Serialize, Deserialize)]
 struct Register(BTreeMap<String, String>);
 
 pub struct People {
     file: PathBuf,
-}
-
-pub fn hash(token: impl AsRef<[u8]>) -> String {
-    Sha256::digest(token).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn read(file: &Path) -> io::Result<Register> {
@@ -32,15 +27,6 @@ fn read(file: &Path) -> io::Result<Register> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Register::default()),
         Err(error) => Err(error),
     }
-}
-
-/// Writes a file that only its owner may read, and replaces the old one in one step.
-pub fn write_private(file: &Path, bytes: &[u8]) -> io::Result<()> {
-    let unfinished = file.with_extension("unfinished");
-    let mut output = OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&unfinished)?;
-    output.write_all(bytes)?;
-    output.sync_data()?;
-    fs::rename(unfinished, file)
 }
 
 impl People {
@@ -57,7 +43,7 @@ impl People {
     pub fn add(&self, name: &str) -> io::Result<String> {
         let mut bytes = [0u8; 24];
         File::open("/dev/urandom")?.read_exact(&mut bytes)?;
-        let token: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+        let token = hex(bytes);
         self.change(|register| {
             register.0.insert(name.to_owned(), hash(&token));
         })?;
@@ -74,14 +60,12 @@ impl People {
         Ok(read(&self.file)?.0.into_keys().collect())
     }
 
-    /// The key of one agent's listener. It allows waiting and exchanging images, and ends with the person's token.
     pub fn listener_key(&self, person: &str, agent: &str) -> Option<String> {
         let kept = read(&self.file).ok()?.0.remove(person)?;
-        Some(hash(format!("{kept} listens as {agent}"))[..32].to_owned())
+        Some(hash(format!("{kept} listens as {agent}"))[..ID_LENGTH].to_owned())
     }
 
-    /// Reads the small file every time, so a new or removed person counts at once.
-    pub fn owner_of(&self, token: &str) -> Option<String> {
+    pub fn person_of(&self, token: &str) -> Option<String> {
         let wanted = hash(token);
         read(&self.file).ok()?.0.into_iter().find(|(_, kept)| *kept == wanted).map(|(name, _)| name)
     }

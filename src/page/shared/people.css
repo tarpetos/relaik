@@ -1,0 +1,24 @@
+.face {
+  --size: 24px;
+  inline-size: var(--size);
+  block-size: var(--size);
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: calc(var(--size) * .46);
+  line-height: 1;
+  font-weight: 600;
+  background: var(--person, var(--soft));
+  color: var(--on-person);
+}
+
+.face.bot {
+  border-radius: 30%;
+  background: var(--card);
+  color: var(--person);
+  border: 1.5px solid color-mix(in oklab, var(--person), transparent 45%);
+}
+
+.face .icon { inline-size: 66%; block-size: 66%; }
+.who { font-weight: 600; overflow-wrap: anywhere; }

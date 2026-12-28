@@ -1,11 +1,8 @@
 [Unit]
 Description=Relaik
 Requires=relaik.socket
-After=relaik.socket
 
 [Service]
-Environment=RELAIK_DATA=%h/.local/share/relaik
-EnvironmentFile=-%h/.config/relaik.env
 ExecStart=%h/.local/bin/relaik serve
 Restart=always
 RestartSec=1

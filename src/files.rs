@@ -1,18 +1,16 @@
-//! Files of any kind in messages. They go to the disk and back in pieces, so a large one needs no memory.
-
-use crate::images::{is_hash, short_name, size_of};
+use crate::disk::{ID_LENGTH, create_private, hex, is_id, short_name, usage_of};
 use futures_util::{Stream, StreamExt, stream};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::io::{self, Read, Write};
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use tokio::task::spawn_blocking;
 
 pub const LARGEST: u64 = 512 << 20;
 pub const MOST: usize = 10;
-pub const FOLDER: &str = "files";
+const FOLDER: &str = "files";
 const LARGEST_FOLDER: u64 = 10 << 30;
 const PIECE: usize = 256 << 10;
 const CHECK_EVERY: u64 = 64 << 20;
@@ -20,7 +18,7 @@ const UNFINISHED: &str = "unfinished-";
 const NO_ROOM: &str = "The relay has no room for more files";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Attachment {
+pub struct StoredFile {
     pub id: String,
     #[serde(default)]
     pub name: String,
@@ -34,7 +32,6 @@ pub struct Files {
     largest: u64,
 }
 
-/// An upload that is not whole yet. It disappears when the sender gives up.
 struct Unfinished(PathBuf);
 
 impl Drop for Unfinished {
@@ -43,18 +40,15 @@ impl Drop for Unfinished {
     }
 }
 
-fn is_id(id: &str) -> bool {
-    id.len() == 32 && is_hash(id)
-}
-
 fn broken(error: impl ToString) -> String {
     error.to_string()
 }
 
-/// A name that is safe in a command and as a file: letters, digits, '-', '_' and '.', and no hidden file.
 pub fn plain_name(name: &str) -> String {
-    let safe: String =
-        name.chars().map(|c| if c.is_ascii_alphanumeric() || "-_.".contains(c) { c } else { '_' }).collect();
+    let safe: String = name
+        .chars()
+        .map(|letter| if letter.is_ascii_alphanumeric() || "-_.".contains(letter) { letter } else { '_' })
+        .collect();
     let safe = safe.trim_start_matches(['.', '-']);
     if safe.is_empty() { "file".to_owned() } else { safe.to_owned() }
 }
@@ -81,21 +75,28 @@ impl Files {
         Self { folder, uploads: AtomicU64::new(0), largest }
     }
 
-    pub fn path(&self, id: &str) -> PathBuf {
+    fn path(&self, id: &str) -> PathBuf {
         self.folder.join(id)
     }
 
-    /// How much is stored, with unfinished uploads and the backups of removed channels.
+    pub fn move_to(&self, backup: &Path, id: &str) {
+        let _ = fs::create_dir_all(backup.join(FOLDER));
+        let _ = fs::rename(self.path(id), backup.join(FOLDER).join(id));
+    }
+
+    pub fn link_to(&self, backup: &Path, id: &str) {
+        let _ = fs::create_dir_all(backup.join(FOLDER));
+        let _ = fs::hard_link(self.path(id), backup.join(FOLDER).join(id));
+    }
+
     fn used(&self) -> u64 {
-        let backups = fs::read_dir(self.folder.with_file_name("removed")).into_iter().flatten().flatten();
-        size_of(&self.folder) + backups.map(|backup| size_of(&backup.path().join(FOLDER))).sum::<u64>()
+        usage_of(&self.folder, FOLDER).bytes
     }
 
     fn too_large(&self) -> String {
         format!("A file has at most {}", readable(self.largest))
     }
 
-    /// Whether a file of this size may come. Asked before the first byte, so nobody sends for nothing.
     pub fn check_size(&self, size: u64) -> Result<(), String> {
         if size > self.largest {
             return Err(self.too_large());
@@ -107,13 +108,11 @@ impl Files {
         &self,
         name: &str,
         pieces: impl Stream<Item = Result<B, E>>,
-    ) -> Result<Attachment, String> {
+    ) -> Result<StoredFile, String> {
         fs::create_dir_all(&self.folder).map_err(broken)?;
         let number = self.uploads.fetch_add(1, Ordering::Relaxed);
         let unfinished = Unfinished(self.path(&format!("{UNFINISHED}{number}")));
-        let mut options = OpenOptions::new();
-        let mut file =
-            options.write(true).create(true).truncate(true).mode(0o600).open(&unfinished.0).map_err(broken)?;
+        let mut file = create_private(&unfinished.0).map_err(broken)?;
         let (mut sum, mut size, mut checked) = (Sha256::new(), 0, 0);
         let mut pieces = std::pin::pin!(pieces);
         while let Some(piece) = pieces.next().await {
@@ -135,13 +134,12 @@ impl Files {
         if size == 0 {
             return Err("The file is empty".into());
         }
-        file.sync_data().map_err(broken)?;
-        let id: String = sum.finalize().iter().take(16).map(|byte| format!("{byte:02x}")).collect();
+        spawn_blocking(move || file.sync_data()).await.map_err(broken)?.map_err(broken)?;
+        let id = hex(sum.finalize())[..ID_LENGTH].to_owned();
         fs::rename(&unfinished.0, self.path(&id)).map_err(broken)?;
-        Ok(Attachment { id, name: short_name(name, "file"), size })
+        Ok(StoredFile { id, name: short_name(name, "file"), size })
     }
 
-    /// The size of a file and its content in pieces.
     pub fn load(&self, id: &str) -> Option<(u64, impl Stream<Item = io::Result<Vec<u8>>> + use<>)> {
         let file = is_id(id).then(|| File::open(self.path(id)).ok()).flatten()?;
         let size = file.metadata().ok()?.len();
@@ -160,39 +158,17 @@ impl Files {
         Some((size, pieces))
     }
 
-    /// Takes only the number and name from the sender, and the size from the disk.
-    pub fn check(&self, wanted: Vec<Attachment>) -> Result<Vec<Attachment>, String> {
+    pub fn check(&self, wanted: Vec<StoredFile>) -> Result<Vec<StoredFile>, String> {
         if wanted.len() > MOST {
             return Err(format!("A message has at most {MOST} files"));
         }
-        let known = |file: Attachment| {
+        let known = |file: StoredFile| {
             let size = is_id(&file.id).then(|| fs::metadata(self.path(&file.id)).ok()).flatten()?.len();
-            Some(Attachment { name: short_name(&file.name, "file"), size, ..file })
+            Some(StoredFile { name: short_name(&file.name, "file"), size, ..file })
         };
         wanted.into_iter().map(|file| known(file).ok_or("A file is not known, upload it first".into())).collect()
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{plain_name, readable};
-
-    #[test]
-    fn names_are_safe_in_a_command() {
-        for (name, plain) in [
-            ("UnityPlayer.dll", "UnityPlayer.dll"),
-            ("a b\"$(id)`.txt", "a_b___id__.txt"),
-            (".bashrc", "bashrc"),
-            ("--output", "output"),
-            ("світ.db", "____.db"),
-            ("..", "file"),
-        ] {
-            assert_eq!(plain_name(name), plain);
-        }
-    }
-
-    #[test]
-    fn sizes_are_readable() {
-        assert_eq!([12, 2048, 34_446_256].map(readable), ["12 bytes", "2 KB", "32.9 MB"]);
-    }
-}
+mod tests;

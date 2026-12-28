@@ -1,0 +1,15 @@
+.named { min-inline-size: 0; display: grid; line-height: 1.35; }
+
+.named b {
+  font-weight: 600;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.named small {
+  color: var(--soft);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}

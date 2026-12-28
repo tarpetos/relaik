@@ -1,0 +1,15 @@
+#link {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  color: var(--bad);
+  white-space: nowrap;
+}
+
+#link:empty { display: none; }
+
+@media (width <= 720px) {
+  #link { font-size: 0; margin-inline-end: 6px; }
+}

@@ -1,0 +1,104 @@
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#e8edf0, #13191c);
+  --panel: light-dark(#d2dee4, #080b0d);
+  --card: light-dark(#ffffff, #1e272b);
+  --well: light-dark(#f1f4f6, #161d20);
+  --own: light-dark(#cfdee6, #2b3f49);
+  --own-well: light-dark(#dfe9ee, #22323a);
+  --line: light-dark(#d5dee3, #2f3c42);
+  --edge: light-dark(#7a8b94, #6f818a);
+  --text: light-dark(#1c282e, #e3eaed);
+  --soft: light-dark(#4e5e66, #9dadb5);
+  --accent: light-dark(#22677f, #7fc1d8);
+  --mark: light-dark(#1d5c72, #8ccbe0);
+  --tint: light-dark(#dbe8ee, #2a424d);
+  --fill: light-dark(#22677f, #2b7690);
+  --on-fill: #ffffff;
+  --thumb: light-dark(#a9b8c0, #3f4e55);
+  --step: light-dark(#22677f2e, #9dadb524);
+  --waits: light-dark(#2c7048, #7cc796);
+  --bad: light-dark(#b3261e, #ff9b93);
+  --on-person: light-dark(#ffffff, #141417);
+  --p1: light-dark(#7a63b8, #a897da);
+  --p2: light-dark(#b8564f, #dd938d);
+  --p3: light-dark(#2f7f86, #7cc0c5);
+  --p4: light-dark(#a8558a, #d798c0);
+  --p5: light-dark(#3f6fb5, #8db2e6);
+  --p6: light-dark(#4c8a5f, #8cc79c);
+  --sans: "Inter", "Adwaita Sans", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --shadow: 0 8px 28px light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .5));
+  --notch-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='31' height='31'%3E%3Cpath transform='translate(2 2)' d='M-9 -9H25.22V0A6 6 0 0 0 19.59 3.93A23 23 0 0 1 4.34 18.11A6 6 0 0 0 0 23.87H-9z'/%3E%3C/svg%3E");
+  --notch-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='31' height='31'%3E%3Cpath transform='matrix(-1 0 0 1 29 2)' d='M-9 -9H25.22V0A6 6 0 0 0 19.59 3.93A23 23 0 0 1 4.34 18.11A6 6 0 0 0 0 23.87H-9z'/%3E%3C/svg%3E");
+  --notch-card: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='41' height='41'%3E%3Cpath transform='translate(2 2)' d='M-9 -9H37.69V0A6 6 0 0 0 32 7.92A19 19 0 0 1 7.92 32A6 6 0 0 0 0 37.69H-9z'/%3E%3C/svg%3E");
+  --notch-edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='60'%3E%3Cpath d='M39 5.73H30A6 6 0 0 1 25.44 11.56A19 19 0 0 0 25.44 48.44A6 6 0 0 1 30 54.27H39z'/%3E%3C/svg%3E");
+  --ring: none;
+}
+
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+.by-keyboard { --ring: 2px solid var(--accent); }
+
+html, body { block-size: 100%; }
+
+body {
+  margin: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  block-size: 100dvh;
+  font: 15.5px/1.6 var(--sans);
+  background: var(--back);
+  color: var(--text);
+}
+
+#inside {
+  flex: 1 1 0;
+  min-block-size: 0;
+  display: flex;
+}
+
+main {
+  flex: 1 1 0;
+  isolation: isolate;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  min-inline-size: 0;
+  min-block-size: 0;
+  position: relative;
+}
+
+header {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-block-size: 57px;
+  padding: 0 16px 0 26px;
+}
+
+.stage { position: relative; min-block-size: 0; }
+
+#drop {
+  position: absolute;
+  inset: 10px;
+  z-index: 5;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  border: 2px dashed var(--accent);
+  border-radius: 24px;
+  background: color-mix(in oklab, var(--back), transparent 8%);
+  font-size: 17px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+#drop .icon { inline-size: 34px; block-size: 34px; color: var(--accent); }
+
+@media (width <= 720px) {
+  header { padding: 0 8px; min-block-size: 52px; }
+}

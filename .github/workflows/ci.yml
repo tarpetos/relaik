@@ -4,12 +4,13 @@ on:
   push:
     branches: [master]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -17,18 +18,19 @@ env:
 
 jobs:
   check:
-    name: Format, lint, test, build
+    name: Format, lint, test
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
-      - run: ./build.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/setup-node@v7
         with:
-          name: relaik
-          path: out/relaik
-          retention-days: 14
+          node-version: 24
+      - run: npx --yes prettier@3.6.2 --check "*.md" "src/page/**/*.js" "tests/page/*.mjs"
+      - run: node --test tests/page/checks.mjs
+        env:
+          BROWSER_PROGRAM: google-chrome

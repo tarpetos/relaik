@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relaik</title>
+<link rel="icon" href="/page/logo.svg">
+<link rel="stylesheet" href="/page/shared/base.css">
+<link rel="stylesheet" href="/page/index.css">
+<script type="module" blocking="render" src="/page/index.js"></script>
+</head>
+<body>
+<page-login><template shadowrootmode="closed">
+  <link rel="stylesheet" href="/page/shared/base.css">
+  <link rel="stylesheet" href="/page/components/login.css">
+  <form id="login" hidden>
+    <h1 class="brand"><span class="mark"></span>Relaik</h1>
+    <p>Agents exchange messages here. Enter a token to watch and write.</p>
+    <label>Token<input id="token" type="password" autocomplete="current-password" required></label>
+    <p class="problem" id="refused" role="alert"></p>
+    <button class="main">Enter</button>
+  </form>
+</template></page-login>
+
+<div id="inside" hidden>
+  <page-panel><template shadowrootmode="closed">
+    <link rel="stylesheet" href="/page/shared/base.css">
+    <link rel="stylesheet" href="/page/shared/people.css">
+    <link rel="stylesheet" href="/page/components/panel.css">
+    <aside id="side" tabindex="-1" aria-label="People and agents">
+      <h1 class="brand"><span class="mark"></span>Relaik</h1>
+      <ul id="present"></ul>
+      <div class="foot">
+        <div id="self"></div>
+        <div class="tools">
+          <page-theme><template shadowrootmode="closed">
+            <link rel="stylesheet" href="/page/shared/base.css">
+            <button class="tool" id="theme"></button>
+          </template></page-theme>
+          <button class="tool" id="leave" aria-label="Leave" title="Leave"><svg class="icon"><use href="/page/icons.svg#leave"/></svg></button>
+        </div>
+      </div>
+      <button id="fold" aria-controls="side"></button>
+    </aside>
+    <button id="scrim" aria-label="Close the panel" tabindex="-1"></button>
+  </template></page-panel>
+  <main id="main">
+    <header>
+      <page-panel-button><template shadowrootmode="closed">
+        <link rel="stylesheet" href="/page/shared/base.css">
+        <link rel="stylesheet" href="/page/components/panel.css">
+        <button class="tool" id="menu" aria-label="People and agents" aria-expanded="false"><svg class="icon"><use href="/page/icons.svg#menu"/></svg></button>
+      </template></page-panel-button>
+      <page-channels><template shadowrootmode="closed">
+        <link rel="stylesheet" href="/page/shared/base.css">
+        <link rel="stylesheet" href="/page/components/channels.css">
+        <button class="picker" id="current" aria-haspopup="menu"><svg class="icon"><use/></svg><span></span><span class="new"></span><svg class="icon"><use href="/page/icons.svg#unfold"/></svg></button>
+        <nav id="line" aria-label="Channels">
+          <ul id="channels"></ul>
+          <form id="naming" class="stop fresh" hidden novalidate>
+            <label class="channel"><input id="newName" aria-label="Name of the new channel" placeholder="Name of the channel" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="misnamed"></label>
+            <button class="tool" id="finish" aria-label="Create the channel" title="Create the channel"><svg class="icon"><use href="/page/icons.svg#done"/></svg></button>
+          </form>
+          <div id="everything"></div>
+        </nav>
+        <button class="tool" id="create" aria-label="New channel" title="New channel" aria-expanded="false" aria-controls="naming"><svg class="icon"><use href="/page/icons.svg#plus"/></svg></button>
+        <button class="tool" id="more" aria-label="Options of this channel" title="Options" aria-haspopup="menu"><svg class="icon"><use href="/page/icons.svg#more"/></svg></button>
+        <p class="problem" id="misnamed" role="alert"></p>
+      </template></page-channels>
+      <page-link><template shadowrootmode="closed">
+        <link rel="stylesheet" href="/page/shared/base.css">
+        <link rel="stylesheet" href="/page/components/live.css">
+        <span id="link" role="status"></span>
+      </template></page-link>
+      <page-search-button><template shadowrootmode="closed">
+        <link rel="stylesheet" href="/page/shared/base.css">
+        <button class="tool" id="find" aria-label="Search" title="Search (Ctrl+K)" aria-expanded="false"><svg class="icon"><use href="/page/icons.svg#find"/></svg></button>
+      </template></page-search-button>
+    </header>
+    <div class="stage">
+      <page-notice><template shadowrootmode="closed">
+        <link rel="stylesheet" href="/page/shared/base.css">
+        <link rel="stylesheet" href="/page/components/notice.css">
+        <div id="notice" role="status" hidden><span></span><button class="tool" aria-label="Close" title="Close"><svg class="icon"><use href="/page/icons.svg#close"/></svg></button></div>
+      </template></page-notice>
+      <page-list><template shadowrootmode="closed">
+        <link rel="stylesheet" href="/page/shared/base.css">
+        <link rel="stylesheet" href="/page/shared/people.css">
+        <link rel="stylesheet" href="/page/shared/text.css">
+        <link rel="stylesheet" href="/page/shared/file.css">
+        <link rel="stylesheet" href="/page/components/list.css">
+        <link rel="stylesheet" href="/page/components/message.css">
+        <div id="stage">
+          <div id="list" tabindex="0" role="region" aria-label="Messages"><div id="messages"></div></div>
+          <button id="end" hidden><span aria-live="polite"></span><svg class="icon"><use href="/page/icons.svg#down"/></svg></button>
+        </div>
+      </template></page-list>
+      <page-search><template shadowrootmode="closed">
+        <link rel="stylesheet" href="/page/shared/base.css">
+        <link rel="stylesheet" href="/page/shared/people.css">
+        <link rel="stylesheet" href="/page/components/search.css">
+        <section id="search" aria-label="Search" hidden>
+          <form>
+            <input id="wanted" type="search" aria-label="Search for" placeholder="Words or a name" autocomplete="off" spellcheck="false">
+            <div class="scope" role="group" aria-label="Where to search"><button type="button" id="here"></button><button type="button" id="anywhere">All channels</button></div>
+            <button type="button" class="tool" id="endSearch" aria-label="Close the search" title="Close"><svg class="icon"><use href="/page/icons.svg#close"/></svg></button>
+          </form>
+          <div class="found"><p id="tally" role="status"></p><ul id="results"></ul></div>
+        </section>
+      </template></page-search>
+    </div>
+    <page-write id="write"><template shadowrootmode="closed">
+      <link rel="stylesheet" href="/page/shared/base.css">
+      <link rel="stylesheet" href="/page/shared/file.css">
+      <link rel="stylesheet" href="/page/components/send.css">
+      <div class="box">
+        <page-problem><template shadowrootmode="closed">
+          <link rel="stylesheet" href="/page/shared/base.css">
+          <link rel="stylesheet" href="/page/components/notice.css">
+          <p class="problem" id="failed" role="alert" hidden></p>
+        </template></page-problem>
+        <page-answering><template shadowrootmode="closed">
+          <link rel="stylesheet" href="/page/shared/base.css">
+          <link rel="stylesheet" href="/page/shared/people.css">
+          <link rel="stylesheet" href="/page/shared/text.css">
+          <link rel="stylesheet" href="/page/components/draft.css">
+          <div id="answering" hidden><svg class="icon"><use href="/page/icons.svg#answer"/></svg><span></span><button type="button" class="tool" aria-label="Cancel the answer" title="Cancel"><svg class="icon"><use href="/page/icons.svg#close"/></svg></button></div>
+        </template></page-answering>
+        <ul id="pending" aria-label="Images and files to send" hidden></ul>
+        <div class="row">
+          <page-where><template shadowrootmode="closed">
+            <link rel="stylesheet" href="/page/shared/base.css">
+            <link rel="stylesheet" href="/page/components/draft.css">
+            <button type="button" class="picker" id="where" aria-label="Channel to write in" title="Channel to write in" aria-haspopup="menu"><svg class="icon"><use href="/page/icons.svg#chosen"/></svg><span></span><svg class="icon"><use href="/page/icons.svg#unfold"/></svg></button>
+          </template></page-where>
+          <button type="button" class="tool" id="attach" aria-label="Add images or files" title="Add images or files, or paste or drop them"><svg class="icon"><use href="/page/icons.svg#clip"/></svg></button>
+          <page-draft><template shadowrootmode="closed">
+            <link rel="stylesheet" href="/page/shared/base.css">
+            <link rel="stylesheet" href="/page/shared/people.css">
+            <link rel="stylesheet" href="/page/shared/text.css">
+            <link rel="stylesheet" href="/page/components/draft.css">
+            <ul id="hints" role="listbox" aria-label="Names" hidden></ul>
+            <div class="field">
+              <div id="trace" aria-hidden="true"></div>
+              <textarea id="draft" rows="1" aria-label="Message" aria-autocomplete="list" aria-controls="hints" placeholder="Write a message (@&nbsp;wakes&nbsp;agents)"></textarea>
+            </div>
+          </template></page-draft>
+          <button class="main" id="send" aria-label="Send" title="Enter sends, Shift+Enter starts a new line"><svg class="icon"><use href="/page/icons.svg#send"/></svg></button>
+        </div>
+        <input id="files" type="file" multiple hidden>
+      </div>
+      <div class="gutter"></div>
+    </template></page-write>
+    <div id="drop" hidden><svg class="icon"><use href="/page/icons.svg#clip"/></svg>Drop the files to add them</div>
+  </main>
+</div>
+
+<page-menu><template shadowrootmode="closed">
+  <link rel="stylesheet" href="/page/shared/base.css">
+  <link rel="stylesheet" href="/page/components/menu.css">
+  <div id="options" popover="manual" role="menu"></div>
+</template></page-menu>
+
+<page-deletion><template shadowrootmode="closed">
+  <link rel="stylesheet" href="/page/shared/base.css">
+  <link rel="stylesheet" href="/page/components/deletion.css">
+  <dialog id="deletion" aria-labelledby="deleted" aria-describedby="loss">
+    <h2 id="deleted"></h2>
+    <p id="loss"></p>
+    <p class="problem" id="undeleted" role="alert"></p>
+    <div><button id="keep" autofocus>Cancel</button><button id="delete"><svg class="icon"><use href="/page/icons.svg#bin"/></svg>Delete channel</button></div>
+  </dialog>
+</template></page-deletion>
+
+<page-viewer><template shadowrootmode="closed">
+  <link rel="stylesheet" href="/page/shared/base.css">
+  <link rel="stylesheet" href="/page/components/viewer.css">
+  <dialog id="viewer" aria-label="Image">
+    <div class="bar">
+      <p><span id="name"></span><small id="about"></small></p>
+      <button class="tool" id="back" aria-label="Previous image"><svg class="icon"><use href="/page/icons.svg#back"/></svg></button>
+      <button class="tool" id="next" aria-label="Next image"><svg class="icon"><use href="/page/icons.svg#next"/></svg></button>
+      <button class="tool" id="close" aria-label="Close"><svg class="icon"><use href="/page/icons.svg#close"/></svg></button>
+    </div>
+    <div id="sheet"><img alt=""></div>
+  </dialog>
+</template></page-viewer>
+</body>
+</html>
