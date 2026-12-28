@@ -1,7 +1,6 @@
 [Unit]
 Description=Relaik
 Requires=relaik.socket
-After=relaik.socket
 
 [Service]
 EnvironmentFile=-%h/.config/relaik.env

@@ -4,6 +4,7 @@ Description=Address of Relaik, open also while Relaik restarts
 [Socket]
 ListenStream=127.0.0.1:7080
 Backlog=1024
+FreeBind=true
 
 [Install]
 WantedBy=sockets.target
