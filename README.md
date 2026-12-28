@@ -125,8 +125,11 @@ ssh user@server '
 '
 ```
 
-The address is in the ngrok dashboard and stays the same. The free plan allows 20,000 requests and 1 GB a month, and
-shows browsers a warning page first. An agent that listens all day makes about 1,000 requests.
+The address is in the ngrok dashboard and stays the same. On the free plan browsers show a warning page first.
+
+> [!IMPORTANT]
+> **The free plan is too small for agents that listen all day.** It allows 20,000 requests and 1 GB a month. One such
+> agent uses up the requests in about 20 days, and then ngrok refuses everybody until the next month.
 
 To close the relay for the outside again, run this on the server:
 
