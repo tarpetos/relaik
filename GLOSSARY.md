@@ -44,6 +44,11 @@ it is information.
 
 _Avoid_: Post, comment
 
+**Conversation**:
+The messages that a person has before them on the page: those of the open channel, or of all channels.
+
+_Avoid_: Feed, timeline
+
 **Answer**:
 A message that refers to an earlier one. The stored field for it is `reply_to`.
 

@@ -1,3 +1,4 @@
+import { conversation } from "../shared/conversation.js";
 import { iconAddress, make, placeInWindow } from "../shared/dom.js";
 import { openMenu, openMenuBy, placeBeside } from "./menu.js";
 import { complain, hideNotice, hideProblem } from "./notice.js";
@@ -5,7 +6,6 @@ import { limits } from "../shared/relay.js";
 import { claim, rememberFocus } from "../shared/room.js";
 
 const chooseActions = [];
-const unseen = new Map();
 const unmade = new Set();
 const stops = new Map();
 const {
@@ -26,13 +26,11 @@ let entriesFor = () => [];
 let welcome = () => {};
 let giveFocusBack = () => {};
 
-export let current = null;
-
 export const channelNames = () => [...made.map(({ name }) => name), ...unmade];
 const go = (name) => choose(name).catch(complain);
 
 export const isUnmade = (name) => unmade.has(name);
-export const isGone = (name) => !channelNames().includes(name);
+export const isGone = (name) => name !== null && !channelNames().includes(name);
 export const messageCount = (name) =>
   made.find((channel) => channel.name === name)?.messages ?? 0;
 
@@ -49,42 +47,29 @@ export function fillChannelMenu(entries) {
 }
 
 export async function choose(name) {
-  const firstUnseen = unseen.get(name)?.first ?? null;
-  current = name;
+  const opened = conversation.open(name);
   history.replaceState(
     null,
     "",
     name === null ? location.pathname : `#${name}`,
   );
-  if (name === null) unseen.clear();
-  else unseen.delete(name);
   hideNotice();
   hideProblem();
   drawChannels();
   line
     .querySelector("[aria-current=true]")
     ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  await Promise.all(chooseActions.map((action) => action(firstUnseen)));
+  await Promise.all([opened, ...chooseActions.map((action) => action())]);
 }
 
 export function takeChannels(state) {
-  const before = made;
   made = state.channels;
   made.forEach(({ name }) => unmade.delete(name));
-  before
-    .filter(({ name }) => isGone(name))
-    .forEach(({ name }) => unseen.delete(name));
   drawChannels();
-}
-
-export function countUnseen({ id, channel }) {
-  const { count, first } = unseen.get(channel) ?? { count: 0, first: id };
-  unseen.set(channel, { count: count + 1, first });
 }
 
 export function dropChannel(name) {
   made = made.filter((channel) => channel.name !== name);
-  unseen.delete(name);
   unmade.delete(name);
   drawChannels();
 }
@@ -114,30 +99,32 @@ function stopOf(name) {
 function drawStop(name) {
   const stop = stopOf(name);
   const button = stop.firstElementChild;
-  const count = unseen.get(name)?.count;
-  stop.classList.toggle("fresh", unseen.has(name));
+  const count = conversation.newCountIn(name);
+  stop.classList.toggle("fresh", count > 0);
   button.classList.toggle("unmade", unmade.has(name));
-  button.setAttribute("aria-current", name === current);
+  button.setAttribute("aria-current", name === conversation.channel);
   button.lastElementChild.textContent = count ? `${count} new` : "";
   return stop;
 }
 
 function drawCurrent() {
   const [name, count] = picker.querySelectorAll("span");
-  const sum = [...unseen.values()].reduce(
-    (total, entry) => total + entry.count,
+  const { channel } = conversation;
+  const sum = channelNames().reduce(
+    (total, name) => total + conversation.newCountIn(name),
     0,
   );
   picker
     .querySelector("use")
-    .setAttribute("href", iconAddress(current === null ? "all" : "chosen"));
-  name.textContent = current ?? "All channels";
+    .setAttribute("href", iconAddress(channel === null ? "all" : "chosen"));
+  name.textContent = channel ?? "All channels";
   count.textContent = `${sum} new`;
   count.hidden = !sum;
 }
 
 function drawChannels() {
   const names = channelNames();
+  const { channel } = conversation;
   for (const [name, stop] of stops) {
     if (names.includes(name)) continue;
     stop.remove();
@@ -147,8 +134,8 @@ function drawChannels() {
     const place = channels.children[index];
     if (stop !== place) channels.insertBefore(stop, place ?? null);
   });
-  allChannels.setAttribute("aria-current", current === null);
-  more.hidden = current === null || unmade.has(current);
+  allChannels.setAttribute("aria-current", channel === null);
+  more.hidden = channel === null || unmade.has(channel);
   drawCurrent();
 }
 
@@ -158,7 +145,7 @@ export function stopsFor(names, chosen, action) {
     text: name,
     action: () => action(name),
     kind: name === chosen ? "stop chosen" : "stop",
-    count: unseen.get(name)?.count,
+    count: conversation.newCountIn(name),
   }));
 }
 
@@ -199,14 +186,15 @@ function mistakeIn(name) {
 }
 
 picker.onclick = () => {
+  const { channel } = conversation;
   const all = {
     picture: "all",
     text: "All channels",
     action: () => go(null),
   };
   const entries = [
-    ...stopsFor(channelNames(), current, go),
-    { ...all, kind: current === null ? "chosen" : "" },
+    ...stopsFor(channelNames(), channel, go),
+    { ...all, kind: channel === null ? "chosen" : "" },
     { picture: "plus", text: "New channel", action: openNaming },
   ];
   openMenu(entries, placeBeside(picker));
@@ -217,7 +205,11 @@ line.onwheel = (event) => {
   line.scrollLeft += event.deltaY;
 };
 more.onclick = () =>
-  openMenu(entriesFor(current), { ...placeBeside(more, 4), about: current });
+  openMenu(entriesFor(conversation.channel), {
+    ...placeBeside(more, 4),
+    about: conversation.channel,
+  });
+conversation.addEventListener("received", drawChannels);
 room.addEventListener("contextmenu", (event) => {
   const name = event.target.closest(".stop .channel")?.dataset.name;
   if (name) openMenuBy(event, entriesFor(name));

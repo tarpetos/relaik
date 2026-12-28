@@ -31,6 +31,6 @@ jobs:
         with:
           node-version: 24
       - run: npx --yes prettier@3.6.2 --check "*.md" "src/page/**/*.js" "tests/page/*.mjs"
-      - run: node --test tests/page/checks.mjs
+      - run: node --test tests/page/conversation.mjs tests/page/checks.mjs
         env:
           BROWSER_PROGRAM: google-chrome

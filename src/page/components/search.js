@@ -1,7 +1,8 @@
-import { choose, current, onChoose } from "./channels.js";
+import { choose, onChoose } from "./channels.js";
 import { focusList } from "./list.js";
 import { jump } from "./messages.js";
 import { closePanel } from "./panel.js";
+import { conversation } from "../shared/conversation.js";
 import { make, refill } from "../shared/dom.js";
 import { complain } from "./notice.js";
 import { colored, face, nameTag } from "../shared/people.js";
@@ -29,7 +30,7 @@ let turn = 0;
 let timer = 0;
 
 export function openSearch(scope) {
-  isEverywhere = scope === "everywhere" || current === null;
+  isEverywhere = scope === "everywhere" || conversation.channel === null;
   closePanel();
   area.hidden = false;
   opener.setAttribute("aria-expanded", true);
@@ -59,7 +60,7 @@ function tallyOf(text, count, where) {
 async function find() {
   const ownTurn = ++turn;
   const text = wanted.value.trim();
-  const channel = isEverywhere ? null : current;
+  const channel = isEverywhere ? null : conversation.channel;
   const part = {
     limit: MOST_RESULTS,
     search: text,
@@ -80,8 +81,8 @@ async function find() {
 
 async function search() {
   clearTimeout(timer);
-  here.hidden = current === null;
-  here.textContent = `#${current}`;
+  here.hidden = conversation.channel === null;
+  here.textContent = `#${conversation.channel}`;
   here.setAttribute("aria-pressed", !isEverywhere);
   anywhere.setAttribute("aria-pressed", isEverywhere);
   try {
@@ -140,8 +141,7 @@ function drawResult(message, text) {
 
 async function visit(message) {
   closeSearch();
-  if (current !== null && current !== message.channel)
-    await choose(message.channel);
+  if (!conversation.covers(message)) await choose(message.channel);
   focusList();
   await jump(message.id);
 }

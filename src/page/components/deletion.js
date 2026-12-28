@@ -1,9 +1,9 @@
-import { choose, current, dropChannel, messageCount } from "./channels.js";
+import { choose, dropChannel, messageCount } from "./channels.js";
 import { stopAnswerIn } from "./draft.js";
 import { focusList } from "./list.js";
 import { closeMenu, closeMenuAbout } from "./menu.js";
-import { forgetMessages } from "./messages.js";
 import { tell } from "./notice.js";
+import { conversation } from "../shared/conversation.js";
 import { ask } from "../shared/relay.js";
 import { claim } from "../shared/room.js";
 
@@ -39,13 +39,13 @@ export function confirmDeletion(name) {
 
 export async function loseChannel(name, by) {
   const isOwn = deleting === name;
-  const wasOpen = current === name;
+  const wasOpen = conversation.channel === name;
   if (asked === name) dialog.close();
   closeMenuAbout(name);
   dropChannel(name);
   stopAnswerIn(name);
   if (wasOpen) await choose(null);
-  else if (current === null) await forgetMessages(name);
+  else await conversation.forget(name);
   if (wasOpen || isOwn) focusList();
   if (wasOpen && !isOwn)
     tell(`${by ?? "Somebody"} deleted #${name} and its messages`);

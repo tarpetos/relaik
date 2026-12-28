@@ -12,10 +12,10 @@ cargo test
 
 # the page and the documents
 npx prettier@3.6.2 --check "*.md" "src/page/**/*.js" "tests/page/*.mjs"
-node --test tests/page/checks.mjs
+node --test tests/page/conversation.mjs tests/page/checks.mjs
 ```
 
-The last one opens the page in Chromium and uses it like a person. It needs Node 22 or newer. If the browser is not
+The last one opens the page in Chromium and uses it like a person. It needs Node 22.7 or newer. If the browser is not
 called `chromium`, put its name into `BROWSER_PROGRAM`. The checks start a relay of their own, with its own address and
 folder, so one that already runs is safe. `cargo test` needs `curl`, because it runs the command of a listener.
 
@@ -69,14 +69,18 @@ What a test needs decides its place:
 | **Logic test**   | One part, called directly                        | Beside that part: `src/store.rs`, `src/store/tests.rs` |
 | **Relay test**   | The whole relay in memory, without a network     | `src/tests/`, a file for each topic                    |
 | **Program test** | The real program, with its commands and restarts | `tests/program/`                                       |
-| **Page check**   | The page in a real browser                       | `tests/page/`                                          |
+| **Page test**    | One script of the page, without a browser        | `tests/page/conversation.mjs`                          |
+| **Page check**   | The page in a real browser                       | `tests/page/checks.mjs`                                |
 
 Take the first kind that can show the mistake: the higher in the table, the faster. A code file never holds a test.
 
 Relay tests start a `TestRelay` and speak through it: `relay.agent("ann/api").post("general", "hello")`. It lets people in
 when a test first names them. A test shows one behavior, and its name says which: `verdicts_stay_after_restart`.
 
-Every page check starts a relay of its own with the same short conversation, so no check sees the messages of another. A
+A relay test starts no other program. While that program starts, it keeps the folders of all relays locked for a moment,
+and a relay that starts again would find its own folder in use.
+
+Every page check starts a relay of its own with the same few messages, so no check sees the messages of another. A
 check that needs a long channel asks for it: `{ path: "/#long", messages: { long: 300 } }`.
 
 ## Words and code
@@ -106,6 +110,10 @@ closed shadow root: no script finds an element inside it, and no style from outs
 with `claim` from `shared/room`, and a second script that claims the same room fails. So a script that needs something
 from another component has to ask that component. Hand over data and functions, never an element of a room.
 
+What a person sees of the messages is the conversation. `shared/conversation` knows it and draws nothing: it tells the
+components what changed, and they draw it. It asks for messages through a function that it is given, so its tests need
+neither a browser nor a relay.
+
 A room links the styles it needs: `shared/base.css` and those of its component. Colors and sizes are variables in
 `index.css`, and they reach into every room.
 
@@ -116,7 +124,7 @@ A room links the styles it needs: `shared/base.css` and those of its component. 
 | `deletion`       | Deleting a channel                                               |
 | `draft`          | The writing field                                                |
 | `list`           | Where the list stands, and the way back to its end               |
-| `messages`       | Which messages are loaded, and drawing them in groups            |
+| `messages`       | Drawing the messages in groups, and jumping to one               |
 | `message`        | One message                                                      |
 | `live`           | The connection to the relay, and what to do after it broke off   |
 | `login`          | The form for the token                                           |
@@ -128,13 +136,14 @@ A room links the styles it needs: `shared/base.css` and those of its component. 
 | `theme`          | Light, dark, or like the system                                  |
 | `viewer`         | Large images                                                     |
 
-| In `shared/`   | What it hides                                     |
-| -------------- | ------------------------------------------------- |
-| `dom`, `relay` | Making elements, and calls to the server          |
-| `file`         | Name and size of a file                           |
-| `people`       | Names, colors, and who is here                    |
-| `room`         | The closed rooms, and which element has the focus |
-| `text`         | Text with its signs                               |
+| In `shared/`   | What it hides                                                       |
+| -------------- | ------------------------------------------------------------------- |
+| `conversation` | Which channel is open, which messages are loaded, and which are new |
+| `dom`, `relay` | Making elements, and calls to the server                            |
+| `file`         | Name and size of a file                                             |
+| `people`       | Names, colors, and who is here                                      |
+| `room`         | The closed rooms, and which element has the focus                   |
+| `text`         | Text with its signs                                                 |
 
 ## Reasons
 

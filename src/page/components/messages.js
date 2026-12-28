@@ -1,54 +1,27 @@
+import { conversation } from "../shared/conversation.js";
 import { icon, make } from "../shared/dom.js";
 import { openMenuBy } from "./menu.js";
 import { complain } from "./notice.js";
 import { face, isMine, nameTag } from "../shared/people.js";
-import { askMessages } from "../shared/relay.js";
 import { claim } from "../shared/room.js";
 import { drawBrief } from "../shared/text.js";
-import {
-  choose,
-  countUnseen,
-  current,
-  isUnmade,
-  onChoose,
-} from "./channels.js";
-import {
-  countNew,
-  fillList,
-  goToEnd,
-  keepPlace,
-  leaveEnd,
-  limitNewCount,
-  stay,
-  topEdge,
-} from "./list.js";
+import { choose, isUnmade } from "./channels.js";
+import { keepPlace, onMenu, scrollAway, stay, topEdge } from "./list.js";
 import {
   cardIn,
   drawMessage,
-  idOf,
-  isOwn,
+  messageOn,
   partAt,
   redrawFacts,
 } from "./message.js";
 
-const PAGE_SIZE = 60;
 const TOGETHER = 10 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 const LIT = 1800;
 const { room, messages: content } = claim("messages");
-const arrivals = new Set();
 
-let messages = [];
 let last = null;
-let hasOlder = false;
-let hasNewer = false;
-let turn = 0;
-let loaded;
-let olderLoad = null;
-let newerLoad = null;
-
 let lightTimer = 0;
-let firstNew = null;
 let entriesFor = () => [];
 
 export function fillMessageMenu(entries) {
@@ -58,13 +31,9 @@ export function fillMessageMenu(entries) {
 const cardOf = (id) => cardIn(room, id);
 const topOf = (id) => cardOf(id).getBoundingClientRect().top;
 
-function messageOf(id, among = messages) {
-  return among.find((message) => message.id === id);
-}
-
 function messageAt(node) {
   const card = (node.closest ? node : node.parentElement)?.closest("article");
-  return card ? messageOf(idOf(card)) : undefined;
+  return card && messageOn(card);
 }
 
 function selectedPart() {
@@ -82,12 +51,8 @@ function selectedPart() {
   return { text, message: messageAt(range.startContainer) };
 }
 
-export const isLoaded = () => loaded === current;
-export const shownChannels = () =>
-  new Set(messages.map((message) => message.channel));
-
 function drawStrip(message) {
-  const old = messageOf(message.reply_to);
+  const old = conversation.messageOf(message.reply_to);
   const strip = old
     ? make(
         "button.strip",
@@ -103,8 +68,9 @@ function drawStrip(message) {
 
 function completeStrips() {
   for (const strip of content.querySelectorAll("[data-missing]")) {
-    const message = messageOf(Number(strip.dataset.missing));
-    if (messageOf(message.reply_to)) strip.replaceWith(drawStrip(message));
+    const message = conversation.messageOf(Number(strip.dataset.missing));
+    if (conversation.messageOf(message.reply_to))
+      strip.replaceWith(drawStrip(message));
   }
 }
 
@@ -141,7 +107,7 @@ function continues(message, before) {
 
 function drawGroup(message, stack) {
   const head = make("div.head", nameTag(message.from));
-  if (current === null) {
+  if (conversation.channel === null) {
     const place = make("button.place", icon("channel"), message.channel);
     place.title = `Open ${message.channel}`;
     place.onclick = () => choose(message.channel).catch(complain);
@@ -160,11 +126,14 @@ function drawRun(entries, before) {
     const day = new Date(message.at).toDateString();
     const card = drawMessage(message);
     const isNewDay = day !== before?.day;
-    const isFirstNew = message.id === firstNew;
+    const isFirstNew = message.id === conversation.firstNew;
     let stack = before?.stack;
     if (message.reply_to) card.prepend(drawStrip(message));
     if (isNewDay) run.append(drawDay(message.at));
-    if (isFirstNew) run.append(make("div.fresh-line", "New"));
+    if (isFirstNew) {
+      content.querySelector(".fresh-line")?.remove();
+      run.append(make("div.fresh-line", "New"));
+    }
     if (isNewDay || isFirstNew || !continues(message, before.message)) {
       stack = make("div.stack", face(message.from));
       run.append(drawGroup(message, stack));
@@ -176,55 +145,64 @@ function drawRun(entries, before) {
 }
 
 function drawOlderButton() {
-  if (!hasOlder) return [];
+  if (!conversation.hasOlder) return [];
   const button = make("button", "Show older messages");
   button.id = "older";
-  button.onclick = loadOlder;
+  button.onclick = () => conversation.loadOlder().catch(complain);
   return [button];
 }
 
 function drawAll() {
+  const { channel, messages } = conversation;
   const { run, end } = drawRun(messages, null);
-  const empty = isUnmade(current)
-    ? `Write the first message to create #${current}`
+  const empty = isUnmade(channel)
+    ? `Write the first message to create #${channel}`
     : "No messages yet. Write the first one, or connect an agent.";
   last = end;
   content.replaceChildren(...drawOlderButton(), run);
   if (!messages.length) content.append(make("p.empty", empty));
 }
 
+function redraw() {
+  const edge = topEdge();
+  const kept = conversation.messages.find(
+    ({ id }) => cardOf(id)?.getBoundingClientRect().bottom > edge,
+  );
+  keepPlace(drawAll, () => (kept ? topOf(kept.id) : 0));
+}
+
 function prepend(older) {
-  const stack = cardOf(messages[0].id).parentElement;
+  const { messages } = conversation;
+  const stack = cardOf(messages[older.length].id).parentElement;
   const group = stack.parentElement;
-  const count = stack.querySelectorAll("article").length;
+  const count = older.length + stack.querySelectorAll("article").length;
   while (content.firstElementChild !== group)
     content.firstElementChild.remove();
   group.remove();
-  const redrawn = messages.slice(0, count);
-  const isWhole = count === messages.length;
-  messages = [...older, ...messages];
-  const { run, end } = drawRun([...older, ...redrawn], null);
-  if (isWhole) last = end;
+  const { run, end } = drawRun(messages.slice(0, count), null);
+  if (count === messages.length) last = end;
   content.prepend(...drawOlderButton(), run);
   completeStrips();
 }
 
 function append(newer) {
-  messages.push(...newer);
+  content.querySelector(".empty")?.remove();
   const { run, end } = drawRun(newer, last);
   last = end;
   content.append(run);
 }
 
 export async function jump(id) {
-  if (!isLoaded()) return;
-  const openChannel = current;
-  if (!cardOf(id)) await loadAround(id);
-  if (current !== openChannel) return;
-  const card = cardOf(id);
-  if (!card) return jumpToOther(id);
-  leaveEnd(() => card.scrollIntoView({ block: "center" }));
-  lightUp(card);
+  const message = await conversation.find(id);
+  if (!message) return;
+  if (conversation.covers(message)) {
+    const card = cardOf(id);
+    scrollAway(() => card.scrollIntoView({ block: "center" }));
+    lightUp(card);
+    return;
+  }
+  await choose(message.channel);
+  if (conversation.covers(message)) await jump(id);
 }
 
 function lightUp(card) {
@@ -234,161 +212,6 @@ function lightUp(card) {
   lightTimer = setTimeout(() => card.classList.remove("shown"), LIT);
 }
 
-async function jumpToOther(id) {
-  const openChannel = current;
-  const [message] = await askMessages({ after: id - 1, limit: 1 });
-  if (current !== openChannel) return;
-  if (message?.id !== id) return complain("This message is not there any more");
-  if (isHere(message)) return;
-  await choose(message.channel);
-  await jump(id);
-}
-
-async function fetchPart(part) {
-  const meanwhile = [];
-  arrivals.add(meanwhile);
-  try {
-    const found = await askMessages({
-      limit: PAGE_SIZE,
-      ...part,
-      ...(current !== null && { channel: current }),
-    });
-    meanwhile
-      .filter((entry) => entry.verdict)
-      .forEach((entry) => takeVerdict(entry, found));
-    return { found, meanwhile, isFull: found.length === PAGE_SIZE };
-  } finally {
-    arrivals.delete(meanwhile);
-  }
-}
-
-const isHere = (message) => current === null || message.channel === current;
-
-function withArrivals({ found, meanwhile }) {
-  const newest = found.at(-1)?.id ?? 0;
-  return [
-    ...found,
-    ...meanwhile.filter(
-      (message) => !message.verdict && message.id > newest && isHere(message),
-    ),
-  ];
-}
-
-export async function load() {
-  const ownTurn = ++turn;
-  const wanted = current;
-  const part = await fetchPart({});
-  if (ownTurn !== turn) return;
-  messages = withArrivals(part);
-  hasOlder = part.isFull;
-  hasNewer = false;
-  loaded = wanted;
-  drawAll();
-  goToEnd("instant");
-}
-
-async function loadAround(id) {
-  const ownTurn = ++turn;
-  const [before, after] = await Promise.all([
-    fetchPart({ before: id + 1 }),
-    fetchPart({ after: id }),
-  ]);
-  if (ownTurn !== turn || before.found.at(-1)?.id !== id) return;
-  hasOlder = before.isFull;
-  hasNewer = after.isFull;
-  messages = [
-    ...before.found,
-    ...(hasNewer ? after.found : withArrivals(after)),
-  ];
-  drawAll();
-}
-
-function loadOlder() {
-  if (!hasOlder) return;
-  olderLoad ??= takeOlder()
-    .catch(complain)
-    .finally(() => {
-      olderLoad = null;
-    });
-}
-
-async function takeOlder() {
-  if (!isLoaded()) return;
-  const ownTurn = turn;
-  const { found, isFull } = await fetchPart({ before: messages[0].id });
-  if (ownTurn !== turn) return;
-  hasOlder = isFull;
-  keepPlace(
-    () => prepend(found),
-    () => content.getBoundingClientRect().bottom,
-  );
-}
-
-function loadNewer() {
-  if (!hasNewer) return;
-  newerLoad ??= takeNewer()
-    .catch(complain)
-    .finally(() => {
-      newerLoad = null;
-    });
-}
-
-async function takeNewer() {
-  if (!isLoaded()) return;
-  const ownTurn = turn;
-  const part = await fetchPart({ after: messages.at(-1).id });
-  if (ownTurn !== turn) return;
-  hasNewer = part.isFull;
-  append(hasNewer ? part.found : withArrivals(part));
-  stay();
-}
-
-function takeVerdict({ from, reply_to: id, verdict }, among = messages) {
-  const message = messageOf(id, among);
-  if (!message) return;
-  message.verdicts = { ...message.verdicts, [from]: verdict };
-  if (verdict === "withdrawn") delete message.verdicts[from];
-  const card = cardOf(id);
-  if (card) redrawFacts(card, message);
-}
-
-function takeMessage(message) {
-  if (!isOwn(message) && countNew() === 1) {
-    content.querySelector(".fresh-line")?.remove();
-    firstNew = message.id;
-  }
-  if (hasNewer) return;
-  content.querySelector(".empty")?.remove();
-  append([message]);
-  last.card.classList.add("arrives");
-}
-
-export function receive(entries) {
-  for (const entry of entries) {
-    arrivals.forEach((meanwhile) => meanwhile.push(entry));
-    if (entry.verdict) takeVerdict(entry);
-    else if (!isHere(entry)) countUnseen(entry);
-    else if (!messageOf(entry.id)) takeMessage(entry);
-  }
-  stay();
-}
-
-export async function forgetMessages(channel) {
-  const left = messages.filter((message) => message.channel !== channel);
-  if (!left.length) return load();
-  const edge = topEdge();
-  const kept = left.find(
-    ({ id }) => cardOf(id)?.getBoundingClientRect().bottom > edge,
-  );
-  messages = left;
-  if (firstNew !== null && !hasNewer) {
-    const unread = messages.filter((message) => message.id >= firstNew);
-    firstNew = unread[0]?.id ?? null;
-    limitNewCount(unread.length);
-  }
-  keepPlace(drawAll, () => (kept ? topOf(kept.id) : 0));
-}
-
 function openMessageMenu(event) {
   const { target } = event;
   const message = messageAt(target);
@@ -396,16 +219,24 @@ function openMessageMenu(event) {
   openMenuBy(event, entriesFor({ message, selected, ...partAt(target) }));
 }
 
-fillList({
-  hasNewer: () => hasNewer,
-  load: () => load().catch(complain),
-  loadOlder,
-  loadNewer,
-  openMenu: openMessageMenu,
-});
-onChoose((firstUnseen) => {
-  firstNew = firstUnseen;
-  return load();
-});
+onMenu(openMessageMenu);
 room.addEventListener("contextmenu", openMessageMenu);
+conversation.addEventListener("replaced", redraw);
+conversation.addEventListener("older", ({ detail: older }) =>
+  keepPlace(
+    () => prepend(older),
+    () => content.getBoundingClientRect().bottom,
+  ),
+);
+conversation.addEventListener("newer", ({ detail: newer }) => {
+  append(newer);
+  stay();
+});
+conversation.addEventListener("arrived", ({ detail: message }) => {
+  append([message]);
+  last.card.classList.add("arrives");
+});
+conversation.addEventListener("verdict", ({ detail: message }) =>
+  redrawFacts(cardOf(message.id), message),
+);
 new ResizeObserver(stay).observe(content, { box: "border-box" });

@@ -10,6 +10,7 @@ export let present = [];
 
 export const personOf = (name) => name.split("/")[0];
 export const isMine = (name) => personOf(name) === me;
+export const isOwn = ({ kind, from }) => kind === "person" && from === me;
 
 export function takePeople(state) {
   me = state.name;

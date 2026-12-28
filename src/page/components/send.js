@@ -1,4 +1,4 @@
-import { current } from "./channels.js";
+import { conversation } from "../shared/conversation.js";
 import {
   destination,
   draftText,
@@ -102,7 +102,7 @@ function showProgress({ kind, file, shown }, part) {
 
 async function sendDraft(text) {
   const place = destination();
-  const openChannel = current;
+  const { channel } = conversation;
   const entries = [...pending];
   for (const entry of entries) {
     entry.sent ??= await upload(`/${entry.kind}`, entry.file, (part) =>
@@ -119,7 +119,7 @@ async function sendDraft(text) {
   });
   removeSent(text, place.reply_to);
   drop(entries);
-  if (current === openChannel) goToEnd("instant");
+  if (conversation.channel === channel) goToEnd("instant");
 }
 
 async function trySend() {
