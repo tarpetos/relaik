@@ -627,8 +627,8 @@ function openMenu(entries, left, top, bottom = top) {
   closeMenu();
   menuFrom = document.activeElement;
   delete menu.dataset.channel;
-  menu.replaceChildren(...entries.filter(Boolean).map(([picture, label, action, className = ""]) => {
-    const button = make("button", className, icon(picture), make("span", "", label));
+  menu.replaceChildren(...entries.filter(Boolean).map(([picture, label, action, className = "", count = 0]) => {
+    const button = make("button", className, icon(picture), make("span", "", label), ...newCount(count));
     button.setAttribute("role", "menuitem");
     button.onclick = () => { leaveMenu(); action(); };
     return button;
@@ -812,10 +812,12 @@ async function forget(name) {
   stay();
 }
 
+const newCount = count => count ? [make("span", "new", `${count} new`)] : [];
+
 function channelButton(name, label) {
   const button = make("button", unmade.has(name) ? "channel unmade" : "channel", make("span", "", label));
   const count = unseen.get(name)?.count;
-  if (count) button.append(make("span", "new", `${count} new`));
+  button.append(...newCount(count));
   button.setAttribute("aria-current", name === channel);
   button.dataset.name = name ?? "";
   button.onclick = () => choose(name).catch(complain);
@@ -829,12 +831,37 @@ function targetChannel() {
   return [lastTarget, FIRST_CHANNEL].find(name => names.includes(name)) ?? names[0] ?? FIRST_CHANNEL;
 }
 
-function offerTargets() {
-  const names = channelNames(), at = $("where").getBoundingClientRect(), current = targetChannel();
-  openMenu((names.length ? names : [current]).map(name => {
+function stopsOf(names, current, action) {
+  return names.map(name => {
     const isChosen = name === current;
-    return [isChosen ? "chosen" : "stop", name, () => { lastTarget = name; drawChannels(); $("draft").focus(); }, isChosen ? "stop chosen" : "stop"];
-  }), at.left, at.top - 8, at.bottom + 8);
+    return [isChosen ? "chosen" : "stop", name, () => action(name), isChosen ? "stop chosen" : "stop", unseen.get(name)?.count];
+  });
+}
+
+function offerBelow(button, entries) {
+  const at = button.getBoundingClientRect();
+  openMenu(entries, at.left, at.top - 8, at.bottom + 8);
+}
+
+function offerTargets() {
+  const names = channelNames(), current = targetChannel();
+  offerBelow($("where"), stopsOf(names.length ? names : [current], current, name => { lastTarget = name; drawChannels(); $("draft").focus(); }));
+}
+
+function offerChannels() {
+  offerBelow($("current"), [
+    ...stopsOf(channelNames(), channel, name => choose(name).catch(complain)),
+    ["all", "All channels", () => choose(null).catch(complain), channel === null ? "chosen" : ""],
+    ["plus", "New channel", openNaming],
+  ]);
+}
+
+function drawCurrent() {
+  const [name, count] = $("current").querySelectorAll("span"), sum = [...unseen.values()].reduce((total, entry) => total + entry.count, 0);
+  $("current").querySelector("use").setAttribute("href", channel === null ? "#i-all" : "#i-chosen");
+  name.textContent = channel ?? "All channels";
+  count.textContent = sum ? `${sum} new` : "";
+  count.hidden = !sum;
 }
 
 function drawChannels() {
@@ -844,6 +871,7 @@ function drawChannels() {
   if (focused !== null) [...$("line").querySelectorAll("button")].find(button => button.dataset.name === focused)?.focus({ preventScroll: true });
   $("more").hidden = channel === null || unmade.has(channel);
   $("where").querySelector("span").textContent = targetChannel();
+  drawCurrent();
   if ($("removal").open) drawLoss();
 }
 
@@ -1298,6 +1326,7 @@ $("draft").onpaste = event => {
 };
 
 $("where").onclick = offerTargets;
+$("current").onclick = offerChannels;
 $("attach").onclick = () => $("files").click();
 $("files").onchange = () => { addFiles([...$("files").files]); $("files").value = ""; };
 const main = document.querySelector("main");
@@ -1339,7 +1368,7 @@ $("end").onclick = () => goToEnd("smooth");
 $("create").onclick = () => $("naming").hidden ? openNaming() : closeNaming();
 $("naming").onsubmit = event => { event.preventDefault(); createChannel().catch(complain); };
 $("newname").oninput = () => { if ($("misnamed").textContent) misname(problemOf($("newname").value.trim().replace(/^#+/, ""))); };
-$("newname").onkeydown = event => { if (event.key === "Escape") { closeNaming(); $("create").focus(); } };
+$("newname").onkeydown = event => { if (event.key === "Escape") { closeNaming(); ($("create").checkVisibility() ? $("create") : $("current")).focus(); } };
 $("more").onclick = () => offer($("more"), channel);
 $("options").onkeydown = stepMenu;
 document.addEventListener("keydown", event => { if (event.key === "Tab") document.documentElement.classList.add("by-keyboard"); }, true);
@@ -1349,7 +1378,7 @@ document.addEventListener("pointerdown", event => {
   if (!$("naming").contains(event.target) && !$("create").contains(event.target)) closeNaming();
 }, true);
 $("line").onwheel = event => { $("line").scrollLeft += event.deltaY; };
-document.addEventListener("scroll", event => { if (event.target !== $("options") && menuFrom !== $("where")) closeMenu(); }, { capture: true, passive: true });
+document.addEventListener("scroll", event => { if (event.target !== $("options") && ![$("where"), $("current")].includes(menuFrom)) closeMenu(); }, { capture: true, passive: true });
 addEventListener("blur", () => closeMenu());
 addEventListener("resize", () => closeMenu());
 document.addEventListener("contextmenu", event => {

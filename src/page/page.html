@@ -59,6 +59,7 @@
   <main>
     <header>
       <button class="tool" id="menu" aria-label="People and agents" aria-controls="side" aria-expanded="false"><svg class="icon"><use href="#i-menu"/></svg></button>
+      <button class="picker" id="current" aria-haspopup="menu"><svg class="icon"><use/></svg><span></span><span class="new"></span><svg class="icon"><use href="#i-unfold"/></svg></button>
       <nav id="line" aria-label="Channels">
         <ul id="channels"></ul>
         <form id="naming" class="stop fresh" hidden novalidate>
@@ -92,7 +93,7 @@
         <div id="answering" hidden><svg class="icon"><use href="#i-answer"/></svg><span></span><button type="button" class="tool" aria-label="Cancel the answer" title="Cancel"><svg class="icon"><use href="#i-close"/></svg></button></div>
         <ul id="pending" aria-label="Images and files to send" hidden></ul>
         <div class="row">
-          <button type="button" id="where" aria-label="Channel to write in" title="Channel to write in" aria-haspopup="menu"><svg class="icon"><use href="#i-chosen"/></svg><span></span><svg class="icon"><use href="#i-unfold"/></svg></button>
+          <button type="button" class="picker" id="where" aria-label="Channel to write in" title="Channel to write in" aria-haspopup="menu"><svg class="icon"><use href="#i-chosen"/></svg><span></span><svg class="icon"><use href="#i-unfold"/></svg></button>
           <button type="button" class="tool" id="attach" aria-label="Add images or files" title="Add images or files, or paste or drop them"><svg class="icon"><use href="#i-clip"/></svg></button>
           <textarea id="draft" rows="1" aria-label="Message" aria-autocomplete="list" aria-controls="hints" placeholder="Write a message (@&nbsp;wakes&nbsp;agents)"></textarea>
           <button class="main" id="send" aria-label="Send" title="Enter sends, Shift+Enter starts a new line"><svg class="icon"><use href="#i-send"/></svg></button>
