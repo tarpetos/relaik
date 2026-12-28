@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const PATIENCE = 5000;
+const MOST_TRIES = 20;
 const CODES = {
   Tab: 9,
   Enter: 13,
@@ -135,8 +136,8 @@ export async function startBrowser() {
       }
     }
 
-    async function click(selector, button = "left", whilePressed = null) {
-      const [x, y] = await until((selector) => {
+    const locate = (selector) =>
+      until((selector) => {
         const node = one(selector);
         const middle = () => {
           const box = node.getBoundingClientRect();
@@ -145,21 +146,33 @@ export async function startBrowser() {
         const isOnTop = () =>
           node.contains(node.getRootNode().elementFromPoint(...middle()));
         if (!node?.checkVisibility()) return null;
-        if (isOnTop()) return middle();
+        if (isOnTop()) {
+          const note = () => (window.isHit = true);
+          window.isHit = false;
+          node.addEventListener("pointerdown", note, { capture: true });
+          return middle();
+        }
         node.scrollIntoView({ block: "center" });
         return null;
       }, selector);
-      const event = { x, y, button, clickCount: 1 };
-      await tell("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
-      await tell("Input.dispatchMouseEvent", {
-        ...event,
-        type: "mousePressed",
-      });
-      await whilePressed?.();
-      await tell("Input.dispatchMouseEvent", {
-        ...event,
-        type: "mouseReleased",
-      });
+
+    async function isHit(selector, button, whilePressed) {
+      const [x, y] = await locate(selector);
+      const send = (type) =>
+        tell("Input.dispatchMouseEvent", { type, x, y, button, clickCount: 1 });
+      const pressed = [send("mouseMoved"), send("mousePressed")];
+      if (whilePressed) {
+        await Promise.all(pressed);
+        await whilePressed();
+      }
+      await Promise.all([...pressed, send("mouseReleased")]);
+      return run(() => window.isHit);
+    }
+
+    async function click(selector, button = "left", whilePressed = null) {
+      for (let tries = 0; tries < MOST_TRIES; tries++)
+        if (await isHit(selector, button, whilePressed)) return;
+      throw new Error(`Never hit: ${selector}`);
     }
 
     async function key(name, { withControl = false } = {}) {
