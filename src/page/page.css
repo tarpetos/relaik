@@ -523,7 +523,7 @@ article.own {
   --line: color-mix(in oklab, var(--text), transparent 84%);
 }
 
-article.shown { --ground: var(--tint); }
+article.shown { background: color-mix(in oklab, var(--ground), var(--accent) 30%); }
 
 .face + article {
   mask: var(--notch-left) left -2px top -2px no-repeat, linear-gradient(#000 0 0);
