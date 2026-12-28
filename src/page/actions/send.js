@@ -1,9 +1,10 @@
-import { $, icon, iconButton, make } from "./dom.js";
-import { destination, draftText, focusDraft, removeSent } from "./draft.js";
-import { complain, hideProblem } from "./notice.js";
-import { ask, limits, upload } from "./relay.js";
-import { sizeText } from "./text.js";
-import { goToEnd } from "./list.js";
+import { destination, draftText, focusDraft, removeSent } from "../parts/draft.js";
+import { goToEnd } from "../parts/list.js";
+import { drawFileName } from "../parts/message.js";
+import { $, icon, iconButton, make } from "../tools/dom.js";
+import { complain, hideProblem } from "../tools/notice.js";
+import { ask, limits, upload } from "../tools/relay.js";
+import { sizeText } from "../tools/text.js";
 
 const main = document.querySelector("main");
 let pending = [];
@@ -63,7 +64,7 @@ function drawEntry(entry) {
   entry.shown =
     kind === "images"
       ? Object.assign(make("img"), { src: address, alt: name })
-      : make("div.kept", icon("paper"), make("span", make("b", name), make("small", sizeText(file.size))));
+      : make("div.kept", icon("paper"), drawFileName(name, file.size));
   entry.shown.title = name;
   const remove = iconButton("button", "close", `Remove ${name}`, () => {
     if (!isSending) drop([entry]);

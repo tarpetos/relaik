@@ -1,10 +1,10 @@
+import { $, focusStill, icon, make } from "../tools/dom.js";
+import { complain } from "../tools/notice.js";
+import { face, isMine, nameTag } from "../tools/people.js";
+import { askMessages } from "../tools/relay.js";
+import { drawBrief } from "../tools/text.js";
 import { choose, countUnseen, current, isUnmade, onChoose } from "./channels.js";
-import { $, focusStill, icon, make } from "./dom.js";
 import { cardOf, drawMessage, idOf, isOwn, redrawFacts } from "./message.js";
-import { complain } from "./notice.js";
-import { face, isMine, nameTag } from "./people.js";
-import { askMessages } from "./relay.js";
-import { drawBrief } from "./text.js";
 
 const PAGE_SIZE = 60;
 const NEAR_EDGE = 800;

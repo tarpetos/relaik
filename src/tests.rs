@@ -126,6 +126,7 @@ async fn page_comes_whole_without_token() {
     let server = server(&folder);
     let mut paths = vec!["/".to_owned()];
     let mut seen = 0;
+    let mut styles = String::new();
     while let Some(path) = paths.get(seen).cloned() {
         seen += 1;
         let response = server.clone().oneshot(Request::get(&path).body(Body::empty()).unwrap()).await.unwrap();
@@ -140,10 +141,16 @@ async fn page_comes_whole_without_token() {
         assert!(header("content-type").starts_with(kind) && header("cache-control").ends_with(cache), "{path}");
         assert!(!header("content-security-policy").contains("unsafe"), "{path}");
         let content = response.into_body().collect().await.unwrap().to_bytes();
+        if path.ends_with(".css") {
+            styles.push_str(str::from_utf8(&content).unwrap());
+        }
         let (folder, _) = path.rsplit_once('/').unwrap();
         for part in str::from_utf8(&content).unwrap().split('"') {
-            let found = match part.strip_prefix("./") {
-                Some(name) if name.ends_with(".js") => format!("{folder}/{name}"),
+            let found = match part.split_once('/') {
+                Some((".", name)) if name.ends_with(".js") => format!("{folder}/{name}"),
+                Some(("..", name)) if name.ends_with(".js") => {
+                    format!("{}/{name}", folder.rsplit_once('/').unwrap().0)
+                }
                 _ if part.starts_with("/page/") => part.to_owned(),
                 _ => continue,
             };
@@ -152,10 +159,15 @@ async fn page_comes_whole_without_token() {
             }
         }
     }
-    let scripts = fs::read_dir("src/page")
-        .unwrap()
-        .filter(|file| file.as_ref().unwrap().path().extension().is_some_and(|ending| ending == "js"));
-    assert_eq!(paths.iter().filter(|path| path.ends_with(".js")).count(), scripts.count());
+    let files = ["", "tools", "parts", "actions"].map(|name| fs::read_dir(format!("src/page/{name}")).unwrap());
+    for file in files.into_iter().flatten().map(|file| file.unwrap().path()) {
+        let name = file.strip_prefix("src/page").unwrap().to_str().unwrap();
+        if name.ends_with(".js") {
+            assert!(paths.iter().any(|path| path.ends_with(&format!("/{name}"))), "{name}");
+        } else if name.ends_with(".css") {
+            assert!(styles.contains(&fs::read_to_string(&file).unwrap()), "{name}");
+        }
+    }
 }
 
 #[tokio::test]

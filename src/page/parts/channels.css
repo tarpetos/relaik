@@ -1,0 +1,74 @@
+#line {
+  min-inline-size: 0;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 6px 4px;
+}
+
+#line > * { flex: none; }
+#channels { display: flex; align-items: center; }
+#channels li { flex: none; display: flex; align-items: center; }
+
+.stop + .stop::before, #channels:not(:empty) + .stop::before {
+  content: "";
+  inline-size: 22px;
+  block-size: 2px;
+  margin: 0 6px;
+  border-radius: 1px;
+  background: color-mix(in oklab, var(--soft), var(--back) 60%);
+}
+
+.channel { display: flex; align-items: center; gap: 7px; padding: 3px 2px; white-space: nowrap; }
+button.channel:hover { color: var(--accent); }
+
+.stop .channel::before {
+  content: "";
+  inline-size: 10px;
+  block-size: 10px;
+  margin: 0 2px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in oklab, var(--soft), var(--back) 35%);
+}
+
+.stop.fresh .channel::before { border-color: var(--accent); }
+.channel[aria-current=true] { font-weight: 600; }
+
+.stop .channel[aria-current=true]::before {
+  inline-size: 14px;
+  block-size: 14px;
+  margin: 0;
+  border: 0;
+  background: var(--accent);
+}
+
+.channel.unmade { font-style: italic; }
+#everything { margin: 0 4px 0 22px; }
+#everything .channel { color: var(--soft); font-size: 14px; }
+#everything .channel:is(:hover, [aria-current=true]) { color: var(--accent); }
+
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  block-size: 38px;
+  padding-inline: 10px 12px;
+  border-radius: 19px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.picker span { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker .new { flex: none; }
+.picker .icon:first-child { inline-size: 16px; block-size: 16px; color: var(--accent); }
+.picker .icon:last-child { inline-size: 12px; block-size: 12px; color: var(--soft); stroke-width: 2.4; }
+.picker:hover { background: var(--line); }
+#current { display: none; }
+
+@media (width <= 720px) {
+  #line { display: none; }
+  #current { display: flex; font-size: 16px; }
+}

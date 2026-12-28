@@ -1,6 +1,6 @@
+import { $, icon, label, make } from "../tools/dom.js";
+import { colored, face, isMine, personOf, present, stateOf } from "../tools/people.js";
 import { onChoose } from "./channels.js";
-import { $, icon, label, make } from "./dom.js";
-import { colored, face, isMine, personOf, present, stateOf } from "./people.js";
 
 const NEAR = 2 * 60 * 1000;
 const GLIDE = 250;

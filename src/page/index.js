@@ -1,13 +1,13 @@
-import { choose, isGone } from "./channels.js";
-import "./context.js";
-import { $ } from "./dom.js";
-import { refresh, startListening, stopListening } from "./live.js";
-import { complain } from "./notice.js";
-import { closePanel } from "./panel.js";
-import { face, me } from "./people.js";
-import { ask, askMessages, onSignedOut } from "./relay.js";
-import { openSearch } from "./search.js";
-import "./send.js";
+import "./actions/context.js";
+import { refresh, startListening, stopListening } from "./actions/live.js";
+import { openSearch } from "./actions/search.js";
+import "./actions/send.js";
+import { choose, isGone } from "./parts/channels.js";
+import { closePanel } from "./parts/panel.js";
+import { $ } from "./tools/dom.js";
+import { complain } from "./tools/notice.js";
+import { face, me } from "./tools/people.js";
+import { ask, askMessages, onSignedOut } from "./tools/relay.js";
 
 function showLogin() {
   stopListening();

@@ -1,6 +1,6 @@
-import { $, placeWithin } from "./dom.js";
-import { complain } from "./notice.js";
-import { limits } from "./relay.js";
+import { $, placeWithin } from "../tools/dom.js";
+import { complain } from "../tools/notice.js";
+import { limits } from "../tools/relay.js";
 
 let opener = null;
 let take = () => {};

@@ -1,4 +1,4 @@
-import { $ } from "./dom.js";
+import { $ } from "../tools/dom.js";
 
 const picture = $("sheet").firstElementChild;
 let images = [];

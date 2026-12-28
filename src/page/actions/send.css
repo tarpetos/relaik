@@ -1,0 +1,70 @@
+#send {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 38px;
+  block-size: 38px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+#send .icon { inline-size: 16px; block-size: 16px; }
+#pending { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 16px 6px; }
+#pending li { position: relative; }
+
+#pending img {
+  display: block;
+  block-size: 72px;
+  inline-size: auto;
+  max-inline-size: 150px;
+  min-inline-size: 48px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.kept {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-inline-size: 0;
+  max-inline-size: 260px;
+  block-size: 72px;
+  padding: 0 14px 0 11px;
+  border-radius: 12px;
+  background: linear-gradient(to right, var(--tint) var(--sent, 0%), var(--well) var(--sent, 0%));
+}
+
+.kept > .icon { inline-size: 20px; block-size: 20px; color: var(--soft); }
+
+#pending button {
+  position: absolute;
+  inset-block-start: -8px;
+  inset-inline-end: -8px;
+  inline-size: 24px;
+  block-size: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--back);
+}
+
+#pending button .icon { inline-size: 13px; block-size: 13px; stroke-width: 2.4; }
+
+#drop {
+  position: absolute;
+  inset: 10px;
+  z-index: 5;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  border: 2px dashed var(--accent);
+  border-radius: 24px;
+  background: color-mix(in oklab, var(--back), transparent 8%);
+  font-size: 17px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+#drop .icon { inline-size: 34px; block-size: 34px; color: var(--accent); }

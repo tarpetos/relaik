@@ -1,7 +1,7 @@
-import { $, badge, make } from "./dom.js";
-import { openMenuAt } from "./menu.js";
+import { $, badge, make } from "../tools/dom.js";
+import { openMenuAt } from "../tools/menu.js";
+import { complain, hideNotice } from "../tools/notice.js";
 import { openNaming } from "./naming.js";
-import { complain, hideNotice } from "./notice.js";
 
 const listeners = [];
 const unseen = new Map();

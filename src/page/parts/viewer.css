@@ -1,0 +1,38 @@
+#viewer {
+  inline-size: 100vw;
+  block-size: 100dvh;
+  max-inline-size: none;
+  max-block-size: none;
+  border: 0;
+  padding: 0;
+  background: #080b0d;
+  color: #e3eaed;
+  color-scheme: dark;
+}
+
+#viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px 8px 20px; }
+
+.bar p {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar small { color: var(--soft); margin-inline-start: 8px; }
+#sheet { overflow: auto; display: grid; padding: 0 16px 16px; }
+
+#sheet img {
+  margin: auto;
+  display: block;
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: 100%;
+  max-block-size: calc(100dvh - 70px);
+  cursor: zoom-in;
+  border-radius: 4px;
+}
+
+#sheet.actual img { max-inline-size: none; max-block-size: none; cursor: zoom-out; }

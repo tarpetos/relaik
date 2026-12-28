@@ -1,9 +1,9 @@
-import { $, focusStill, icon, iconButton, make } from "./dom.js";
+import { $, focusStill, icon, iconButton, make } from "../tools/dom.js";
+import { complain } from "../tools/notice.js";
+import { me } from "../tools/people.js";
+import { ask } from "../tools/relay.js";
+import { drawText, sizeText } from "../tools/text.js";
 import { startAnswer } from "./draft.js";
-import { complain } from "./notice.js";
-import { me } from "./people.js";
-import { ask } from "./relay.js";
-import { drawText, sizeText } from "./text.js";
 import { imageAddress, view } from "./viewer.js";
 
 const VERDICTS = {
@@ -81,9 +81,12 @@ function drawPictures(message) {
   return make("div.pictures", ...pictures);
 }
 
+export function drawFileName(name, size) {
+  return make("span.named", make("b", name), make("small", sizeText(size)));
+}
+
 function drawPaper({ id, name, size }) {
-  const about = make("span", make("b", name), make("small", sizeText(size)));
-  const link = make("a.paper", icon("paper"), about, icon("save"));
+  const link = make("a.paper", icon("paper"), drawFileName(name, size), icon("save"));
   link.href = `/files/${id}`;
   link.download = name;
   link.title = `Download ${name}`;

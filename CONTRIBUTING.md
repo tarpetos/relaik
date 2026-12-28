@@ -8,7 +8,7 @@ CI runs these on every pull request:
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
-npx prettier@3.6.2 --check "src/page/*.js" "tests/page/*.mjs"
+npx prettier@3.6.2 --check "src/page/**/*.js" "tests/page/*.mjs"
 node --test tests/page/checks.mjs
 ./build.sh
 ```
@@ -37,23 +37,30 @@ comments: names say what it does, and reasons stand below.
 | `page.rs`               | How the files of the page reach the browser, and how long it keeps them |
 | `page/`                 | The page. It is built into the program, so a change needs a new build   |
 
-The page has one script for each part. A script imports only from those below or beside it, and its variables stay its
-own. An element of the page belongs to one script too, and the others ask that script. Three elements have two scripts:
-`inside`, `write` and `more`.
+The page has one script for each part, and the style of a part is beside its script, with the rules for phones. The
+server joins all styles into one file. The variables of a script stay its own. An element of the page belongs to one
+script too, and the others ask that script. Three elements have two scripts: `inside`, `write` and `more`.
 
-| Script                               | What it hides                                                      |
-| ------------------------------------ | ------------------------------------------------------------------ |
-| `page.js`                            | Entering and leaving                                               |
-| `context.js`                         | What the right mouse button offers                                 |
-| `live.js`                            | The connection for new messages, and what to do after it broke off |
-| `removal.js`, `search.js`, `send.js` | Deleting a channel, searching, and sending with images and files   |
-| `list.js`                            | Which messages are loaded, and where the list stands               |
-| `message.js`, `draft.js`             | One message, and the writing field                                 |
-| `panel.js`, `channels.js`            | The side panel, and which channels there are                       |
-| `naming.js`, `menu.js`               | The field for a new channel's name, and every menu                 |
-| `text.js`, `viewer.js`               | Text with its signs, and large images                              |
-| `people.js`, `notice.js`             | Names and colors, and short notices                                |
-| `relay.js`, `dom.js`                 | Calls to the server, and elements of the page                      |
+`index.html`, `index.css` and `index.js` hold what the whole page shares, and entering and leaving. The rest is in three
+folders. `actions/` imports from `parts/` and `tools/`, `parts/` only from `tools/`, and `tools/` from neither:
+
+| In `src/page/`                | What it hides                                                      |
+| ----------------------------- | ------------------------------------------------------------------ |
+| `actions/context`             | What the right mouse button offers                                 |
+| `actions/live`                | The connection for new messages, and what to do after it broke off |
+| `actions/removal`             | Deleting a channel                                                 |
+| `actions/search`              | Searching                                                          |
+| `actions/send`                | Sending with images and files                                      |
+| `parts/channels`              | Which channels there are, and the line of them                     |
+| `parts/draft`                 | The writing field                                                  |
+| `parts/list`, `parts/message` | Which messages are loaded and where the list stands, one message   |
+| `parts/naming`                | The field for a new channel's name                                 |
+| `parts/panel`                 | The side panel                                                     |
+| `parts/viewer`                | Large images                                                       |
+| `tools/dom`, `tools/relay`    | Elements of the page, and calls to the server                      |
+| `tools/menu`, `tools/notice`  | Every menu, and short notices                                      |
+| `tools/people`                | Names, colors, and who is here                                     |
+| `tools/text`                  | Text with its signs                                                |
 
 ## Reasons
 

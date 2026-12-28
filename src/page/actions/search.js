@@ -1,11 +1,11 @@
-import { choose, current, onChoose } from "./channels.js";
-import { $, make } from "./dom.js";
-import { focusList, jump } from "./list.js";
-import { complain } from "./notice.js";
-import { closePanel } from "./panel.js";
-import { colored, face, nameTag } from "./people.js";
-import { askMessages } from "./relay.js";
-import { plainOf } from "./text.js";
+import { choose, current, onChoose } from "../parts/channels.js";
+import { focusList, jump } from "../parts/list.js";
+import { closePanel } from "../parts/panel.js";
+import { $, make } from "../tools/dom.js";
+import { complain } from "../tools/notice.js";
+import { colored, face, nameTag } from "../tools/people.js";
+import { askMessages } from "../tools/relay.js";
+import { plainOf } from "../tools/text.js";
 
 const MOST_RESULTS = 100;
 const SHOWN_BEFORE = 60;

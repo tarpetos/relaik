@@ -1,0 +1,90 @@
+#find { margin-inline-start: auto; }
+
+#search {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--back);
+}
+
+#search[hidden] { opacity: 0; pointer-events: none; }
+
+#search form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px calc(24px + var(--bar, 0px)) 12px 24px;
+}
+
+#wanted { flex: 1 1 0; min-inline-size: 0; border-color: transparent; border-radius: 14px; }
+
+.scope { display: flex; flex: none; gap: 2px; }
+
+.scope button {
+  padding: 0 14px;
+  block-size: 44px;
+  border-radius: 14px;
+  font-size: 14px;
+  color: var(--soft);
+  max-inline-size: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scope button:hover { color: var(--text); }
+.scope button[aria-pressed=true] { background: var(--card); color: var(--text); font-weight: 600; }
+
+.found {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block-end: var(--write-height);
+  padding: 0 24px calc(var(--write-height) + 20px);
+}
+
+#tally { color: var(--soft); font-size: 14px; padding: 2px 0 8px; }
+
+.result {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 11px;
+  inline-size: 100%;
+  padding: 10px 12px;
+  text-align: start;
+  border-radius: 16px;
+}
+
+.result:hover, .result:focus-visible { background: var(--card); }
+.result > .face { --size: 32px; grid-row: span 2; margin-block-start: 2px; }
+.result > div { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
+.result small { color: var(--soft); font-size: 13px; }
+
+.result p {
+  max-inline-size: 1080px;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.result mark { background: var(--tint); color: var(--mark); font-weight: 600; border-radius: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #search { transition: opacity .12s ease-out, display .12s allow-discrete; }
+  #search:not([hidden]) { animation: open .14s ease-out; }
+}
+
+@media (width <= 720px) {
+  #more:not([hidden]) ~ #find { margin-inline-start: 0; }
+  #search form { flex-wrap: wrap; padding: 10px; }
+  #wanted { order: -2; }
+  #unfind { order: -1; }
+  .scope { flex: 1 0 100%; }
+  .scope button { flex: 1 1 0; max-inline-size: none; }
+  .found { padding: 0 6px calc(var(--write-height) + 12px); scrollbar-gutter: auto; }
+  #tally { padding-inline-start: 12px; }
+}

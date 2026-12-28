@@ -1,9 +1,9 @@
+import { $, make } from "../tools/dom.js";
+import { openMenuAt } from "../tools/menu.js";
+import { face, nameTag, namesWith } from "../tools/people.js";
+import { drawBrief, drawTrace } from "../tools/text.js";
 import { channelNames, createChannel, current, onChoose, stopsFor } from "./channels.js";
-import { $, make } from "./dom.js";
-import { openMenuAt } from "./menu.js";
 import { onNamed } from "./naming.js";
-import { face, nameTag, namesWith } from "./people.js";
-import { drawBrief, drawTrace } from "./text.js";
 
 const FIRST_CHANNEL = "general";
 const NEEDS_LINE = /(^|\n)$/;

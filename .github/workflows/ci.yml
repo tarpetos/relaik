@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npx --yes prettier@3.6.2 --check "src/page/*.js" "tests/page/*.mjs"
+      - run: npx --yes prettier@3.6.2 --check "src/page/**/*.js" "tests/page/*.mjs"
       - run: node --test tests/page/checks.mjs
         env:
           BROWSER_PROGRAM: google-chrome

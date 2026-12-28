@@ -1,13 +1,13 @@
-import { choose, current, isUnmade } from "./channels.js";
-import { $, make } from "./dom.js";
-import { mention, quote, startAnswer } from "./draft.js";
-import { goToEnd, isFarFromEnd, messageAt } from "./list.js";
-import { openMenu, openMenuAt } from "./menu.js";
-import { judge } from "./message.js";
-import { openNaming } from "./naming.js";
-import { complain, copyAndTell } from "./notice.js";
-import { closePanel } from "./panel.js";
-import { isMine, me } from "./people.js";
+import { choose, current, isUnmade } from "../parts/channels.js";
+import { mention, quote, startAnswer } from "../parts/draft.js";
+import { goToEnd, isFarFromEnd, messageAt } from "../parts/list.js";
+import { judge } from "../parts/message.js";
+import { openNaming } from "../parts/naming.js";
+import { closePanel } from "../parts/panel.js";
+import { $, make } from "../tools/dom.js";
+import { openMenu, openMenuAt } from "../tools/menu.js";
+import { complain, copyAndTell } from "../tools/notice.js";
+import { isMine, me } from "../tools/people.js";
 import { confirmRemoval } from "./removal.js";
 import { closeSearch, openSearch } from "./search.js";
 
