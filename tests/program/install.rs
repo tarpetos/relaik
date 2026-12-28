@@ -20,7 +20,9 @@ fn update_keeps_address_open() {
 #[test]
 fn wrong_address_installs_nothing() {
     let program = TestProgram::in_empty_home("wrong-address");
-    assert!(!program.run(&["install", "server:7080"]).status.success());
+    for address in ["server:7080", "192.0.2.7:7080"] {
+        assert!(!program.run(&["install", address]).status.success(), "{address}");
+    }
     assert_eq!(program.take_system_commands(), "");
     assert!(!program.home.join(".local/bin").exists());
 }

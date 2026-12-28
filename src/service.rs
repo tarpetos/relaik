@@ -1,5 +1,6 @@
 use std::error::Error;
-use std::net::SocketAddr;
+use std::io::ErrorKind;
+use std::net::{IpAddr, SocketAddr, TcpListener};
 use std::path::Path;
 use std::process::Command;
 use std::thread::sleep;
@@ -15,7 +16,14 @@ fn run(program: &str, words: &[&str]) -> Result<(), Box<dyn Error>> {
     if status.success() { Ok(()) } else { Err(format!("This failed: {program} {}", words.join(" ")).into()) }
 }
 
+fn is_here(address: IpAddr) -> bool {
+    !TcpListener::bind((address, 0)).is_err_and(|error| error.kind() == ErrorKind::AddrNotAvailable)
+}
+
 pub fn install(home: &Path, address: Option<SocketAddr>) -> Result<(), Box<dyn Error>> {
+    if let Some(address) = address.filter(|address| !is_here(address.ip())) {
+        return Err(format!("This server does not have the address {}", address.ip()).into());
+    }
     let (programs, units) = (home.join(".local/bin"), home.join(".config/systemd/user"));
     let address_folder = units.join("relaik.socket.d");
     fs::create_dir_all(&programs)?;
