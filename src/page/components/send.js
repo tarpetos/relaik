@@ -4,13 +4,13 @@ import {
   focusDraft,
   onSend,
   removeSent,
-} from "../parts/draft.js";
-import { goToEnd } from "../parts/list.js";
-import { icon, iconButton, make } from "../tools/dom.js";
-import { drawFileName, sizeText } from "../tools/file.js";
-import { complain, hideProblem } from "../tools/notice.js";
-import { ask, limits, upload } from "../tools/relay.js";
-import { claim } from "../tools/room.js";
+} from "./draft.js";
+import { goToEnd } from "./list.js";
+import { icon, iconButton, make } from "../shared/dom.js";
+import { drawFileName, sizeText } from "../shared/file.js";
+import { complain, hideProblem } from "./notice.js";
+import { ask, limits, upload } from "../shared/relay.js";
+import { claim } from "../shared/room.js";
 
 const { room, pending: shelf, attach, files: input, send } = claim("write");
 let pending = [];

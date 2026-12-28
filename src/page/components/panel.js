@@ -1,5 +1,5 @@
-import { icon, label, make } from "../tools/dom.js";
-import { openMenuBy } from "../tools/menu.js";
+import { icon, label, make } from "../shared/dom.js";
+import { openMenuBy } from "./menu.js";
 import {
   colored,
   face,
@@ -8,8 +8,8 @@ import {
   personOf,
   present,
   stateOf,
-} from "../tools/people.js";
-import { claim } from "../tools/room.js";
+} from "../shared/people.js";
+import { claim } from "../shared/room.js";
 import { onChoose } from "./channels.js";
 
 const NEAR = 2 * 60 * 1000;

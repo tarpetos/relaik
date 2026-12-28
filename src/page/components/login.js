@@ -1,5 +1,5 @@
-import { claim } from "../tools/room.js";
-import { ask } from "../tools/relay.js";
+import { claim } from "../shared/room.js";
+import { ask } from "../shared/relay.js";
 
 const { login, token, refused } = claim("login");
 let enter = async () => {};

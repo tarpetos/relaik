@@ -1,4 +1,4 @@
-import { claim } from "../tools/room.js";
+import { claim } from "../shared/room.js";
 
 const {
   viewer,

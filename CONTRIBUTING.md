@@ -37,38 +37,42 @@ comments: names say what it does, and reasons stand below.
 | `page.rs`               | How the files of the page reach the browser, and how long it keeps them |
 | `page/`                 | The page. It is built into the program, so a change needs a new build   |
 
-The page consists of closed rooms, the elements in `index.html` whose names start with `page-`. A room is a closed shadow
-root: no script finds an element inside it, and no style from outside changes one. A script gets its room with `claim`
-from `tools/room`, and a second script that claims the same room fails. So a script that needs something from another
-part has to ask that part. Hand over data and functions, never an element of a room.
+The page consists of components: `src/page/components/` has a script for each, and its style beside it, with the rules
+for phones. `src/page/shared/` has what several components use, and imports nothing from them. No scripts import each
+other in a circle. `index.html`, `index.css` and `index.js` hold the frame: where the components stand, entering and
+leaving, and dropping files.
 
-A room links the styles it needs: `tools/base.css`, which all share, and the style beside its script, with the rules for
-phones. Colors and sizes are variables in `index.css`, and they reach into every room.
+What a component shows stands in a closed room, an element in `index.html` whose name starts with `page-`. A room is a
+closed shadow root: no script finds an element inside it, and no style from outside changes one. A script gets its room
+with `claim` from `shared/room`, and a second script that claims the same room fails. So a script that needs something
+from another component has to ask that component. Hand over data and functions, never an element of a room.
 
-`index.html`, `index.css` and `index.js` hold the frame: where the rooms stand, entering and leaving, and dropping files.
-The rest is in three folders. `actions/` imports from `parts/` and `tools/`, `parts/` only from `tools/`, and `tools/`
-from neither:
+A room links the styles it needs: `shared/base.css` and those of its component. Colors and sizes are variables in
+`index.css`, and they reach into every room.
 
-| In `src/page/`                | What it hides                                                      |
-| ----------------------------- | ------------------------------------------------------------------ |
-| `actions/context`             | What the right mouse button offers                                 |
-| `actions/live`                | The connection for new messages, and what to do after it broke off |
-| `actions/removal`             | Deleting a channel                                                 |
-| `actions/search`              | Searching                                                          |
-| `actions/send`                | Sending with images and files                                      |
-| `parts/channels`              | Which channels there are, the line of them, and naming a new one   |
-| `parts/draft`                 | The writing field                                                  |
-| `parts/list`, `parts/message` | Which messages are loaded and where the list stands, one message   |
-| `parts/login`                 | The form for the token                                             |
-| `parts/panel`                 | The side panel                                                     |
-| `parts/theme`                 | Light, dark, or like the system                                    |
-| `parts/viewer`                | Large images                                                       |
-| `tools/dom`, `tools/relay`    | Making elements, and calls to the server                           |
-| `tools/file`                  | Name and size of a file                                            |
-| `tools/menu`, `tools/notice`  | Every menu, and short notices                                      |
-| `tools/people`                | Names, colors, and who is here                                     |
-| `tools/room`                  | The closed rooms, and which element has the focus                  |
-| `tools/text`                  | Text with its signs                                                |
+| In `components/`  | What it hides                                                      |
+| ----------------- | ------------------------------------------------------------------ |
+| `channels`        | Which channels there are, the line of them, and naming a new one   |
+| `context`         | What the right mouse button offers                                 |
+| `draft`           | The writing field                                                  |
+| `list`, `message` | Which messages are loaded and where the list stands, one message   |
+| `live`            | The connection for new messages, and what to do after it broke off |
+| `login`           | The form for the token                                             |
+| `menu`, `notice`  | Every menu, and short notices                                      |
+| `panel`           | The side panel                                                     |
+| `removal`         | Deleting a channel                                                 |
+| `search`          | Searching                                                          |
+| `send`            | Sending with images and files                                      |
+| `theme`           | Light, dark, or like the system                                    |
+| `viewer`          | Large images                                                       |
+
+| In `shared/`   | What it hides                                     |
+| -------------- | ------------------------------------------------- |
+| `dom`, `relay` | Making elements, and calls to the server          |
+| `file`         | Name and size of a file                           |
+| `people`       | Names, colors, and who is here                    |
+| `room`         | The closed rooms, and which element has the focus |
+| `text`         | Text with its signs                               |
 
 ## Reasons
 

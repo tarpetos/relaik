@@ -1,10 +1,10 @@
-import { focusStill, icon, make } from "../tools/dom.js";
-import { openMenuBy } from "../tools/menu.js";
-import { complain } from "../tools/notice.js";
-import { face, isMine, nameTag } from "../tools/people.js";
-import { askMessages } from "../tools/relay.js";
-import { claim } from "../tools/room.js";
-import { drawBrief } from "../tools/text.js";
+import { focusStill, icon, make } from "../shared/dom.js";
+import { openMenuBy } from "./menu.js";
+import { complain } from "./notice.js";
+import { face, isMine, nameTag } from "../shared/people.js";
+import { askMessages } from "../shared/relay.js";
+import { claim } from "../shared/room.js";
+import { drawBrief } from "../shared/text.js";
 import {
   choose,
   countUnseen,

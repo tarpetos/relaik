@@ -1,10 +1,10 @@
-import { choose, current, dropChannel, messagesIn } from "../parts/channels.js";
-import { stopAnswerIn } from "../parts/draft.js";
-import { focusList, forgetMessages } from "../parts/list.js";
-import { closeMenu, closeMenuAbout } from "../tools/menu.js";
-import { tell } from "../tools/notice.js";
-import { ask } from "../tools/relay.js";
-import { claim } from "../tools/room.js";
+import { choose, current, dropChannel, messagesIn } from "./channels.js";
+import { stopAnswerIn } from "./draft.js";
+import { focusList, forgetMessages } from "./list.js";
+import { closeMenu, closeMenuAbout } from "./menu.js";
+import { tell } from "./notice.js";
+import { ask } from "../shared/relay.js";
+import { claim } from "../shared/room.js";
 
 const {
   removal: dialog,

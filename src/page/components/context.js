@@ -4,14 +4,14 @@ import {
   fillChannelMenu,
   isUnmade,
   openNaming,
-} from "../parts/channels.js";
-import { mention, quote, startAnswer } from "../parts/draft.js";
-import { fillMessageMenu, goToEnd, isFarFromEnd } from "../parts/list.js";
-import { judge } from "../parts/message.js";
-import { closePanel, fillAgentMenu } from "../parts/panel.js";
-import { make } from "../tools/dom.js";
-import { complain, copyAndTell } from "../tools/notice.js";
-import { isMine, me } from "../tools/people.js";
+} from "./channels.js";
+import { mention, quote, startAnswer } from "./draft.js";
+import { fillMessageMenu, goToEnd, isFarFromEnd } from "./list.js";
+import { judge } from "./message.js";
+import { closePanel, fillAgentMenu } from "./panel.js";
+import { make } from "../shared/dom.js";
+import { complain, copyAndTell } from "./notice.js";
+import { isMine, me } from "../shared/people.js";
 import { confirmRemoval } from "./removal.js";
 import { closeSearch, openSearch } from "./search.js";
 

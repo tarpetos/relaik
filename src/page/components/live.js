@@ -1,12 +1,12 @@
-import { current, isGone, onChoose, takeChannels } from "../parts/channels.js";
-import { drawDraft } from "../parts/draft.js";
-import { isLoaded, load, receive, shownChannels } from "../parts/list.js";
-import { drawPanel } from "../parts/panel.js";
-import { icon, make } from "../tools/dom.js";
-import { complain, hideProblem } from "../tools/notice.js";
-import { takePeople } from "../tools/people.js";
-import { askState } from "../tools/relay.js";
-import { claim } from "../tools/room.js";
+import { current, isGone, onChoose, takeChannels } from "./channels.js";
+import { drawDraft } from "./draft.js";
+import { isLoaded, load, receive, shownChannels } from "./list.js";
+import { drawPanel } from "./panel.js";
+import { icon, make } from "../shared/dom.js";
+import { complain, hideProblem } from "./notice.js";
+import { takePeople } from "../shared/people.js";
+import { askState } from "../shared/relay.js";
+import { claim } from "../shared/room.js";
 import { drawLoss, loseChannel } from "./removal.js";
 
 const LOST_AFTER = 2500;

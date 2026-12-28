@@ -1,5 +1,5 @@
-import { copy } from "./dom.js";
-import { claim, rememberFocus } from "./room.js";
+import { copy } from "../shared/dom.js";
+import { claim, rememberFocus } from "../shared/room.js";
 
 const SHORT = 1600;
 const { notice } = claim("notice");

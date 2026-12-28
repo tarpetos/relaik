@@ -1,9 +1,9 @@
-import { focusStill, icon, iconButton, make } from "../tools/dom.js";
-import { drawFileName } from "../tools/file.js";
-import { complain } from "../tools/notice.js";
-import { me } from "../tools/people.js";
-import { ask } from "../tools/relay.js";
-import { drawText } from "../tools/text.js";
+import { focusStill, icon, iconButton, make } from "../shared/dom.js";
+import { drawFileName } from "../shared/file.js";
+import { complain } from "./notice.js";
+import { me } from "../shared/people.js";
+import { ask } from "../shared/relay.js";
+import { drawText } from "../shared/text.js";
 import { startAnswer } from "./draft.js";
 import { imageAddress, view } from "./viewer.js";
 

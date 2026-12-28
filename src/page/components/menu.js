@@ -1,5 +1,5 @@
-import { focusStill, icon, make, placeInWindow } from "./dom.js";
-import { claim, rememberFocus } from "./room.js";
+import { focusStill, icon, make, placeInWindow } from "../shared/dom.js";
+import { claim, rememberFocus } from "../shared/room.js";
 
 const GAP = 8;
 const { room, options: menu } = claim("menu");

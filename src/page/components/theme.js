@@ -1,6 +1,6 @@
-import { icon, label } from "../tools/dom.js";
-import { placeBeside, openMenu } from "../tools/menu.js";
-import { claim } from "../tools/room.js";
+import { icon, label } from "../shared/dom.js";
+import { placeBeside, openMenu } from "./menu.js";
+import { claim } from "../shared/room.js";
 
 const KEPT = "theme";
 const SYSTEM = "system";

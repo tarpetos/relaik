@@ -1,16 +1,21 @@
-import { entriesForNothing } from "./actions/context.js";
-import { refresh, startListening, stopListening } from "./actions/live.js";
-import { isRemovalOpen } from "./actions/removal.js";
-import { openSearch } from "./actions/search.js";
-import { addFiles } from "./actions/send.js";
-import { choose, isGone } from "./parts/channels.js";
-import { hideLogin, isLoginShown, onEnter, showLogin } from "./parts/login.js";
-import { closePanel, onLeave } from "./parts/panel.js";
-import "./parts/theme.js";
-import { isViewing } from "./parts/viewer.js";
-import { openMenuBy } from "./tools/menu.js";
-import { complain } from "./tools/notice.js";
-import { ask, askMessages, onSignedOut } from "./tools/relay.js";
+import { entriesForNothing } from "./components/context.js";
+import { refresh, startListening, stopListening } from "./components/live.js";
+import { isRemovalOpen } from "./components/removal.js";
+import { openSearch } from "./components/search.js";
+import { addFiles } from "./components/send.js";
+import { choose, isGone } from "./components/channels.js";
+import {
+  hideLogin,
+  isLoginShown,
+  onEnter,
+  showLogin,
+} from "./components/login.js";
+import { closePanel, onLeave } from "./components/panel.js";
+import "./components/theme.js";
+import { isViewing } from "./components/viewer.js";
+import { openMenuBy } from "./components/menu.js";
+import { complain } from "./components/notice.js";
+import { ask, askMessages, onSignedOut } from "./shared/relay.js";
 
 const inside = document.getElementById("inside");
 const main = document.getElementById("main");

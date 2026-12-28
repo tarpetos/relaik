@@ -1,8 +1,8 @@
-import { iconAddress, make, placeInWindow } from "../tools/dom.js";
-import { openMenu, openMenuBy, placeBeside } from "../tools/menu.js";
-import { complain, hideNotice } from "../tools/notice.js";
-import { limits } from "../tools/relay.js";
-import { claim, rememberFocus } from "../tools/room.js";
+import { iconAddress, make, placeInWindow } from "../shared/dom.js";
+import { openMenu, openMenuBy, placeBeside } from "./menu.js";
+import { complain, hideNotice } from "./notice.js";
+import { limits } from "../shared/relay.js";
+import { claim, rememberFocus } from "../shared/room.js";
 
 const listeners = [];
 const unseen = new Map();

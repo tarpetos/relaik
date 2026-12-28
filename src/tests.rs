@@ -155,7 +155,7 @@ async fn page_comes_whole_without_token() {
             }
         }
     }
-    let files = ["", "tools", "parts", "actions"].map(|name| fs::read_dir(format!("src/page/{name}")).unwrap());
+    let files = ["", "components", "shared"].map(|name| fs::read_dir(format!("src/page/{name}")).unwrap());
     for file in files.into_iter().flatten().map(|file| file.unwrap().path()) {
         let name = file.strip_prefix("src/page").unwrap().to_str().unwrap();
         if name.contains('.') && name != "index.html" {

@@ -1,8 +1,8 @@
-import { make } from "../tools/dom.js";
-import { openMenu, placeBeside } from "../tools/menu.js";
-import { face, nameTag, namesWith } from "../tools/people.js";
-import { claim } from "../tools/room.js";
-import { drawBrief, drawTrace } from "../tools/text.js";
+import { make } from "../shared/dom.js";
+import { openMenu, placeBeside } from "./menu.js";
+import { face, nameTag, namesWith } from "../shared/people.js";
+import { claim } from "../shared/room.js";
+import { drawBrief, drawTrace } from "../shared/text.js";
 import {
   channelNames,
   current,
