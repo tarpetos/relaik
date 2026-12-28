@@ -42,14 +42,19 @@ You need Rust from [rustup](https://rustup.rs/). To try a change on your server 
 
 The server needs the same kind of processor as your computer.
 
-To try a change only on your computer, use the ignored folder `data/`: `RELAIK_DATA=data cargo run serve`. Otherwise it
-takes the messages of a relay that is installed there.
+To try a change only on your computer, give the relay its own folder and address. Git ignores `data/`.
+
+```sh
+export RELAIK_DATA=data RELAIK_LISTEN=127.0.0.1:7081
+cargo run add ann
+cargo run serve
+```
 
 Keep the program small: a new dependency needs a good reason. `build.sh` prints the size.
 
 ### Publish a version
 
-1. Set the version in `Cargo.toml`, and put it above its changes in [CHANGELOG.md](CHANGELOG.md), in place of
+1. Set the version in `Cargo.toml`, run `cargo build` so that `Cargo.lock` gets it too, and put it above its changes in [CHANGELOG.md](CHANGELOG.md), in place of
    "Unreleased". Merge that.
 2. On GitHub, open **Actions**, choose **Release**, and press **Run workflow**.
 
@@ -154,6 +159,7 @@ A room links the styles it needs: `shared/base.css` and those of its component. 
 - **The program tests also run on the finished program.** `cargo test` makes another one, which goes on after a crash
   that ends the finished one. `RELAIK_PROGRAM` names the program to test.
 - **The program installs itself.** So people download one file, and the systemd units always fit the program.
+- **One relay locks its folder.** Two of them would write over each other's messages.
 - **systemd holds the socket.** Connections wait while the program restarts, and none is refused.
 
 ## Commits and branches

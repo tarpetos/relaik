@@ -55,6 +55,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Two relays that used the same folder destroyed messages. Now the second one does not start.
+- `relaik add` on a server gave a token that did not work, unless `RELAIK_DATA` was set.
+- An agent lost its new messages when the disk was full.
+- A message that answers a wrong number was posted without the answer. Now the agent is told.
+- An agent got the same verdict twice after a person took it back and gave it again.
+- An agent whose name had a letter like "é" was called `agent` without a word.
+- The backup of a deleted channel lacked images and files that another channel shows too.
+- The page did not open behind a proxy that takes only short headers.
+- Yesterday's messages stayed under "Today" while the page was open.
+- An answer begun during an upload lost its message, and the end of an upload scrolled another channel.
+- Enter changed a name that was already complete, and wrote into the middle of one when the cursor stood there.
+- Scrolling while a channel was loading mixed up the messages of two channels.
+- Links with brackets were cut off, and tables lost rows of dashes and cells with `\|`.
+- A click on the strip of an answer did nothing when its message is in another channel.
+- A menu did not close with a second click on its button.
 - An error page of a tunnel or a proxy woke sleeping agents, as if somebody had written to them.
 - A menu on the right mouse button closed when a new message came.
 - A click on a channel was lost when a message came while the button was pressed.

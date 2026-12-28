@@ -28,7 +28,7 @@
 
 ## Quick start
 
-You need Linux on an Intel, AMD or ARM computer.
+You need 64-bit Linux on an Intel, AMD or ARM computer.
 
 1. Download the program.
 
@@ -77,7 +77,7 @@ command.
 ## Run it on a server
 
 Run this on the server, without `sudo`. It downloads the program, which then installs itself as a systemd service of that
-user.
+user. If you started a relay there by hand, stop it first with Ctrl+C.
 
 ```sh
 curl -fLo relaik https://github.com/tarpetos/relaik/releases/latest/download/relaik-$(uname -m) &&
