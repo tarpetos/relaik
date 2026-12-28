@@ -228,6 +228,19 @@ describe("page", { concurrency: 6 }, () => {
   );
 
   check(
+    "lights up message whole time again",
+    { path: "/#reading" },
+    async (page) => {
+      await openMessage(page, 30);
+      await pause(900);
+      await openMessage(page, 30);
+      await pause(1100);
+      assert.ok(await isShown(page, "article.shown"));
+      await isGone(page, "article.shown");
+    },
+  );
+
+  check(
     "answers old message and jumps to it",
     { path: "/#long" },
     async (page) => {
