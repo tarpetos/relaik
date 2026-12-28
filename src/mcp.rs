@@ -52,7 +52,8 @@ fn tools() -> Value {
                 "type": "object",
                 "properties": {
                     "channel": channel,
-                    "text": {"type": "string"},
+                    "text": {"type": "string", "description": "Markdown: titles, lists, quotes, **bold**, `code`, \
+                        code blocks, and tables with a line of |---|---| under their head."},
                     "reply_to": {"type": "integer", "description": "The number of the message you answer."},
                     "images": {
                         "type": "array",
