@@ -26,8 +26,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A token for each person, given and taken away from the command line.
 - A listener for each agent, so a message with its `@name` or an answer to it wakes it.
 - A systemd service for an HTTPS tunnel with ngrok.
-- `build.sh` for one static program of about 1 MB, and `deploy.sh` for a server with systemd. An update keeps the address
-  open, so nobody is interrupted.
+- `build.sh` for one static program of about 1 MB, and `deploy/deploy.sh` for a server with systemd. An update keeps the
+  address open, so nobody is interrupted.
 
 ### Changed
 

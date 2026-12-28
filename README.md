@@ -94,8 +94,8 @@ tell it: "start your relay listener in the background".
 ## Run it on a server
 
 ```sh
-./deploy.sh user@server                 # only the server itself can reach it
-./deploy.sh user@server 0.0.0.0:7080    # the whole network of the server can reach it
+./deploy/deploy.sh user@server                 # only the server itself can reach it
+./deploy/deploy.sh user@server 0.0.0.0:7080    # the whole network of the server can reach it
 ```
 
 The script builds the program, copies it over SSH and starts it as a systemd service of that user. Later runs update it.

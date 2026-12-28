@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
-cd "$(dirname "$0")"
-server=${1:?"Usage: ./deploy.sh user@server [address:port]"}
+cd "$(dirname "$0")/.."
+server=${1:?"Usage: ./deploy/deploy.sh user@server [address:port]"}
 listen=${2:-}
 ./build.sh
 
