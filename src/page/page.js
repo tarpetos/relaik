@@ -23,6 +23,7 @@ const MOST_RESULTS = 100;
 const SHOWN_BEFORE = 60;
 const SHOWN_TEXT = 400;
 const DEEPEST_QUOTE = 4;
+const QUOTE_MARK = /^\s*> ?/;
 const VERDICTS = { like: "Like: yes, go ahead", dislike: "Dislike: no, do not do it" };
 const isCalm = matchMedia("(prefers-reduced-motion: reduce)");
 let me = "", channel = null, lastTarget = null, answered = null, source = null, newest = 0;
@@ -148,13 +149,13 @@ function isKnown(name) {
 }
 
 function phrase(text, detail = "full") {
-  const parts = [], pattern = /`([^`\n]+)`|\*\*([^*\n]+)\*\*|(https?:\/\/[^\s<>"'`]*[^\s<>"'`.,;:!?)\]])|(?<![\w./-])@([\w./-]*[\w-])/g;
+  const parts = [], isExact = detail === "exact", pattern = /`([^`\n]+)`|\*\*([^*\n]+)\*\*|(https?:\/\/[^\s<>"'`]*[^\s<>"'`.,;:!?)\]])|(?<![\w./-])@([\w./-]*[\w-])/g;
   let from = 0;
   for (const match of text.matchAll(pattern)) {
     const [whole, code, bold, address, name] = match;
     let node = whole;
-    if (code) node = make("code", "", code);
-    else if (bold) node = make("strong", "", ...phrase(bold, detail));
+    if (code) node = make("code", "", isExact ? whole : code);
+    else if (bold) node = isExact ? make("span", "", "**", ...phrase(bold, detail), "**") : make("strong", "", ...phrase(bold, detail));
     else if (address && detail === "full") {
       node = make("a", "", address);
       node.href = address;
@@ -245,6 +246,8 @@ function proseOf(text) {
   return nodes;
 }
 
+const turnsCode = line => line.split("```").length % 2 === 0;
+
 function fill(node, text, depth = 0) {
   let run = [], isQuote = false, isCode = false;
   const flush = () => {
@@ -256,9 +259,9 @@ function fill(node, text, depth = 0) {
     run = [];
   };
   for (const line of text.split("\n")) {
-    const mark = !isCode && depth < DEEPEST_QUOTE && line.match(/^\s*> ?/);
+    const mark = !isCode && depth < DEEPEST_QUOTE && line.match(QUOTE_MARK);
     if (!!mark !== isQuote) { flush(); isQuote = !!mark; }
-    if (!mark && line.split("```").length % 2 === 0) isCode = !isCode;
+    if (!mark && turnsCode(line)) isCode = !isCode;
     run.push(mark ? line.slice(mark[0].length) : line);
   }
   flush();
@@ -270,6 +273,16 @@ function fillPlain(node, text) {
     node.append(...proseOf(parts[at]));
     if (at + 2 < parts.length) node.append(block(parts[at + 2].replace(/\n$/, ""), parts[at + 1].trim() || "code"));
   }
+}
+
+function traceOf(text) {
+  let isCode = false;
+  return text.split("\n").flatMap((line, index) => {
+    const isQuote = !isCode && QUOTE_MARK.test(line), turns = !isQuote && turnsCode(line), start = index ? ["\n"] : [];
+    const parts = isCode || turns ? [make("code", "", line)] : isQuote ? [make("span", "cited", ...phrase(line, "exact"))] : phrase(line, "exact");
+    if (turns) isCode = !isCode;
+    return [...start, ...parts];
+  });
 }
 
 const addressOf = image => "/images/" + image.id;
@@ -698,7 +711,7 @@ function mention(name) {
   closePanel();
   closeSearch();
   draft.focus();
-  fitDraft();
+  traceDraft();
 }
 
 const messageAt = node => messageOf(Number((node.closest ? node : node.parentElement)?.closest("article")?.id.slice(1)));
@@ -713,7 +726,7 @@ function quote(message, text) {
   startAnswer(message);
   draft.value = `${before}${before && "\n\n"}${text.split("\n").map(line => `> ${line}`.trimEnd()).join("\n")}\n\n`;
   draft.setSelectionRange(draft.value.length, draft.value.length);
-  fitDraft();
+  traceDraft();
   draft.scrollTop = draft.scrollHeight;
 }
 
@@ -908,6 +921,7 @@ async function refresh() {
   takeState(await ask("/api/state"));
   drawChannels();
   drawPeople();
+  traceDraft();
 }
 
 function stateOf(agent) {
@@ -976,6 +990,7 @@ function hideHints() {
 function takeHint(hint) {
   const draft = $("draft"), end = draft.selectionStart;
   draft.setRangeText(`${hint.name} `, end - hintedPart().length, end, "end");
+  traceDraft();
   hideHints();
 }
 
@@ -1194,12 +1209,14 @@ function complain(problem) {
   $("failed").hidden = false;
 }
 
-function fitDraft() {
-  const list = $("list"), top = list.scrollTop;
-  $("draft").style.height = "";
-  $("draft").style.height = $("draft").scrollHeight + "px";
-  list.scrollTop = top;
-  stay();
+function traceDraft() {
+  const text = $("draft").value;
+  $("trace").replaceChildren(...traceOf(text), /(^|\n)$/.test(text) ? "\u200b" : "");
+  followDraft();
+}
+
+function followDraft() {
+  $("trace").scrollTop = $("draft").scrollTop;
 }
 
 async function addFiles(files) {
@@ -1298,7 +1315,7 @@ $("write").onsubmit = async event => {
     }
     await ask("/api/messages", { channel: destination, text, reply_to: answered?.id, images, files });
     $("draft").value = "";
-    $("draft").style.height = "";
+    traceDraft();
     [...pending].forEach(dropPending);
     stopAnswer();
     goToEnd("instant");
@@ -1310,7 +1327,8 @@ $("write").onsubmit = async event => {
   }
 };
 
-$("draft").oninput = () => { fitDraft(); showHints(); };
+$("draft").oninput = () => { traceDraft(); showHints(); };
+$("draft").onscroll = followDraft;
 $("draft").onblur = hideHints;
 $("draft").onclick = showHints;
 $("draft").onkeydown = event => {

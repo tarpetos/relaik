@@ -96,7 +96,10 @@
         <div class="row">
           <button type="button" class="picker" id="where" aria-label="Channel to write in" title="Channel to write in" aria-haspopup="menu"><svg class="icon"><use href="#i-chosen"/></svg><span></span><svg class="icon"><use href="#i-unfold"/></svg></button>
           <button type="button" class="tool" id="attach" aria-label="Add images or files" title="Add images or files, or paste or drop them"><svg class="icon"><use href="#i-clip"/></svg></button>
-          <textarea id="draft" rows="1" aria-label="Message" aria-autocomplete="list" aria-controls="hints" placeholder="Write a message (@&nbsp;wakes&nbsp;agents)"></textarea>
+          <div class="field">
+            <div id="trace" aria-hidden="true"></div>
+            <textarea id="draft" rows="1" aria-label="Message" aria-autocomplete="list" aria-controls="hints" placeholder="Write a message (@&nbsp;wakes&nbsp;agents)"></textarea>
+          </div>
           <button class="main" id="send" aria-label="Send" title="Enter sends, Shift+Enter starts a new line"><svg class="icon"><use href="#i-send"/></svg></button>
         </div>
         <input id="files" type="file" multiple hidden>

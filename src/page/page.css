@@ -846,17 +846,33 @@ tr > :last-child { padding-inline-end: 0; }
 .row { display: flex; align-items: end; gap: 4px; padding: 7px; }
 .row .tool { inline-size: 38px; block-size: 38px; border-radius: 50%; }
 
-#draft {
-  flex: 1 1 0;
-  min-inline-size: 0;
-  border: 0;
-  background: none;
-  resize: none;
-  outline: 0;
+.field { display: grid; flex: 1 1 0; min-inline-size: 0; }
+
+#draft, #trace {
+  grid-area: 1 / 1;
   max-block-size: 40vh;
-  min-block-size: 38px;
   padding: 7px 6px;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  scrollbar-gutter: stable;
 }
+
+#draft { block-size: 100%; border: 0; border-radius: 0; background: none; resize: none; }
+#trace { min-inline-size: 0; overflow: hidden; color: transparent; pointer-events: none; user-select: none; }
+
+#trace :is(.at, code) {
+  padding: 0;
+  border-radius: 3px;
+  box-decoration-break: clone;
+  background: var(--shade);
+  box-shadow: 0 0 0 2px var(--shade);
+  color: inherit;
+  font: inherit;
+}
+
+#trace .at { --shade: color-mix(in oklab, var(--accent), var(--card) 68%); }
+#trace code { --shade: color-mix(in oklab, var(--text), var(--card) 88%); }
+#trace .cited { box-decoration-break: clone; box-shadow: -5px 0 0 -2px var(--edge); }
 
 #draft:placeholder-shown {
   overflow: hidden;
@@ -1284,7 +1300,7 @@ tr > :last-child { padding-inline-end: 0; }
   #link { font-size: 0; margin-inline-end: 6px; }
   #list { padding: 0 10px calc(var(--write-height) + 14px); scrollbar-gutter: auto; }
   #write { padding: 0 8px 8px; }
-  #draft { font-size: 16px; }
+  #draft, #trace { font-size: 16px; }
   #hints { inset-inline-start: 8px; inline-size: calc(100% - 16px); }
   #end { inset-block-end: calc(var(--write-height) + 12px); }
   #search form { flex-wrap: wrap; padding: 10px; }

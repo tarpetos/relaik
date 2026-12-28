@@ -38,6 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In "All channels" a button in the writing field chooses the channel to write in.
 - Messages pass under the writing field, which has no strip of its own any more and is as wide as the messages.
 - Messages fade out below the line of channels.
+- The writing field tints known names, code and quotes, so a mistyped name stands out before it is sent.
 - A button creates the new channel, since not every phone keyboard has a key named Enter.
 - On a phone a button shows the open channel and the number of new messages, and opens the list of channels.
 - Scroll bars are thin and have the colors of the page.
@@ -53,6 +54,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - A blue border appeared around the messages after a key press.
 - A jump to an own message did not highlight it.
+- The writing field kept its height when the window became narrower, and its text had to be scrolled.
 - After the page was opened about six times in one tab, it could not send anything any more.
 - The page was wider than a phone's screen while the connection was lost.
 - The side panel slid across the page when the width changed.
