@@ -1265,6 +1265,37 @@ describe("page", { concurrency: 6 }, () => {
   });
 
   check(
+    "writes above channel button on phone",
+    { ...PHONE, messages: { ["m".repeat(32)]: 1 } },
+    async (page) => {
+      const boxes = () =>
+        page.run(() =>
+          ["#draft", "#attach", "#where", "#send", ".row"].map((selector) =>
+            one(selector).getBoundingClientRect().toJSON(),
+          ),
+        );
+      const isInRow = async () => {
+        const [draft, attach, where, send, row] = await boxes();
+        assert.ok(row.width - draft.width < 20, `${draft.width}`);
+        for (const button of [attach, where, send])
+          assert.ok(button.top >= draft.bottom && button.bottom <= row.bottom);
+        assert.ok(attach.right < where.left && where.right < send.left);
+        assert.ok(send.right <= row.right);
+      };
+      await isInRow();
+      await page.click("#where");
+      await page.click("#options .stop:nth-child(4)");
+      await holds(page, "#where", "mmm");
+      await isInRow();
+      await page.click("article .answer");
+      await isGone(page, "#where");
+      const [draft, attach, , send] = await boxes();
+      assert.ok(attach.right < draft.left && draft.right < send.left);
+      assert.ok(Math.abs(attach.bottom - send.bottom) < 1);
+    },
+  );
+
+  check(
     "keeps menu beside its button while keyboard closes",
     PHONE,
     async (page) => {

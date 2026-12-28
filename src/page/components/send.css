@@ -22,7 +22,10 @@
 .row { display: flex; align-items: end; gap: 4px; padding: 7px; }
 .row .tool { inline-size: 38px; block-size: 38px; border-radius: 50%; }
 
+#attach { grid-area: attach; }
+
 #send {
+  grid-area: send;
   display: grid;
   place-items: center;
   flex: none;
@@ -78,4 +81,10 @@
 @media (width <= 720px) {
   :host { padding: 0 8px 8px; }
   .gutter { display: none; }
+
+  .row:has(page-where:not([hidden])) {
+    --draft-side: 10px;
+    display: grid;
+    grid-template: "draft draft draft" auto "attach where send" auto / auto minmax(0, 1fr) auto;
+  }
 }

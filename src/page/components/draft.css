@@ -1,9 +1,9 @@
-.field { display: grid; flex: 1 1 0; min-inline-size: 0; }
+.field { grid-area: draft; display: grid; flex: 1 1 0; min-inline-size: 0; }
 
 #draft, #trace {
   grid-area: 1 / 1;
   max-block-size: 40vh;
-  padding: 7px 6px;
+  padding: 7px var(--draft-side, 6px);
   overflow-wrap: break-word;
   white-space: pre-wrap;
   scrollbar-gutter: stable;
@@ -33,7 +33,7 @@
   line-height: calc(1.6em + 14px);
 }
 
-#where { max-inline-size: 40%; background: var(--well); }
+#where { grid-area: where; justify-self: start; max-inline-size: 40%; background: var(--well); }
 
 #answering {
   display: flex;
@@ -97,6 +97,7 @@
 }
 
 @media (width <= 720px) {
+  #where { max-inline-size: 100%; }
   #draft, #trace { font-size: 16px; }
   #hints { inset-inline-start: 8px; inline-size: calc(100% - 16px); }
 }

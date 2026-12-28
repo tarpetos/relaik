@@ -13,7 +13,7 @@ const touchscreen = matchMedia("(pointer: coarse)");
 const NAME_REST = /^[\w./-]*/;
 const { draft, trace, hints: list } = claim("draft");
 const { answering } = claim("answering");
-const { where } = claim("where");
+const { room: whereRoom, where } = claim("where");
 let hints = [];
 let chosen = 0;
 let answered = null;
@@ -30,7 +30,7 @@ export const focusDraft = () => draft.focus();
 export function drawDraft() {
   traceDraft();
   where.querySelector("span").textContent = targetChannel();
-  where.hidden = answered !== null || conversation.channel !== null;
+  whereRoom.host.hidden = answered !== null || conversation.channel !== null;
 }
 
 function targetChannel() {
