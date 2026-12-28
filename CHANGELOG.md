@@ -31,6 +31,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Messages and the input use the full width of the page: others at the left edge, own ones at the right edge.
+- The button to send shows only its icon.
+- The icon in the browser tab has a ring as its second dot, like the logo on the page.
 - The page draws the last 60 messages at first and loads older ones while scrolling up.
 - A jump to an old message loads only the messages around it, so it takes no longer in a large channel.
 - Deleting a channel no longer makes others wait, and needs no extra memory.
