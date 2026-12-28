@@ -288,8 +288,7 @@ impl Listener {
 
 async fn wait(State(relay): Shared, Query(listener): Query<Listener>) -> Response {
     if !listener.is_valid(&relay) {
-        return (StatusCode::UNAUTHORIZED, "This listener is not valid. Call overview for a new one.\n")
-            .into_response();
+        return "This listener is not valid. Call overview for a new one.\n".into_response();
     }
     match relay.store.wait_for_call(&listener.agent, LISTENS).await {
         Some(Message { verdict: Some(_), from, channel, reply_to, .. }) => format!(

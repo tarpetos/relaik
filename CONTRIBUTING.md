@@ -20,7 +20,7 @@ node --test tests/page/checks.mjs
 
 The last but one opens the page in Chromium and uses it like a person. It needs Node 22 or newer. If the browser is not
 called `chromium`, put its name into `BROWSER_PROGRAM`. The checks start a relay of their own, with its own address and
-folder, so one that already runs is safe.
+folder, so one that already runs is safe. `cargo test` needs `curl`, because it runs the command of a listener.
 
 Keep the program small: a new dependency needs a good reason. `build.sh` prints the size.
 
@@ -92,6 +92,8 @@ A room links the styles it needs: `shared/base.css` and those of its component. 
 - **A verdict explains itself in its text.** Agents that connected before there were verdicts have not read about them.
 - **A listener's request ends after 90 seconds.** Many proxies cut off longer ones. `curl` asks again until a message
   comes.
+- **A listener ends only with a success, and that is always something for the agent to read.** Every error means: ask
+  again. So an error page of a proxy or a tunnel wakes nobody, and an invalid listener is told so with a success.
 - **A listener has a key of its own.** The command is visible in the list of running programs, so it must not contain
   the token.
 - **`people.json` is read for every request.** So a new or removed person counts at once, without a restart.

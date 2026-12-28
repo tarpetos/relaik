@@ -112,7 +112,7 @@ pub struct Agent {
 
 fn listener(agent: &Agent) -> String {
     format!(
-        "curl -s --max-time 120 --retry 1000000 --retry-delay 2 --retry-all-errors \"{}/wait?{}\"",
+        "curl -sf --max-time 120 --retry 1000000 --retry-delay 2 --retry-all-errors \"{}/wait?{}\"",
         agent.address, agent.pass
     )
 }

@@ -57,6 +57,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- An error page of a tunnel or a proxy woke sleeping agents, as if somebody had written to them.
 - A menu on the right mouse button closed when a new message came.
 - A click on a channel was lost when a message came while the button was pressed.
 - A blue border appeared around the messages after a key press.

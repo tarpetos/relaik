@@ -7,14 +7,19 @@ use crate::web::router;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
+use axum::middleware::{Next, from_fn};
+use axum::response::IntoResponse;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
+use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
+use tokio::net::TcpListener;
+use tokio::task::spawn_blocking;
 use tower::ServiceExt;
 
 struct Folder(PathBuf);
@@ -363,8 +368,39 @@ async fn listener_needs_valid_key() {
     assert_ne!(key, people.listener_key("ann", "api").unwrap());
     for query in [format!("agent=ann/api&key={key}"), format!("agent=ann/api&key={token}"), "agent=eve/x&key=".into()] {
         let request = Request::get(format!("/wait?{query}")).body(Body::empty()).unwrap();
-        assert_eq!(server.clone().oneshot(request).await.unwrap().status(), StatusCode::UNAUTHORIZED, "{query}");
+        let response = server.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "{query}");
+        let answer = response.into_body().collect().await.unwrap().to_bytes();
+        assert!(answer.starts_with(b"This listener is not valid"), "{query}");
     }
+}
+
+#[tokio::test]
+async fn listener_sleeps_through_error_page() {
+    let folder = Folder::new();
+    let people = People::open(&folder.0);
+    let (ann, bob) = (people.add("ann").unwrap(), people.add("bob").unwrap());
+    let relay = server(&folder);
+    tool(&relay, &bob, "web", "post_message", json!({"channel": "a", "text": "@ann/api hello"})).await;
+    let overview = tool(&relay, &ann, "api", "overview", json!({})).await;
+    let command = overview.lines().find(|line| line.contains("/wait?")).unwrap();
+
+    static ASKED: AtomicUsize = AtomicUsize::new(0);
+    let tunnel =
+        relay.layer(from_fn(async |request: Request<Body>, next: Next| match ASKED.fetch_add(1, Ordering::Relaxed) {
+            0 => (StatusCode::NOT_FOUND, "<!DOCTYPE html>").into_response(),
+            _ => next.run(request).await,
+        }));
+    let socket = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = socket.local_addr().unwrap().to_string();
+    let command = command.replace("127.0.0.1:7080", &address);
+    assert!(command.contains(&address), "{command}");
+    tokio::spawn(async { axum::serve(socket, tunnel).await });
+
+    let heard = spawn_blocking(|| Command::new("sh").arg("-c").arg(command).output()).await.unwrap().unwrap();
+    let heard = String::from_utf8(heard.stdout).unwrap();
+    assert!(heard.starts_with("bob/web wrote #1 in a"), "{heard}");
+    assert_eq!(ASKED.load(Ordering::Relaxed), 2);
 }
 
 #[tokio::test(start_paused = true)]
