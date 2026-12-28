@@ -591,16 +591,4 @@ impl Drop for Waiting<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::names;
-
-    #[test]
-    fn knows_who_is_meant() {
-        for text in ["@ann/api hi", "ask @api.", "(@Ann)", "hi @all!", "@bob @api"] {
-            assert!(names(text, "ann/api"), "{text}");
-        }
-        for text in ["ann/api", "me@api", "@apis", "@bob/api", "@", "\u{457}@", "@ann/web"] {
-            assert!(!names(text, "ann/api"), "{text}");
-        }
-    }
-}
+mod tests;
