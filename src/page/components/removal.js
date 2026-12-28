@@ -43,10 +43,9 @@ export async function loseChannel(name, by) {
   closeMenuAbout(name);
   dropChannel(name);
   stopAnswerIn(name);
-  if (wasOpen || (isOwn && current !== null)) {
-    await choose(null);
-    focusList();
-  } else if (current === null) await forgetMessages(name);
+  if (wasOpen) await choose(null);
+  else if (current === null) await forgetMessages(name);
+  if (wasOpen || isOwn) focusList();
   if (wasOpen && !isOwn)
     tell(`${by ?? "Somebody"} deleted #${name} and its messages`);
 }

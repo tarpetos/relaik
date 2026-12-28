@@ -918,6 +918,23 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await isOpen(page, "made-by-button");
   });
 
+  alone("stays in channel while deleting another", async (other, page) => {
+    await other.post("bob", "general", "stays");
+    await other.post("bob", "old", "goes");
+    await page.click("#line [data-name=general]");
+    await holds(page, "#line [data-name=old]", "old");
+    await page.run(() =>
+      one("#line [data-name=old]").dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+      ),
+    );
+    await page.click("#options .bad");
+    await page.click("#remove");
+    await isGone(page, "#line [data-name=old]");
+    await isOpen(page, "general");
+    await holds(page, "#messages", "stays");
+  });
+
   alone("shows rings only with Tab", async (other, page) => {
     await page.click("#line [data-name=general]");
     await isOpen(page, "general");
