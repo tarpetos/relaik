@@ -37,6 +37,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The end of a large upload no longer makes others wait.
 - In "All channels" a button in the writing field chooses the channel to write in.
 - Messages pass under the writing field, which has no strip of its own any more and is as wide as the messages.
+- Messages fade out below the line of channels.
 - Scroll bars are thin and have the colors of the page.
 - The name of a new channel is typed into the line of channels, as its next stop.
 - Buttons get a colored border only while the Tab key moves between them, not after a click.

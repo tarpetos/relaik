@@ -443,12 +443,22 @@ button.channel:hover { color: var(--accent); }
 
 .stage { position: relative; min-block-size: 0; }
 
+.stage::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: -1px var(--bar, 0px) auto 0;
+  block-size: 29px;
+  background: linear-gradient(var(--back) 1px, transparent);
+  pointer-events: none;
+}
+
 #list {
   block-size: 100%;
   overflow-y: auto;
   overflow-anchor: none;
   scrollbar-gutter: stable;
-  scroll-padding-block-end: var(--write-height);
+  scroll-padding-block: 28px var(--write-height);
   padding: 0 24px calc(var(--write-height) + 20px);
 }
 
@@ -456,7 +466,7 @@ button.channel:hover { color: var(--accent); }
 
 #older {
   display: block;
-  margin: 8px auto 0;
+  margin: 24px auto 0;
   color: var(--mark);
   font-weight: 600;
   font-size: 14px;
