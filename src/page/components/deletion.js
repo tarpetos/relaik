@@ -7,17 +7,17 @@ import { ask } from "../shared/relay.js";
 import { claim } from "../shared/room.js";
 
 const {
-  removal: dialog,
-  removed: question,
+  deletion: dialog,
+  deleted: question,
   loss,
-  unremoved: refusal,
+  undeleted: refusal,
   keep,
-  remove,
-} = claim("removal");
+  delete: confirm,
+} = claim("deletion");
 let asked = null;
-let removing = null;
+let deleting = null;
 
-export const isRemovalOpen = () => dialog.open;
+export const isDeletionOpen = () => dialog.open;
 
 export function drawLoss() {
   if (!dialog.open) return;
@@ -27,7 +27,7 @@ export function drawLoss() {
   loss.textContent = `${lost} with it, for everybody. This cannot be undone here.`;
 }
 
-export function confirmRemoval(name) {
+export function confirmDeletion(name) {
   closeMenu();
   asked = name;
   refusal.textContent = "";
@@ -37,7 +37,7 @@ export function confirmRemoval(name) {
 }
 
 export async function loseChannel(name, by) {
-  const isOwn = removing === name;
+  const isOwn = deleting === name;
   const wasOpen = current === name;
   if (asked === name) dialog.close();
   closeMenuAbout(name);
@@ -50,10 +50,10 @@ export async function loseChannel(name, by) {
     tell(`${by ?? "Somebody"} deleted #${name} and its messages`);
 }
 
-remove.onclick = async () => {
+confirm.onclick = async () => {
   const name = asked;
-  removing = name;
-  remove.disabled = true;
+  deleting = name;
+  confirm.disabled = true;
   refusal.textContent = "";
   try {
     await ask("DELETE", `/api/channels/${encodeURIComponent(name)}`);
@@ -61,8 +61,8 @@ remove.onclick = async () => {
   } catch (problem) {
     refusal.textContent = `Not deleted: ${problem.message}`;
   } finally {
-    removing = null;
-    remove.disabled = false;
+    deleting = null;
+    confirm.disabled = false;
   }
 };
 keep.onclick = () => dialog.close();

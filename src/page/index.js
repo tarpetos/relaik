@@ -1,6 +1,6 @@
 import { entriesForNothing } from "./components/context.js";
 import { refresh, connect, disconnect } from "./components/live.js";
-import { isRemovalOpen } from "./components/removal.js";
+import { isDeletionOpen } from "./components/deletion.js";
 import { openSearch } from "./components/search.js";
 import { addFiles } from "./components/send.js";
 import { choose, isGone } from "./components/channels.js";
@@ -68,7 +68,7 @@ document.addEventListener("keydown", (event) => {
     !event.shiftKey &&
     !event.altKey &&
     event.code === "KeyK";
-  if (!isShortcut || inside.hidden || isViewing() || isRemovalOpen()) return;
+  if (!isShortcut || inside.hidden || isViewing() || isDeletionOpen()) return;
   event.preventDefault();
   openSearch("here");
 });

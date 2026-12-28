@@ -110,13 +110,13 @@ A room links the styles it needs: `shared/base.css` and those of its component. 
 | ----------------- | ------------------------------------------------------------------ |
 | `channels`        | Which channels there are, the line of them, and naming a new one   |
 | `context`         | What the right mouse button offers                                 |
+| `deletion`        | Deleting a channel                                                 |
 | `draft`           | The writing field                                                  |
 | `list`, `message` | Which messages are loaded and where the list stands, one message   |
 | `live`            | The connection for new messages, and what to do after it broke off |
 | `login`           | The form for the token                                             |
 | `menu`, `notice`  | Every menu, and short notices                                      |
 | `panel`           | The side panel                                                     |
-| `removal`         | Deleting a channel                                                 |
 | `search`          | Searching                                                          |
 | `send`            | Sending with images and files                                      |
 | `theme`           | Light, dark, or like the system                                    |

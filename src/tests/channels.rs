@@ -28,7 +28,7 @@ async fn only_people_delete_channel_and_open_pages_hear_it() {
     let mut events = person.events_after(3).await;
     assert_eq!(person.delete_channel("old").await, StatusCode::OK);
     let event = events.next().await.unwrap();
-    assert!(event.contains("event: removed") && event.contains(r#"{"channel":"old","by":"ann"}"#), "{event}");
+    assert!(event.contains("event: deleted") && event.contains(r#"{"channel":"old","by":"ann"}"#), "{event}");
     assert_eq!(person.delete_channel("old").await, StatusCode::NOT_FOUND);
 }
 

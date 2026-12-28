@@ -1,4 +1,4 @@
-#removal {
+#deletion {
   inline-size: min(430px, calc(100% - 28px));
   padding: 22px 24px;
   border: 0;
@@ -8,11 +8,11 @@
   box-shadow: 0 12px 40px rgb(0 0 0 / .3);
 }
 
-#removal::backdrop { background: rgb(0 0 0 / .5); }
-#removal h2 { font-size: 18px; margin: 0 0 8px; overflow-wrap: anywhere; }
-#removal .problem { margin-block-start: 8px; }
+#deletion::backdrop { background: rgb(0 0 0 / .5); }
+#deletion h2 { font-size: 18px; margin: 0 0 8px; overflow-wrap: anywhere; }
+#deletion .problem { margin-block-start: 8px; }
 
-#removal div {
+#deletion div {
   display: flex;
   flex-wrap: wrap;
   justify-content: end;
@@ -20,7 +20,7 @@
   margin-block-start: 22px;
 }
 
-#removal button {
+#deletion button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -30,6 +30,6 @@
   background: var(--well);
 }
 
-#removal button:hover { background: var(--line); }
-#removal #remove { background: #b3352f; color: #fff; }
-#removal #remove:hover { background: #972a25; }
+#deletion button:hover { background: var(--line); }
+#deletion #delete { background: #b3352f; color: #fff; }
+#deletion #delete:hover { background: #972a25; }

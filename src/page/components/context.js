@@ -12,7 +12,7 @@ import { closePanel, fillAgentMenu } from "./panel.js";
 import { make } from "../shared/dom.js";
 import { complain, copyAndTell } from "./notice.js";
 import { isMine, me } from "../shared/people.js";
-import { confirmRemoval } from "./removal.js";
+import { confirmDeletion } from "./deletion.js";
 import { closeSearch, openSearch } from "./search.js";
 
 const entry = (picture, text, action, kind) => ({
@@ -36,7 +36,7 @@ function entriesForChannel(name) {
       entry("channel", "Open", () => choose(name).catch(complain)),
     entry("find", `Search in #${name}`, search),
     !isUnmade(name) &&
-      entry("bin", "Delete channel", () => confirmRemoval(name), "bad"),
+      entry("bin", "Delete channel", () => confirmDeletion(name), "bad"),
   ];
 }
 

@@ -906,11 +906,11 @@ describe("page of another relay", { concurrency: 4 }, () => {
       "Search in #ideasDelete channel",
     );
     await page.click("#options .bad");
-    await holds(page, "#removal", "1 message goes with it");
-    await page.click("#remove");
+    await holds(page, "#deletion", "1 message goes with it");
+    await page.click("#delete");
     await isOpen(page, "");
     await page.until(
-      () => !one("#line [data-name=ideas]") && !one("#removal").open,
+      () => !one("#line [data-name=ideas]") && !one("#deletion").open,
     );
     await page.click("#create");
     await page.type("made-by-button");
@@ -929,7 +929,7 @@ describe("page of another relay", { concurrency: 4 }, () => {
       ),
     );
     await page.click("#options .bad");
-    await page.click("#remove");
+    await page.click("#delete");
     await isGone(page, "#line [data-name=old]");
     await isOpen(page, "general");
     await holds(page, "#messages", "stays");

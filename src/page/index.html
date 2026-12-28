@@ -161,16 +161,16 @@
   <div id="options" popover="manual" role="menu"></div>
 </template></page-menu>
 
-<page-removal><template shadowrootmode="closed">
+<page-deletion><template shadowrootmode="closed">
   <link rel="stylesheet" href="/page/shared/base.css">
-  <link rel="stylesheet" href="/page/components/removal.css">
-  <dialog id="removal" aria-labelledby="removed" aria-describedby="loss">
-    <h2 id="removed"></h2>
+  <link rel="stylesheet" href="/page/components/deletion.css">
+  <dialog id="deletion" aria-labelledby="deleted" aria-describedby="loss">
+    <h2 id="deleted"></h2>
     <p id="loss"></p>
-    <p class="problem" id="unremoved" role="alert"></p>
-    <div><button id="keep" autofocus>Cancel</button><button id="remove"><svg class="icon"><use href="/page/icons.svg#bin"/></svg>Delete channel</button></div>
+    <p class="problem" id="undeleted" role="alert"></p>
+    <div><button id="keep" autofocus>Cancel</button><button id="delete"><svg class="icon"><use href="/page/icons.svg#bin"/></svg>Delete channel</button></div>
   </dialog>
-</template></page-removal>
+</template></page-deletion>
 
 <page-viewer><template shadowrootmode="closed">
   <link rel="stylesheet" href="/page/shared/base.css">

@@ -7,7 +7,7 @@ import { complain, hideProblem } from "./notice.js";
 import { takePeople } from "../shared/people.js";
 import { askState } from "../shared/relay.js";
 import { claim } from "../shared/room.js";
-import { drawLoss, loseChannel } from "./removal.js";
+import { drawLoss, loseChannel } from "./deletion.js";
 
 const LOST_AFTER = 2500;
 const SLEPT = 30 * 1000;
@@ -68,7 +68,7 @@ function openSource() {
       RETRY,
     );
   };
-  source.addEventListener("removed", ({ data }) => {
+  source.addEventListener("deleted", ({ data }) => {
     const { channel, by } = JSON.parse(data);
     loseChannel(channel, by).catch(ignore);
   });

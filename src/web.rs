@@ -249,7 +249,7 @@ async fn events(State(relay): Shared, _: Person, headers: HeaderMap, Query(since
             }
             if let Some(deletion) = relay.store.deletion(deletions) {
                 relay.people.person_of(&token)?;
-                let event = Event::default().event("removed").json_data(&deletion).ok()?;
+                let event = Event::default().event("deleted").json_data(&deletion).ok()?;
                 return Some((Ok::<_, Infallible>(event), (changes, after, deletions + 1, relay, token)));
             }
             let found = relay.store.after(after, 200);
