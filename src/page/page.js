@@ -16,7 +16,6 @@ const GLIDE = 250;
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const PEOPLE_COLORS = 6;
 const LONGEST_NAME = 32;
-const NAMING_WIDTH = 288;
 const EVERYBODY = "all";
 const FIRST_CHANNEL = "general";
 const FOLDED = "folded";
@@ -522,17 +521,17 @@ function openSearch(scope) {
 }
 
 function openNaming() {
-  const left = Math.min($("create").offsetLeft, document.querySelector("header").clientWidth - NAMING_WIDTH);
   $("naming").hidden = false;
-  $("naming").style.left = Math.max(8, left) + "px";
   $("create").setAttribute("aria-expanded", true);
   $("newname").value = "";
   misname("");
   $("newname").focus();
+  $("naming").scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function closeNaming() {
   $("naming").hidden = true;
+  misname("");
   $("create").setAttribute("aria-expanded", false);
 }
 
@@ -595,8 +594,11 @@ function stepResults(event) {
 }
 
 function misname(problem) {
-  $("misnamed").textContent = problem;
+  const bubble = $("misnamed"), header = bubble.parentElement.getBoundingClientRect();
+  bubble.textContent = problem;
   $("newname").setAttribute("aria-invalid", problem !== "");
+  const left = $("naming").querySelector("label").getBoundingClientRect().left - header.left;
+  bubble.style.left = Math.max(8, Math.min(left, header.width - bubble.offsetWidth - 8)) + "px";
 }
 
 function problemOf(name) {
@@ -833,12 +835,10 @@ function offerTargets() {
 }
 
 function drawChannels() {
-  const names = channelNames(), focused = $("channels").contains(document.activeElement) ? document.activeElement.dataset.name : null;
-  $("channels").replaceChildren(
-    ...names.map(name => make("li", unseen.has(name) ? "stop fresh" : "stop", channelButton(name, name))),
-    make("li", "everything", channelButton(null, "All channels")),
-  );
-  if (focused !== null) [...$("channels").querySelectorAll("button")].find(button => button.dataset.name === focused)?.focus({ preventScroll: true });
+  const names = channelNames(), focused = $("line").contains(document.activeElement) ? document.activeElement.dataset.name : null;
+  $("channels").replaceChildren(...names.map(name => make("li", unseen.has(name) ? "stop fresh" : "stop", channelButton(name, name))));
+  $("everything").replaceChildren(channelButton(null, "All channels"));
+  if (focused !== null) [...$("line").querySelectorAll("button")].find(button => button.dataset.name === focused)?.focus({ preventScroll: true });
   $("more").hidden = channel === null || unmade.has(channel);
   $("where").querySelector("span").textContent = targetChannel();
   if ($("removal").open) drawLoss();
@@ -1019,7 +1019,7 @@ async function choose(name) {
   $("notice").hidden = true;
   stopAnswer();
   drawChannels();
-  $("channels").querySelector("[aria-current=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  $("line").querySelector("[aria-current=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   await Promise.all([refresh(), load()]);
 }
 

@@ -59,13 +59,16 @@
   <main>
     <header>
       <button class="tool" id="menu" aria-label="People and agents" aria-controls="side" aria-expanded="false"><svg class="icon"><use href="#i-menu"/></svg></button>
-      <nav id="line" aria-label="Channels"><ul id="channels"></ul></nav>
+      <nav id="line" aria-label="Channels">
+        <ul id="channels"></ul>
+        <form id="naming" class="stop fresh" hidden novalidate>
+          <label class="channel"><input id="newname" aria-label="Name of the new channel" placeholder="Name, Enter creates" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="misnamed"></label>
+        </form>
+        <div id="everything"></div>
+      </nav>
       <button class="tool" id="create" aria-label="New channel" title="New channel" aria-expanded="false" aria-controls="naming"><svg class="icon"><use href="#i-plus"/></svg></button>
       <button class="tool" id="more" aria-label="Options of this channel" title="Options" aria-haspopup="menu"><svg class="icon"><use href="#i-more"/></svg></button>
-      <form id="naming" hidden novalidate>
-        <input id="newname" aria-label="Name of the new channel" placeholder="Name, Enter creates" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="misnamed">
-        <p class="problem" id="misnamed" role="alert"></p>
-      </form>
+      <p class="problem" id="misnamed" role="alert"></p>
       <span id="link" role="status"></span>
       <button class="tool" id="find" aria-label="Search" title="Search (Ctrl+K)" aria-expanded="false" aria-controls="search"><svg class="icon"><use href="#i-find"/></svg></button>
     </header>

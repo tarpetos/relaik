@@ -270,10 +270,11 @@ header {
 }
 
 header :is(#create, #more) { inline-size: 32px; block-size: 32px; }
+#line > * { flex: none; }
 #channels { display: flex; align-items: center; }
 #channels li { flex: none; display: flex; align-items: center; }
 
-.stop + .stop::before {
+.stop + .stop::before, #channels:not(:empty) + .stop::before {
   content: "";
   inline-size: 22px;
   block-size: 2px;
@@ -283,7 +284,7 @@ header :is(#create, #more) { inline-size: 32px; block-size: 32px; }
 }
 
 .channel { display: flex; align-items: center; gap: 7px; padding: 3px 2px; white-space: nowrap; }
-.channel:hover { color: var(--accent); }
+button.channel:hover { color: var(--accent); }
 
 .stop .channel::before {
   content: "";
@@ -307,24 +308,26 @@ header :is(#create, #more) { inline-size: 32px; block-size: 32px; }
 
 .channel.unmade { font-style: italic; }
 .new { color: var(--accent); font-size: 13px; font-weight: 600; }
-.everything { margin: 0 4px 0 22px; }
-.everything .channel { color: var(--soft); font-size: 14px; }
-.everything .channel:is(:hover, [aria-current=true]) { color: var(--accent); }
+#everything { margin: 0 4px 0 22px; }
+#everything .channel { color: var(--soft); font-size: 14px; }
+#everything .channel:is(:hover, [aria-current=true]) { color: var(--accent); }
 
-#naming {
+#naming { display: flex; align-items: center; }
+#naming:has([aria-invalid=true]) .channel::before { border-color: var(--bad); }
+#newname { inline-size: 160px; padding: 0; border: 0; border-radius: 0; background: none; }
+
+#misnamed {
   position: absolute;
   inset-block-start: calc(100% - 6px);
-  inline-size: min(280px, calc(100% - 16px));
-  padding: 10px;
-  border-radius: 16px;
-  background: var(--card);
+  max-inline-size: min(320px, 100% - 16px);
+  padding: 7px 14px;
   border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
   box-shadow: var(--shadow);
+  font-size: 13px;
+  line-height: 1.35;
 }
-
-#naming input { padding: 6px 10px; }
-#naming input[aria-invalid=true] { border-color: var(--bad); }
-#naming p { font-size: 13px; line-height: 1.35; padding: 6px 4px 0; }
 
 #link {
   flex: none;
