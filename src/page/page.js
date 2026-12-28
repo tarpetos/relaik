@@ -1339,7 +1339,9 @@ $("newname").oninput = () => { if ($("misnamed").textContent) misname(problemOf(
 $("newname").onkeydown = event => { if (event.key === "Escape") { closeNaming(); $("create").focus(); } };
 $("more").onclick = () => offer($("more"), channel);
 $("options").onkeydown = stepMenu;
+document.addEventListener("keydown", event => { if (event.key === "Tab") document.documentElement.classList.add("by-keyboard"); }, true);
 document.addEventListener("pointerdown", event => {
+  document.documentElement.classList.remove("by-keyboard");
   if (!$("options").contains(event.target)) closeMenu();
   if (!$("naming").contains(event.target) && !$("create").contains(event.target)) closeNaming();
 }, true);
