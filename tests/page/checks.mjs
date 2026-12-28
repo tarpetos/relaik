@@ -210,6 +210,7 @@ describe("page", { concurrency: 6 }, () => {
         list.scrollTop = list.scrollHeight;
         return one("#messages").textContent.includes("number151.");
       });
+      await isGone(page, "#end");
       assert.ok(isUnbroken(await numbersIn(page)));
       await assertGroups(page);
       await openMessage(page, 20);
