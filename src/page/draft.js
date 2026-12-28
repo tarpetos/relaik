@@ -1,17 +1,38 @@
-import { current, onChoose } from "./channels.js";
+import { channelNames, createChannel, current, onChoose, stopsFor } from "./channels.js";
 import { $, make } from "./dom.js";
+import { openMenuAt } from "./menu.js";
+import { onNamed } from "./naming.js";
 import { face, nameTag, namesWith } from "./people.js";
 import { drawBrief, drawTrace } from "./text.js";
 
+const FIRST_CHANNEL = "general";
 const NEEDS_LINE = /(^|\n)$/;
 const EMPTY_LINE = "\u200b";
 const draft = $("draft");
 let hints = [];
 let chosen = 0;
+let answered = null;
+let target = null;
 
-export let answered = null;
+export const draftText = () => draft.value.trim();
+export const focusDraft = () => draft.focus();
 
-export function traceDraft() {
+export function drawDraft() {
+  traceDraft();
+  $("where").querySelector("span").textContent = targetChannel();
+  $("where").hidden = answered !== null || current !== null;
+}
+
+function targetChannel() {
+  const names = channelNames();
+  return [target, FIRST_CHANNEL].find((name) => names.includes(name)) ?? names[0] ?? FIRST_CHANNEL;
+}
+
+export function destination() {
+  return { channel: answered?.channel ?? current ?? targetChannel(), reply_to: answered?.id };
+}
+
+function traceDraft() {
   $("trace").replaceChildren(...drawTrace(draft.value), NEEDS_LINE.test(draft.value) ? EMPTY_LINE : "");
   followDraft();
 }
@@ -38,14 +59,19 @@ export function startAnswer(message) {
   $("answering")
     .querySelector("span")
     .replaceChildren(nameTag(message.from), "  ", ...drawBrief(message));
-  $("where").hidden = true;
+  drawDraft();
   draft.focus();
 }
 
-export function stopAnswer() {
+function stopAnswer() {
   answered = null;
   $("answering").hidden = true;
-  $("where").hidden = current !== null;
+  drawDraft();
+}
+
+export function stopAnswerIn(channel) {
+  if (answered?.channel === channel) stopAnswer();
+  else drawDraft();
 }
 
 export function quote(message, text) {
@@ -132,7 +158,7 @@ draft.onkeydown = (event) => {
   if (event.isComposing || event.shiftKey) return;
   const steer = hints.length ? HINT_KEYS[event.key] : null;
   if (steer) steer();
-  else if (event.key === "Enter") $("write").requestSubmit();
+  else if (event.key === "Enter") draft.form.requestSubmit();
   else {
     if (event.key === "Escape") stopAnswer();
     return;
@@ -140,4 +166,17 @@ draft.onkeydown = (event) => {
   event.preventDefault();
 };
 $("answering").querySelector("button").onclick = stopAnswer;
+$("where").onclick = () => {
+  const names = channelNames();
+  const take = (name) => {
+    target = name;
+    drawDraft();
+    draft.focus();
+  };
+  openMenuAt($("where"), stopsFor(names.length ? names : [FIRST_CHANNEL], targetChannel(), take), { stays: true });
+};
 onChoose(stopAnswer);
+onNamed(async (name) => {
+  await createChannel(name);
+  draft.focus();
+});

@@ -49,7 +49,7 @@ function check(name, { path = "/", person = "ann", ...screen }, work) {
       await page.open(path);
       if (person)
         await page.until(
-          () => document.getElementById("inside")?.hidden === false && document.querySelector("#thread > *"),
+          () => document.getElementById("inside")?.hidden === false && document.querySelector("#messages > *"),
         );
       await work(page);
       assert.deepEqual(page.problems, []);
@@ -77,7 +77,7 @@ const isAtEnd = (page) =>
   });
 const numbersIn = (page) =>
   page.run(() =>
-    [...document.querySelectorAll("#thread .words")]
+    [...document.querySelectorAll("#messages .words")]
       .map((words) => Number(words.textContent.match(/^number(\d+)\./)?.[1]))
       .filter(Boolean),
   );
@@ -98,10 +98,11 @@ async function openMessage(page, number) {
 
 async function assertGroups(page) {
   const { days, dates, isSplit } = await page.run(() => ({
-    days: document.querySelectorAll("#thread .day").length,
-    dates: new Set([...document.querySelectorAll("#thread time")].map((time) => new Date(time.dateTime).toDateString()))
-      .size,
-    isSplit: [...document.querySelectorAll("#thread .group + .group")].some((group) => {
+    days: document.querySelectorAll("#messages .day").length,
+    dates: new Set(
+      [...document.querySelectorAll("#messages time")].map((time) => new Date(time.dateTime).toDateString()),
+    ).size,
+    isSplit: [...document.querySelectorAll("#messages .group + .group")].some((group) => {
       return (
         group.querySelector(".head .who").textContent ===
         group.previousElementSibling.querySelector(".head .who").textContent
@@ -149,7 +150,7 @@ describe("page", { concurrency: 6 }, () => {
     await page.until(() => {
       const list = document.getElementById("list");
       list.scrollTop = list.scrollHeight;
-      return document.getElementById("thread").textContent.includes("number151.");
+      return document.getElementById("messages").textContent.includes("number151.");
     });
     assert.ok(isUnbroken(await numbersIn(page)));
     await assertGroups(page);
@@ -158,12 +159,12 @@ describe("page", { concurrency: 6 }, () => {
     await holds(page, "#end", "1 new");
     await page.click("#end");
     await isGone(page, "#end");
-    await holds(page, "#thread", "number152.");
+    await holds(page, "#messages", "number152.");
     await isAtEnd(page);
     assert.ok(await isShown(page, ".fresh-line"));
     await openMessage(page, 20);
     await write(page, "sent while reading");
-    await holds(page, "#thread", "sent while reading");
+    await holds(page, "#messages", "sent while reading");
     await isAtEnd(page);
   });
 
@@ -172,7 +173,7 @@ describe("page", { concurrency: 6 }, () => {
       fetch("/api/messages?limit=1&channel=long&before=230").then((answer) => answer.json()),
     );
     await relay.post("bob", "long", "late answer", id);
-    await holds(page, "#thread", "late answer");
+    await holds(page, "#messages", "late answer");
     assert.equal(await textIn(page, "article:last-child .quote[data-missing]"), `Answers #${id}`);
     await page.click(".quote[data-missing]");
     await page.until((id) => document.getElementById(`m${id}`)?.matches(".shown"), id);
@@ -210,7 +211,7 @@ describe("page", { concurrency: 6 }, () => {
   check("draws text of messages", { path: "/#general" }, async (page) => {
     const parts = await page.run(() =>
       ["strong", ".item", "blockquote", "td.right", "pre code", ".words .at"].map(
-        (part) => document.querySelectorAll(`#thread ${part}`).length,
+        (part) => document.querySelectorAll(`#messages ${part}`).length,
       ),
     );
     assert.ok(
@@ -293,7 +294,7 @@ describe("page", { concurrency: 6 }, () => {
     );
     assert.ok(isAbove);
     await relay.post("bob", "backend", "comes while the list is open");
-    await holds(page, "#thread", "comes while the list is open");
+    await holds(page, "#messages", "comes while the list is open");
     const wires = await page.run(() =>
       [...document.querySelectorAll("#options .stop + .stop")].map((stop) => {
         const middle = (node) => {
@@ -313,9 +314,9 @@ describe("page", { concurrency: 6 }, () => {
     assert.notEqual(chosen, "general");
     await page.type("into another channel");
     await page.key("Enter");
-    await holds(page, "#thread", "into another channel");
+    await holds(page, "#messages", "into another channel");
     const place = await page.run(() => {
-      const groups = [...document.querySelectorAll("#thread .group")];
+      const groups = [...document.querySelectorAll("#messages .group")];
       return groups.find((group) => group.textContent.includes("into another channel")).querySelector(".place")
         .textContent;
     });
@@ -541,7 +542,7 @@ describe("page", { concurrency: 6 }, () => {
     assert.ok(list.isInLine && list.isInside && list.isTappable && list.isNarrow, JSON.stringify(list));
     await page.click("#options .stop");
     await holds(page, "#current span", "backend");
-    await holds(page, "#thread", "for the phone");
+    await holds(page, "#messages", "for the phone");
     await page.click("#current");
     await page.click("#options button:nth-last-child(2)");
     await holds(page, "#current span", "All channels");
@@ -588,7 +589,7 @@ describe("page of another relay", { concurrency: 4 }, () => {
       const page = await browser.openPage({ address: other.address, token: other.tokens.ann });
       try {
         await page.open("/");
-        await holds(page, "#thread", "hello");
+        await holds(page, "#messages", "hello");
         await work(other, page);
       } finally {
         await page.close();
@@ -624,10 +625,10 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await isOpen(page, "ideas");
     await isFocused(page, "#draft");
     assert.ok(!(await isShown(page, "#more")));
-    await holds(page, "#thread .empty", "Write the first message to create #ideas");
+    await holds(page, "#messages .empty", "Write the first message to create #ideas");
     await page.type("first idea");
     await page.key("Enter");
-    await holds(page, "#thread article", "first idea");
+    await holds(page, "#messages article", "first idea");
     await page.click("#more");
     assert.equal(await textIn(page, "#options"), "Search in #ideasDelete channel");
     await page.click("#options .bad");
@@ -659,7 +660,7 @@ describe("page of another relay", { concurrency: 4 }, () => {
       await page.click(selector);
       assert.equal(await ring(), "", selector);
     };
-    await click("#thread .day");
+    await click("#messages .day");
     for (const name of ["Shift", "PageUp", "End", "ArrowUp", "a"]) await press(name);
     for (const selector of ["#find", "#unfind", "#find"]) await click(selector);
     await press("Escape");
@@ -672,17 +673,17 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await press("ArrowDown");
     await page.key("Tab");
     assert.notEqual(await ring(), "");
-    await click("#thread .day");
+    await click("#messages .day");
   });
 
   alone("leaves channel that somebody else deletes", async (other, page) => {
     await other.post("bob", "short-lived", "soon gone");
     await page.click("#line [data-name=short-lived]");
-    await holds(page, "#thread", "soon gone");
+    await holds(page, "#messages", "soon gone");
     await other.remove("bob", "short-lived");
     await holds(page, "#notice", "bob deleted #short-lived");
     await isOpen(page, "");
-    assert.ok(!(await textIn(page, "#thread")).includes("soon gone"));
+    assert.ok(!(await textIn(page, "#messages")).includes("soon gone"));
   });
 
   alone("scrolls long list to chosen channel", async (other, page) => {
@@ -710,7 +711,7 @@ describe("page of another relay", { concurrency: 4 }, () => {
   alone("catches up after relay was away", async (other, page) => {
     await other.restart(() => pause(3000));
     await other.post("bob", "general", "after the break");
-    await holds(page, "#thread", "after the break");
+    await holds(page, "#messages", "after the break");
     await page.until(() => !document.getElementById("link").textContent);
   });
 });

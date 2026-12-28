@@ -2,9 +2,11 @@ import { $, copy, focusStill } from "./dom.js";
 
 const SHORT = 1600;
 let timer = 0;
+let opener = null;
 
 export function tell(text) {
   clearTimeout(timer);
+  opener = document.activeElement;
   $("notice").firstElementChild.textContent = text;
   $("notice").hidden = false;
 }
@@ -29,5 +31,5 @@ export function hideProblem() {
 
 $("notice").lastElementChild.onclick = () => {
   hideNotice();
-  focusStill($("list"));
+  focusStill(opener);
 };

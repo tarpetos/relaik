@@ -1,10 +1,9 @@
-import { current, targetChannel } from "./channels.js";
 import { $, icon, iconButton, make } from "./dom.js";
-import { answered, clearDraft } from "./draft.js";
+import { clearDraft, destination, draftText, focusDraft } from "./draft.js";
 import { complain, hideProblem } from "./notice.js";
 import { ask, limits, upload } from "./relay.js";
 import { sizeText } from "./text.js";
-import { goToEnd } from "./thread.js";
+import { goToEnd } from "./list.js";
 
 const main = document.querySelector("main");
 let pending = [];
@@ -50,7 +49,7 @@ async function addFiles(files) {
     if (!(await canBeShown(entry.address))) entry.kind = "files";
   }
   drawPending();
-  $("draft").focus();
+  focusDraft();
 }
 
 function drop(entries) {
@@ -68,7 +67,7 @@ function drawEntry(entry) {
   entry.shown.title = name;
   const remove = iconButton("button", "close", `Remove ${name}`, () => {
     if (!isSending) drop([entry]);
-    $("draft").focus();
+    focusDraft();
   });
   return make("li", entry.shown, remove);
 }
@@ -86,13 +85,12 @@ function showProgress({ kind, file, shown }, part) {
 }
 
 async function sendDraft(text) {
-  const channel = answered?.channel ?? current ?? targetChannel();
-  const reply_to = answered?.id;
+  const place = destination();
   for (const entry of pending) {
     entry.sent ??= await upload(`/${entry.kind}`, entry.file, (part) => showProgress(entry, part));
   }
   const [images, files] = ["images", "files"].map((kind) => pendingOf(kind).map((entry) => entry.sent));
-  await ask("POST", "/api/messages", { channel, text, reply_to, images, files });
+  await ask("POST", "/api/messages", { ...place, text, images, files });
   clearDraft();
   drop(pending);
   goToEnd("instant");
@@ -100,7 +98,7 @@ async function sendDraft(text) {
 
 $("write").onsubmit = async (event) => {
   event.preventDefault();
-  const text = $("draft").value.trim();
+  const text = draftText();
   if (isSending || (!text && !pending.length)) return;
   hideProblem();
   isSending = true;
@@ -113,7 +111,7 @@ $("write").onsubmit = async (event) => {
   }
 };
 
-$("draft").onpaste = (event) => {
+$("write").onpaste = (event) => {
   if (!event.clipboardData.files.length) return;
   event.preventDefault();
   addFiles([...event.clipboardData.files]);

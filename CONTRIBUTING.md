@@ -38,7 +38,8 @@ comments: names say what it does, and reasons stand below.
 | `page/`                 | The page. It is built into the program, so a change needs a new build   |
 
 The page has one script for each part. A script imports only from those below or beside it, and its variables stay its
-own:
+own. An element of the page belongs to one script too, and the others ask that script. Three elements have two scripts:
+`inside`, `write` and `more`.
 
 | Script                               | What it hides                                                      |
 | ------------------------------------ | ------------------------------------------------------------------ |
@@ -46,10 +47,11 @@ own:
 | `context.js`                         | What the right mouse button offers                                 |
 | `live.js`                            | The connection for new messages, and what to do after it broke off |
 | `removal.js`, `search.js`, `send.js` | Deleting a channel, searching, and sending with images and files   |
-| `thread.js`                          | Which messages are loaded, and where the list stands               |
+| `list.js`                            | Which messages are loaded, and where the list stands               |
 | `message.js`, `draft.js`             | One message, and the writing field                                 |
-| `panel.js`, `channels.js`            | The side panel, and the line of channels                           |
-| `text.js`, `viewer.js`, `menu.js`    | Text with its signs, large images, and every menu                  |
+| `panel.js`, `channels.js`            | The side panel, and which channels there are                       |
+| `naming.js`, `menu.js`               | The field for a new channel's name, and every menu                 |
+| `text.js`, `viewer.js`               | Text with its signs, and large images                              |
 | `people.js`, `notice.js`             | Names and colors, and short notices                                |
 | `relay.js`, `dom.js`                 | Calls to the server, and elements of the page                      |
 

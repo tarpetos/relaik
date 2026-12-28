@@ -1,10 +1,10 @@
 import { choose, current, dropChannel, messagesIn } from "./channels.js";
-import { $, focusStill } from "./dom.js";
-import { answered, stopAnswer } from "./draft.js";
+import { $ } from "./dom.js";
+import { stopAnswerIn } from "./draft.js";
+import { focusList, forgetMessages } from "./list.js";
 import { closeMenu, closeMenuAbout } from "./menu.js";
 import { tell } from "./notice.js";
 import { ask } from "./relay.js";
-import { forgetMessages } from "./thread.js";
 
 const dialog = $("removal");
 let asked = null;
@@ -30,13 +30,13 @@ export function confirmRemoval(name) {
 export async function loseChannel(name, by) {
   const isOwn = removing === name;
   const wasOpen = current === name;
-  if (answered?.channel === name) stopAnswer();
   if (asked === name) dialog.close();
   closeMenuAbout(name);
   dropChannel(name);
+  stopAnswerIn(name);
   if (wasOpen || (isOwn && current !== null)) {
     await choose(null);
-    focusStill($("list"));
+    focusList();
   } else if (current === null) await forgetMessages(name);
   if (wasOpen && !isOwn) tell(`${by ?? "Somebody"} deleted #${name} and its messages`);
 }

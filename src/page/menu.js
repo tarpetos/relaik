@@ -61,6 +61,11 @@ menu.onkeydown = (event) => {
   event.stopPropagation();
 };
 
+menu.oncontextmenu = (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+};
+
 function closeUnless(isInside) {
   return (event) => {
     if (!isInside(event.target)) closeMenu();

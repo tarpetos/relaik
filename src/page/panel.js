@@ -38,22 +38,22 @@ export function drawPanel() {
   );
 }
 
-function glide(isOpen) {
+function glide(state) {
   inside.classList.add("glides");
   clearTimeout(timer);
   timer = setTimeout(() => inside.classList.remove("glides"), GLIDE);
-  inside.classList.toggle("roams", isOpen);
-  $("menu").setAttribute("aria-expanded", isOpen);
+  inside.classList.toggle("roams", state === "open");
+  $("menu").setAttribute("aria-expanded", state === "open");
 }
 
 function openPanel() {
-  glide(true);
+  glide("open");
   $("side").focus();
 }
 
 export function closePanel() {
   if (!inside.classList.contains("roams")) return;
-  glide(false);
+  glide("closed");
   $("menu").focus();
 }
 

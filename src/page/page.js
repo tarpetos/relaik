@@ -1,11 +1,11 @@
 import { choose, isGone } from "./channels.js";
 import "./context.js";
 import { $ } from "./dom.js";
-import { startListening, stopListening, takeState } from "./live.js";
+import { refresh, startListening, stopListening } from "./live.js";
 import { complain } from "./notice.js";
 import { closePanel } from "./panel.js";
 import { face, me } from "./people.js";
-import { ask, askMessages, askState, onSignedOut } from "./relay.js";
+import { ask, askMessages, onSignedOut } from "./relay.js";
 import { openSearch } from "./search.js";
 import "./send.js";
 
@@ -19,7 +19,7 @@ function showLogin() {
 
 async function begin() {
   const last = location.hash.slice(1);
-  takeState(await askState());
+  await refresh();
   $("me").textContent = me;
   $("me").parentElement.querySelector(".face")?.remove();
   $("me").before(face(me));
@@ -59,4 +59,8 @@ document.addEventListener(
 document.addEventListener("pointerdown", () => document.documentElement.classList.remove("by-keyboard"), true);
 
 onSignedOut(showLogin);
-begin().catch(() => {});
+begin().catch((problem) => {
+  if (!$("login").hidden) return;
+  showLogin();
+  $("refused").textContent = problem.message;
+});

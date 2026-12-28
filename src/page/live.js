@@ -1,12 +1,12 @@
-import { current, drawChannels, isGone, onChoose, takeChannels } from "./channels.js";
+import { current, isGone, onChoose, takeChannels } from "./channels.js";
 import { $, icon, make } from "./dom.js";
-import { traceDraft } from "./draft.js";
+import { drawDraft } from "./draft.js";
+import { isLoaded, load, receive, shownChannels } from "./list.js";
 import { complain, hideProblem } from "./notice.js";
 import { drawPanel } from "./panel.js";
 import { takePeople } from "./people.js";
 import { askState } from "./relay.js";
 import { drawLoss, loseChannel } from "./removal.js";
-import { isLoaded, load, receive, shownChannels } from "./thread.js";
 
 const LOST_AFTER = 2500;
 const SLEPT = 30 * 1000;
@@ -15,23 +15,18 @@ const LATER = 5000;
 const REFRESH = 60 * 1000;
 const ignore = () => {};
 let source = null;
+let isStarted = false;
 let newest = 0;
 let wasLost = false;
 let lostTimer = 0;
 let hiddenAt = 0;
 
-const isInside = () => !$("inside").hidden;
-
-export function takeState(state) {
+export async function refresh() {
+  const state = await askState();
   takeChannels(state);
   takePeople(state);
-}
-
-async function refresh() {
-  takeState(await askState());
-  drawChannels();
   drawPanel();
-  traceDraft();
+  drawDraft();
   drawLoss();
 }
 
@@ -52,7 +47,7 @@ function showLost() {
 
 function listen() {
   source?.close();
-  if (!isInside()) return;
+  if (!isStarted) return;
   source = new EventSource(`/api/events?after=${newest}`);
   source.onopen = () => {
     clearTimeout(lostTimer);
@@ -81,10 +76,12 @@ function listen() {
 
 export function startListening(after) {
   newest = after;
+  isStarted = true;
   listen();
 }
 
 export function stopListening() {
+  isStarted = false;
   source?.close();
 }
 
@@ -99,16 +96,16 @@ function wake() {
     return;
   }
   const isStale = source?.readyState !== EventSource.OPEN || Date.now() - hiddenAt > SLEPT;
-  if (source && isInside() && isStale) listenAgain();
+  if (isStarted && isStale) listenAgain();
 }
 
 document.addEventListener("visibilitychange", wake);
 addEventListener("online", wake);
-addEventListener("pagehide", stopListening);
+addEventListener("pagehide", () => source?.close());
 addEventListener("pageshow", (event) => {
   if (event.persisted) listenAgain();
 });
 setInterval(() => {
-  if (isInside() && !document.hidden) refresh().catch(ignore);
+  if (isStarted && !document.hidden) refresh().catch(ignore);
 }, REFRESH);
 onChoose(refresh);

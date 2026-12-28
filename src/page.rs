@@ -26,9 +26,11 @@ const PARTS: &[(&str, &str)] = parts![
     "context.js",
     "dom.js",
     "draft.js",
+    "list.js",
     "live.js",
     "menu.js",
     "message.js",
+    "naming.js",
     "notice.js",
     "panel.js",
     "people.js",
@@ -37,7 +39,6 @@ const PARTS: &[(&str, &str)] = parts![
     "search.js",
     "send.js",
     "text.js",
-    "thread.js",
     "viewer.js",
 ];
 

@@ -1,15 +1,15 @@
-import { choose, current, isUnmade, openNaming } from "./channels.js";
+import { choose, current, isUnmade } from "./channels.js";
 import { $, make } from "./dom.js";
 import { mention, quote, startAnswer } from "./draft.js";
+import { goToEnd, isFarFromEnd, messageAt } from "./list.js";
 import { openMenu, openMenuAt } from "./menu.js";
 import { judge } from "./message.js";
+import { openNaming } from "./naming.js";
 import { complain, copyAndTell } from "./notice.js";
 import { closePanel } from "./panel.js";
 import { isMine, me } from "./people.js";
 import { confirmRemoval } from "./removal.js";
 import { closeSearch, openSearch } from "./search.js";
-import { goToEnd, isFarFromEnd, messageAt } from "./thread.js";
-import { imageAddress } from "./viewer.js";
 
 const entry = (picture, text, action, kind) => ({ picture, text, action, kind });
 
@@ -18,7 +18,7 @@ function save(address, name) {
 }
 
 function selectedText(selection) {
-  if (selection.isCollapsed || !$("inside").contains(selection.anchorNode)) return "";
+  if (selection.isCollapsed) return "";
   const text = selection.toString().replace(/^(•|\d{1,3}[.)])\n+/gm, (_, sign) => `${sign === "•" ? "-" : sign} `);
   return text.replace(/\n{3,}/g, "\n\n").trim();
 }
@@ -54,7 +54,7 @@ function entriesForSelection() {
   ];
 }
 
-function entriesForPart(target, message) {
+function entriesForPart(target) {
   const paper = target.closest(".paper");
   const link = target.closest("a");
   const picture = target.closest(".picture");
@@ -67,11 +67,8 @@ function entriesForPart(target, message) {
     ];
   }
   if (picture) {
-    const image = message.images[[...picture.parentElement.children].indexOf(picture)];
-    return [
-      entry("image", "Open image", () => picture.click()),
-      entry("save", "Save image", () => save(imageAddress(image), image.name)),
-    ];
+    const { src, alt } = picture.firstElementChild;
+    return [entry("image", "Open image", () => picture.click()), entry("save", "Save image", () => save(src, alt))];
   }
   return code ? [entry("copy", "Copy code", () => copyAndTell(code.textContent, "Code"))] : [];
 }
@@ -107,7 +104,7 @@ function entriesFor(target) {
   const message = messageAt(target);
   return [
     ...entriesForSelection(),
-    ...entriesForPart(target, message),
+    ...entriesForPart(target),
     ...(message ? entriesForMessage(message) : entriesForNothing()),
   ];
 }
@@ -118,7 +115,6 @@ document.addEventListener("contextmenu", (event) => {
   const { target, clientX, clientY, shiftKey } = event;
   if (shiftKey || target.closest("input, textarea, #login, dialog")) return;
   event.preventDefault();
-  if ($("options").contains(target)) return;
   const { left, top } = target.getBoundingClientRect();
   const isByKeyboard = !clientX && !clientY;
   openMenu(entriesFor(target), isByKeyboard ? { left: left + 8, top: top + 8 } : { left: clientX, top: clientY });

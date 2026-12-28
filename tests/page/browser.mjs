@@ -117,7 +117,7 @@ export async function startBrowser() {
       });
     };
 
-    await Promise.all(["Page.enable", "Runtime.enable", "Log.enable"].map((method) => tell(method)));
+    await Promise.all(["Page.enable", "Runtime.enable", "Log.enable", "Network.enable"].map((method) => tell(method)));
     await tell("Emulation.setFocusEmulationEnabled", { enabled: true });
     await tell("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
     await send("Browser.grantPermissions", {
@@ -135,6 +135,13 @@ export async function startBrowser() {
       click,
       key,
       resize,
+      slowDown: (bytes) =>
+        tell("Network.emulateNetworkConditions", {
+          offline: false,
+          latency: 0,
+          downloadThroughput: bytes,
+          uploadThroughput: bytes,
+        }),
       type: (text) => tell("Input.insertText", { text }),
       open: (path) => tell("Page.navigate", { url: address + path }),
       reload: () => tell("Page.reload"),

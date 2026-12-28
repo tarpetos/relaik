@@ -14,7 +14,7 @@ const TOGETHER = 10 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 const LIT = 1800;
 const list = $("list");
-const thread = $("thread");
+const content = $("messages");
 const main = document.querySelector("main");
 const isCalm = matchMedia("(prefers-reduced-motion: reduce)");
 const arrivals = new Set();
@@ -64,7 +64,7 @@ function drawStrip(message) {
 }
 
 function completeStrips() {
-  for (const strip of thread.querySelectorAll("[data-missing]")) {
+  for (const strip of content.querySelectorAll("[data-missing]")) {
     const message = messageOf(Number(strip.dataset.missing));
     if (messageOf(message.reply_to)) strip.replaceWith(drawStrip(message));
   }
@@ -129,22 +129,22 @@ function drawAll() {
     ? `Write the first message to create #${current}`
     : "No messages yet. Write the first one, or connect an agent.";
   last = end;
-  thread.replaceChildren(...drawOlderButton(), run);
-  if (!messages.length) thread.append(make("p.empty", empty));
+  content.replaceChildren(...drawOlderButton(), run);
+  if (!messages.length) content.append(make("p.empty", empty));
 }
 
 function prepend(older) {
   const stack = cardOf(messages[0].id).parentElement;
   const group = stack.parentElement;
   const count = stack.querySelectorAll("article").length;
-  while (thread.firstElementChild !== group) thread.firstElementChild.remove();
+  while (content.firstElementChild !== group) content.firstElementChild.remove();
   group.remove();
   const redrawn = messages.slice(0, count);
   const isWhole = count === messages.length;
   messages = [...older, ...messages];
   const { run, end } = drawRun([...older, ...redrawn], null);
   if (isWhole) last = end;
-  thread.prepend(...drawOlderButton(), run);
+  content.prepend(...drawOlderButton(), run);
   completeStrips();
 }
 
@@ -152,13 +152,14 @@ function append(newer) {
   messages.push(...newer);
   const { run, end } = drawRun(newer, last);
   last = end;
-  thread.append(run);
+  content.append(run);
   completeStrips();
 }
 
 const leftBelow = () => list.scrollHeight - list.clientHeight - list.scrollTop;
 const sizeNow = () => [list.scrollHeight, list.clientHeight, list.clientWidth].join();
 
+export const focusList = () => focusStill(list);
 export const isFarFromEnd = () => leftBelow() > FAR;
 
 function rememberPlace() {
@@ -308,11 +309,11 @@ function takeVerdict({ from, reply_to: id, verdict }, among = messages) {
 
 function takeMessage(message) {
   if ((hasNewer || !follows) && !isOwn(message) && waiting++ === 0) {
-    thread.querySelector(".fresh-line")?.remove();
+    content.querySelector(".fresh-line")?.remove();
     firstNew = message.id;
   }
   if (hasNewer) return;
-  thread.querySelector(".empty")?.remove();
+  content.querySelector(".empty")?.remove();
   append([message]);
   last.card.classList.add("arrives");
 }
@@ -357,4 +358,4 @@ new ResizeObserver(() => {
 }).observe($("write"));
 const observer = new ResizeObserver(stay);
 observer.observe(list);
-observer.observe(thread);
+observer.observe(content);
