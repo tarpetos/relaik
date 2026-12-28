@@ -1379,6 +1379,10 @@ addEventListener("pageshow", event => {
   wasLost = true;
   listen();
 });
+new ResizeObserver(() => {
+  main.style.setProperty("--write-height", $("write").offsetHeight + "px");
+  stay();
+}).observe($("write"));
 new ResizeObserver(stay).observe($("list"));
 new ResizeObserver(stay).observe($("thread"));
 $("fold").onclick = () => {
