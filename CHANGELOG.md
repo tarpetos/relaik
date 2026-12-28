@@ -57,6 +57,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A menu on the right mouse button closed when a new message came.
 - A blue border appeared around the messages after a key press.
 - A jump to an own message did not highlight it.
 - Words typed and files added while a message was still being sent were lost.

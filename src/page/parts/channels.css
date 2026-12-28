@@ -1,3 +1,13 @@
+:host {
+  position: relative;
+  flex: 1 1 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
 #line {
   min-inline-size: 0;
   display: flex;
@@ -48,27 +58,40 @@ button.channel:hover { color: var(--accent); }
 #everything .channel { color: var(--soft); font-size: 14px; }
 #everything .channel:is(:hover, [aria-current=true]) { color: var(--accent); }
 
-.picker {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex: 0 1 auto;
-  min-inline-size: 0;
-  block-size: 38px;
-  padding-inline: 10px 12px;
-  border-radius: 19px;
-  font-size: 14px;
-  font-weight: 600;
+#current { display: none; }
+#create, #more { inline-size: 32px; block-size: 32px; }
+
+#naming { display: flex; align-items: center; }
+#naming:has([aria-invalid=true]) .channel::before { border-color: var(--bad); }
+#newname { inline-size: 160px; padding: 0; border: 0; border-radius: 0; background: none; }
+#finish { inline-size: 32px; block-size: 32px; color: var(--accent); }
+
+#misnamed {
+  position: absolute;
+  inset-block-start: calc(100% - 6px);
+  inline-size: max-content;
+  max-inline-size: min(320px, 100vw - 16px);
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  line-height: 1.35;
 }
 
-.picker span { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.picker .new { flex: none; }
-.picker .icon:first-child { inline-size: 16px; block-size: 16px; color: var(--accent); }
-.picker .icon:last-child { inline-size: 12px; block-size: 12px; color: var(--soft); stroke-width: 2.4; }
-.picker:hover { background: var(--line); }
-#current { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  #naming:not([hidden]) { animation: open .12s ease-out; }
+}
 
 @media (width <= 720px) {
-  #line { display: none; }
+  #line, #create { display: none; }
   #current { display: flex; font-size: 16px; }
+  #more { margin-inline-start: auto; }
+  #line:has(#naming:not([hidden])) { display: flex; flex: 1 1 0; }
+  #naming, #naming .channel { flex: 1 1 0; min-inline-size: 0; }
+  #current:has(~ #line #naming:not([hidden])) { display: none; }
+  #line:has(#naming:not([hidden])) :is(#channels, #everything) { display: none; }
+  #channels + #naming::before { display: none; }
+  #newname { flex: 1 1 0; min-inline-size: 0; font-size: 16px; }
 }

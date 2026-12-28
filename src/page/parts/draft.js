@@ -1,32 +1,39 @@
-import { $, make } from "../tools/dom.js";
-import { openMenuAt } from "../tools/menu.js";
+import { make } from "../tools/dom.js";
+import { openMenu, placeBeside } from "../tools/menu.js";
 import { face, nameTag, namesWith } from "../tools/people.js";
+import { claim } from "../tools/room.js";
 import { drawBrief, drawTrace } from "../tools/text.js";
 import {
   channelNames,
-  createChannel,
   current,
   onChoose,
+  onCreate,
   stopsFor,
 } from "./channels.js";
-import { onNamed } from "./naming.js";
 
 const FIRST_CHANNEL = "general";
 const NEEDS_LINE = /(^|\n)$/;
 const EMPTY_LINE = "\u200b";
-const draft = $("draft");
+const { draft, trace, hints: list } = claim("draft");
+const { answering } = claim("answering");
+const { where } = claim("where");
 let hints = [];
 let chosen = 0;
 let answered = null;
 let target = null;
+let send = () => {};
+
+export function onSend(action) {
+  send = action;
+}
 
 export const draftText = () => draft.value.trim();
 export const focusDraft = () => draft.focus();
 
 export function drawDraft() {
   traceDraft();
-  $("where").querySelector("span").textContent = targetChannel();
-  $("where").hidden = answered !== null || current !== null;
+  where.querySelector("span").textContent = targetChannel();
+  where.hidden = answered !== null || current !== null;
 }
 
 function targetChannel() {
@@ -46,7 +53,7 @@ export function destination() {
 }
 
 function traceDraft() {
-  $("trace").replaceChildren(
+  trace.replaceChildren(
     ...drawTrace(draft.value),
     NEEDS_LINE.test(draft.value) ? EMPTY_LINE : "",
   );
@@ -54,7 +61,7 @@ function traceDraft() {
 }
 
 function followDraft() {
-  $("trace").scrollTop = draft.scrollTop;
+  trace.scrollTop = draft.scrollTop;
 }
 
 function setDraft(text) {
@@ -74,8 +81,8 @@ export function removeSent(text) {
 
 export function startAnswer(message) {
   answered = message;
-  $("answering").hidden = false;
-  $("answering")
+  answering.hidden = false;
+  answering
     .querySelector("span")
     .replaceChildren(nameTag(message.from), "  ", ...drawBrief(message));
   drawDraft();
@@ -84,7 +91,7 @@ export function startAnswer(message) {
 
 function stopAnswer() {
   answered = null;
-  $("answering").hidden = true;
+  answering.hidden = true;
   drawDraft();
 }
 
@@ -149,12 +156,12 @@ function drawHint(hint, index) {
 }
 
 function drawHints() {
-  $("hints").hidden = !hints.length;
-  $("hints").replaceChildren(...hints.map(drawHint));
+  list.hidden = !hints.length;
+  list.replaceChildren(...hints.map(drawHint));
   if (hints.length)
     draft.setAttribute("aria-activedescendant", `hint${chosen}`);
   else draft.removeAttribute("aria-activedescendant");
-  $(`hint${chosen}`)?.scrollIntoView({ block: "nearest" });
+  list.children[chosen]?.scrollIntoView({ block: "nearest" });
 }
 
 function takeHint(hint) {
@@ -188,28 +195,25 @@ draft.onkeydown = (event) => {
   if (event.isComposing || event.shiftKey) return;
   const steer = hints.length ? HINT_KEYS[event.key] : null;
   if (steer) steer();
-  else if (event.key === "Enter") draft.form.requestSubmit();
+  else if (event.key === "Enter") send();
   else {
     if (event.key === "Escape") stopAnswer();
     return;
   }
   event.preventDefault();
 };
-$("answering").querySelector("button").onclick = stopAnswer;
-$("where").onclick = () => {
+answering.querySelector("button").onclick = stopAnswer;
+where.onclick = () => {
   const names = channelNames();
   const take = (name) => {
     target = name;
     drawDraft();
     draft.focus();
   };
-  openMenuAt(
-    $("where"),
+  openMenu(
     stopsFor(names.length ? names : [FIRST_CHANNEL], targetChannel(), take),
+    placeBeside(where),
   );
 };
 onChoose(stopAnswer);
-onNamed(async (name) => {
-  await createChannel(name);
-  draft.focus();
-});
+onCreate(focusDraft);

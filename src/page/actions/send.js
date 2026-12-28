@@ -2,16 +2,17 @@ import {
   destination,
   draftText,
   focusDraft,
+  onSend,
   removeSent,
 } from "../parts/draft.js";
 import { goToEnd } from "../parts/list.js";
-import { drawFileName } from "../parts/message.js";
-import { $, icon, iconButton, make } from "../tools/dom.js";
+import { icon, iconButton, make } from "../tools/dom.js";
+import { drawFileName, sizeText } from "../tools/file.js";
 import { complain, hideProblem } from "../tools/notice.js";
 import { ask, limits, upload } from "../tools/relay.js";
-import { sizeText } from "../tools/text.js";
+import { claim } from "../tools/room.js";
 
-const main = document.querySelector("main");
+const { room, pending: shelf, attach, files: input, send } = claim("write");
 let pending = [];
 let isSending = false;
 
@@ -45,7 +46,7 @@ async function canBeShown(address) {
   );
 }
 
-async function addFiles(files) {
+export async function addFiles(files) {
   hideProblem();
   for (const file of files) {
     const kind = kindOf(file);
@@ -85,8 +86,8 @@ function drawEntry(entry) {
 }
 
 function drawPending() {
-  $("pending").hidden = !pending.length;
-  $("pending").replaceChildren(...pending.map(drawEntry));
+  shelf.hidden = !pending.length;
+  shelf.replaceChildren(...pending.map(drawEntry));
 }
 
 function showProgress({ kind, file, shown }, part) {
@@ -118,8 +119,7 @@ async function sendDraft(text) {
   goToEnd("instant");
 }
 
-$("write").onsubmit = async (event) => {
-  event.preventDefault();
+async function trySend() {
   const text = draftText();
   if (isSending || (!text && !pending.length)) return;
   hideProblem();
@@ -131,29 +131,18 @@ $("write").onsubmit = async (event) => {
   } finally {
     isSending = false;
   }
-};
+}
 
-$("write").onpaste = (event) => {
+send.onclick = trySend;
+onSend(trySend);
+
+room.addEventListener("paste", (event) => {
   if (!event.clipboardData.files.length) return;
   event.preventDefault();
   addFiles([...event.clipboardData.files]);
-};
-$("attach").onclick = () => $("files").click();
-$("files").onchange = () => {
-  addFiles([...$("files").files]);
-  $("files").value = "";
-};
-main.ondragenter = main.ondragover = (event) => {
-  if (!event.dataTransfer.types.includes("Files")) return;
-  event.preventDefault();
-  $("drop").hidden = false;
-};
-main.ondragleave = (event) => {
-  if (!main.contains(event.relatedTarget)) $("drop").hidden = true;
-};
-main.ondrop = (event) => {
-  $("drop").hidden = true;
-  if (!event.dataTransfer.files.length) return;
-  event.preventDefault();
-  addFiles([...event.dataTransfer.files]);
+});
+attach.onclick = () => input.click();
+input.onchange = () => {
+  addFiles([...input.files]);
+  input.value = "";
 };

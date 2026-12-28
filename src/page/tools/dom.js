@@ -1,6 +1,5 @@
 const VECTORS = "http://www.w3.org/2000/svg";
-
-export const $ = (id) => document.getElementById(id);
+const ICONS = new URL("../icons.svg", import.meta.url);
 
 export function make(kind, ...content) {
   const [tag, ...classes] = kind.split(".");
@@ -15,7 +14,7 @@ export function icon(name) {
   const use = document.createElementNS(VECTORS, "use");
   picture.setAttribute("class", "icon");
   picture.setAttribute("aria-hidden", "true");
-  use.setAttribute("href", `#i-${name}`);
+  use.setAttribute("href", `${ICONS}#i-${name}`);
   picture.append(use);
   return picture;
 }
@@ -41,32 +40,26 @@ export function focusStill(node) {
   node?.focus({ preventScroll: true });
 }
 
-export function placeWithin(node, left, width) {
-  node.style.left = `${Math.max(8, Math.min(left, width - node.offsetWidth - 8))}px`;
+export function placeInWindow(node, left, origin = 0) {
+  const furthest = innerWidth - node.offsetWidth - 8;
+  node.style.left = `${Math.max(8, Math.min(left, furthest)) - origin}px`;
 }
 
-function copyBySelection(text) {
-  const field = make("textarea.unseen");
-  const last = document.activeElement;
-  const selection = getSelection();
-  const ranges = Array.from({ length: selection.rangeCount }, (_, index) =>
-    selection.getRangeAt(index),
-  );
-  field.value = text;
-  document.body.append(field);
-  field.select();
-  const isCopied = document.execCommand("copy");
-  field.remove();
-  focusStill(last);
-  if (ranges.length) {
-    selection.removeAllRanges();
-    ranges.forEach((range) => selection.addRange(range));
-  }
+function copyByEvent(text) {
+  let isCopied = false;
+  const take = (event) => {
+    event.clipboardData.setData("text/plain", text);
+    event.preventDefault();
+    isCopied = true;
+  };
+  document.addEventListener("copy", take, true);
+  document.execCommand("copy");
+  document.removeEventListener("copy", take, true);
   return isCopied;
 }
 
 export async function copy(text) {
-  if (!navigator.clipboard) return copyBySelection(text);
+  if (!navigator.clipboard) return copyByEvent(text);
   return navigator.clipboard.writeText(text).then(
     () => true,
     () => false,

@@ -18,58 +18,50 @@ macro_rules! files {
     ($($name:literal),+ $(,)?) => { &[$(($name, include_str!(concat!("page/", $name)))),+] };
 }
 
-macro_rules! joined {
-    ($($name:literal),+ $(,)?) => { concat!($(include_str!(concat!("page/", $name)), "\n"),+) };
-}
-
-const STYLES: &str = joined![
+const FILES: &[(&str, &str)] = files![
+    "icon.svg",
+    "icons.svg",
     "index.css",
-    "tools/menu.css",
-    "tools/notice.css",
-    "tools/people.css",
-    "tools/text.css",
-    "parts/channels.css",
-    "parts/draft.css",
-    "parts/list.css",
-    "parts/message.css",
-    "parts/naming.css",
-    "parts/panel.css",
-    "parts/theme.css",
-    "parts/viewer.css",
-    "actions/live.css",
-    "actions/removal.css",
-    "actions/search.css",
-    "actions/send.css",
-];
-
-const SCRIPTS: &[(&str, &str)] = files![
     "index.js",
+    "tools/base.css",
     "tools/dom.js",
+    "tools/file.css",
+    "tools/file.js",
+    "tools/menu.css",
     "tools/menu.js",
+    "tools/notice.css",
     "tools/notice.js",
+    "tools/people.css",
     "tools/people.js",
     "tools/relay.js",
+    "tools/room.js",
+    "tools/text.css",
     "tools/text.js",
+    "parts/channels.css",
     "parts/channels.js",
+    "parts/draft.css",
     "parts/draft.js",
+    "parts/list.css",
     "parts/list.js",
+    "parts/login.css",
+    "parts/login.js",
+    "parts/message.css",
     "parts/message.js",
-    "parts/naming.js",
+    "parts/panel.css",
     "parts/panel.js",
     "parts/theme.js",
+    "parts/viewer.css",
     "parts/viewer.js",
     "actions/context.js",
+    "actions/live.css",
     "actions/live.js",
+    "actions/removal.css",
     "actions/removal.js",
+    "actions/search.css",
     "actions/search.js",
+    "actions/send.css",
     "actions/send.js",
 ];
-
-const OTHERS: &[(&str, &str)] = &[("icon.svg", include_str!("page/icon.svg")), ("styles.css", STYLES)];
-
-fn files() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
-    OTHERS.iter().chain(SCRIPTS)
-}
 
 fn type_of(name: &str) -> &'static str {
     match name.rsplit('.').next() {
@@ -77,6 +69,14 @@ fn type_of(name: &str) -> &'static str {
         Some("css") => "text/css; charset=utf-8",
         Some("svg") => "image/svg+xml",
         _ => "text/html; charset=utf-8",
+    }
+}
+
+fn preload_of(name: &str) -> Option<&'static str> {
+    match name.rsplit('.').next() {
+        Some("js") => Some("modulepreload"),
+        Some("css") => Some("preload; as=style"),
+        _ => None,
     }
 }
 
@@ -90,13 +90,14 @@ fn headers(name: &str, cache: &'static str) -> [(HeaderName, &'static str); 4] {
 }
 
 pub fn router<S: Clone + Send + Sync + 'static>() -> Router<S> {
-    let version = hash(files().flat_map(|(_, content)| content.bytes()).collect::<Vec<_>>());
+    let version = hash(FILES.iter().flat_map(|(_, content)| content.bytes()).collect::<Vec<_>>());
     let folder = format!("{FOLDER}{version}/");
     let document = Bytes::from(DOCUMENT.replace(FOLDER, &folder));
-    let links: Vec<_> = SCRIPTS.iter().map(|(name, _)| format!("<{folder}{name}>; rel=modulepreload")).collect();
+    let link_to = |(name, _): &(&str, _)| Some(format!("<{folder}{name}>; rel={}", preload_of(name)?));
+    let links: Vec<_> = FILES.iter().filter_map(link_to).collect();
     let preload = HeaderMap::from_iter([(LINK, HeaderValue::try_from(links.join(", ")).unwrap())]);
     let file = async move |Path((wanted, name)): Path<(String, String)>| {
-        let (name, content) = files().find(|(file, _)| *file == name).ok_or(StatusCode::NOT_FOUND)?;
+        let (name, content) = FILES.iter().find(|(file, _)| *file == name).ok_or(StatusCode::NOT_FOUND)?;
         let cache = if wanted == version { "public, max-age=31536000, immutable" } else { "no-cache" };
         Ok::<_, StatusCode>((headers(name, cache), *content))
     };

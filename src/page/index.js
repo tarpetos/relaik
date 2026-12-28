@@ -1,49 +1,61 @@
-import "./actions/context.js";
+import { entriesForNothing } from "./actions/context.js";
 import { refresh, startListening, stopListening } from "./actions/live.js";
+import { isRemovalOpen } from "./actions/removal.js";
 import { openSearch } from "./actions/search.js";
-import "./actions/send.js";
+import { addFiles } from "./actions/send.js";
 import { choose, isGone } from "./parts/channels.js";
-import { closePanel } from "./parts/panel.js";
+import { hideLogin, isLoginShown, onEnter, showLogin } from "./parts/login.js";
+import { closePanel, onLeave } from "./parts/panel.js";
 import "./parts/theme.js";
-import { $ } from "./tools/dom.js";
+import { isViewing } from "./parts/viewer.js";
+import { openMenuBy } from "./tools/menu.js";
 import { complain } from "./tools/notice.js";
-import { face, me } from "./tools/people.js";
 import { ask, askMessages, onSignedOut } from "./tools/relay.js";
 
-function showLogin() {
+const inside = document.getElementById("inside");
+const main = document.getElementById("main");
+const write = document.getElementById("write");
+const drop = document.getElementById("drop");
+
+function leave() {
   stopListening();
   closePanel();
-  $("inside").hidden = true;
-  $("login").hidden = false;
-  $("token").focus();
+  inside.hidden = true;
+  showLogin();
 }
 
 async function begin() {
   const last = location.hash.slice(1);
   await refresh();
-  $("me").textContent = me;
-  $("me").parentElement.querySelector(".face")?.remove();
-  $("me").before(face(me));
-  $("login").hidden = true;
-  $("inside").hidden = false;
+  hideLogin();
+  inside.hidden = false;
   const [newest] = await askMessages({ limit: 1 });
   await choose(isGone(last) ? null : last);
   startListening(newest?.id ?? 0);
 }
 
-$("login").onsubmit = async (event) => {
+inside.addEventListener("contextmenu", (event) =>
+  openMenuBy(event, entriesForNothing()),
+);
+
+main.ondragenter = main.ondragover = (event) => {
+  if (!event.dataTransfer.types.includes("Files")) return;
   event.preventDefault();
-  $("refused").textContent = "";
-  try {
-    await ask("POST", "/api/login", { token: $("token").value });
-    $("token").value = "";
-    await begin();
-  } catch (problem) {
-    $("refused").textContent = problem.message;
-  }
+  drop.hidden = false;
 };
-$("leave").onclick = () =>
-  ask("POST", "/api/logout", {}).then(showLogin, complain);
+main.ondragleave = (event) => {
+  if (!main.contains(event.relatedTarget)) drop.hidden = true;
+};
+main.ondrop = (event) => {
+  drop.hidden = true;
+  if (!event.dataTransfer.files.length) return;
+  event.preventDefault();
+  addFiles([...event.dataTransfer.files]);
+};
+
+new ResizeObserver(() =>
+  main.style.setProperty("--write-height", `${write.offsetHeight}px`),
+).observe(write);
 
 document.addEventListener("keydown", (event) => {
   const isShortcut =
@@ -51,12 +63,7 @@ document.addEventListener("keydown", (event) => {
     !event.shiftKey &&
     !event.altKey &&
     event.code === "KeyK";
-  if (
-    !isShortcut ||
-    $("inside").hidden ||
-    document.querySelector("dialog[open]")
-  )
-    return;
+  if (!isShortcut || inside.hidden || isViewing() || isRemovalOpen()) return;
   event.preventDefault();
   openSearch("here");
 });
@@ -74,9 +81,11 @@ document.addEventListener(
   true,
 );
 
-onSignedOut(showLogin);
+onLeave(() => ask("POST", "/api/logout", {}).then(leave, complain));
+onEnter(begin);
+onSignedOut(leave);
 begin().catch((problem) => {
-  if (!$("login").hidden) return;
-  showLogin();
-  $("refused").textContent = problem.message;
+  if (isLoginShown()) return;
+  leave();
+  showLogin(problem.message);
 });

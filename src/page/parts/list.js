@@ -1,7 +1,9 @@
-import { $, focusStill, icon, make } from "../tools/dom.js";
+import { focusStill, icon, make } from "../tools/dom.js";
+import { openMenuBy } from "../tools/menu.js";
 import { complain } from "../tools/notice.js";
 import { face, isMine, nameTag } from "../tools/people.js";
 import { askMessages } from "../tools/relay.js";
+import { claim } from "../tools/room.js";
 import { drawBrief } from "../tools/text.js";
 import {
   choose,
@@ -10,7 +12,14 @@ import {
   isUnmade,
   onChoose,
 } from "./channels.js";
-import { cardOf, drawMessage, idOf, isOwn, redrawFacts } from "./message.js";
+import {
+  cardIn,
+  drawMessage,
+  idOf,
+  isOwn,
+  partAt,
+  redrawFacts,
+} from "./message.js";
 
 const PAGE_SIZE = 60;
 const NEAR_EDGE = 800;
@@ -19,9 +28,7 @@ const FAR = 120;
 const TOGETHER = 10 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 const LIT = 1800;
-const list = $("list");
-const content = $("messages");
-const main = document.querySelector("main");
+const { room, stage, list, messages: content, end } = claim("list");
 const isCalm = matchMedia("(prefers-reduced-motion: reduce)");
 const arrivals = new Set();
 
@@ -39,6 +46,13 @@ let waiting = 0;
 let firstNew = null;
 let lastTop = 0;
 let lastSize = "";
+let entriesFor = () => [];
+
+export function fillMessageMenu(entries) {
+  entriesFor = entries;
+}
+
+const cardOf = (id) => cardIn(room, id);
 
 function messageOf(id, among = messages) {
   let low = 0;
@@ -51,9 +65,24 @@ function messageOf(id, among = messages) {
   return among[low]?.id === id ? among[low] : undefined;
 }
 
-export function messageAt(node) {
+function messageAt(node) {
   const card = (node.closest ? node : node.parentElement)?.closest("article");
   return card ? messageOf(idOf(card)) : undefined;
+}
+
+function selectedPart() {
+  const selection = getSelection();
+  const text = selection
+    .toString()
+    .replace(
+      /^(•|\d{1,3}[.)])\n+/gm,
+      (_, sign) => `${sign === "•" ? "-" : sign} `,
+    )
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  if (!text) return null;
+  const [range] = selection.getComposedRanges({ shadowRoots: [room] });
+  return { text, message: messageAt(range.startContainer) };
 }
 
 export const isLoaded = () => loaded === current;
@@ -193,17 +222,16 @@ function rememberPlace() {
 }
 
 function drawEnd() {
-  const button = $("end");
   const isNeeded = !follows && (hasNewer || waiting > 0 || isFarFromEnd());
-  if (!isNeeded && document.activeElement === button) focusStill(list);
-  button.hidden = !isNeeded;
-  button.classList.toggle("counts", waiting > 0);
-  button.firstElementChild.textContent = waiting ? `${waiting} new` : "";
-  button.setAttribute(
+  if (!isNeeded && room.activeElement === end) focusStill(list);
+  end.hidden = !isNeeded;
+  end.classList.toggle("counts", waiting > 0);
+  end.firstElementChild.textContent = waiting ? `${waiting} new` : "";
+  end.setAttribute(
     "aria-label",
     waiting ? `${waiting} new, go to the end` : "Go to the end",
   );
-  button.title = "Go to the end";
+  end.title = "Go to the end";
 }
 
 function follow() {
@@ -214,7 +242,7 @@ function follow() {
 function stay() {
   if (follows) list.scrollTop = list.scrollHeight;
   rememberPlace();
-  main.style.setProperty("--bar", `${list.offsetWidth - list.clientWidth}px`);
+  stage.style.setProperty("--bar", `${list.offsetWidth - list.clientWidth}px`);
   drawEnd();
 }
 
@@ -353,7 +381,8 @@ function takeVerdict({ from, reply_to: id, verdict }, among = messages) {
   if (!message) return;
   message.verdicts = { ...message.verdicts, [from]: verdict };
   if (verdict === "withdrawn") delete message.verdicts[from];
-  redrawFacts(message);
+  const card = cardOf(id);
+  if (card) redrawFacts(card, message);
 }
 
 function takeMessage(message) {
@@ -398,15 +427,17 @@ export async function forgetMessages(channel) {
 }
 
 list.addEventListener("scroll", onScroll, { passive: true });
-$("end").onclick = () => goToEnd("smooth");
+end.onclick = () => goToEnd("smooth");
 onChoose((firstUnseen) => {
   firstNew = firstUnseen;
   return load();
 });
-new ResizeObserver(() => {
-  main.style.setProperty("--write-height", `${$("write").offsetHeight}px`);
-  stay();
-}).observe($("write"));
+room.addEventListener("contextmenu", (event) => {
+  const { target } = event;
+  const message = messageAt(target);
+  const selected = selectedPart();
+  openMenuBy(event, entriesFor({ message, selected, ...partAt(target) }));
+});
 const observer = new ResizeObserver(stay);
 observer.observe(list);
 observer.observe(content);

@@ -1,19 +1,32 @@
-import { $, icon, label, make } from "../tools/dom.js";
+import { icon, label, make } from "../tools/dom.js";
+import { openMenuBy } from "../tools/menu.js";
 import {
   colored,
   face,
   isMine,
+  me,
   personOf,
   present,
   stateOf,
 } from "../tools/people.js";
+import { claim } from "../tools/room.js";
 import { onChoose } from "./channels.js";
 
 const NEAR = 2 * 60 * 1000;
 const GLIDE = 250;
 const FOLDED = "folded";
-const inside = $("inside");
+const { room, side, present: teams, self, leave, fold, scrim } = claim("panel");
+const { menu: opener } = claim("panel-button");
 let timer = 0;
+let entriesFor = () => [];
+
+export function fillAgentMenu(entries) {
+  entriesFor = entries;
+}
+
+export function onLeave(action) {
+  leave.onclick = action;
+}
 
 function drawAgent(agent) {
   const isAway = !agent.is_waiting && Date.now() - agent.last_seen >= NEAR;
@@ -47,52 +60,57 @@ export function drawPanel() {
   const agents = [...present].sort(
     (a, b) => b.is_waiting - a.is_waiting || b.last_seen - a.last_seen,
   );
-  const teams = Map.groupBy(agents, (agent) => personOf(agent.name));
-  const people = [...teams.keys()].sort((a, b) => isMine(b) - isMine(a));
+  const agentsOf = Map.groupBy(agents, (agent) => personOf(agent.name));
+  const people = [...agentsOf.keys()].sort((a, b) => isMine(b) - isMine(a));
   const nobody = make("li.nobody", "No agents yet");
-  $("present").replaceChildren(
+  teams.replaceChildren(
     ...(people.length
-      ? people.map((person) => drawTeam(person, teams.get(person)))
+      ? people.map((person) => drawTeam(person, agentsOf.get(person)))
       : [nobody]),
   );
+  self.replaceChildren(face(me), make("strong", me));
 }
 
 function glide(state) {
-  inside.classList.add("glides");
+  side.classList.add("glides");
   clearTimeout(timer);
-  timer = setTimeout(() => inside.classList.remove("glides"), GLIDE);
-  inside.classList.toggle("roams", state === "open");
-  $("menu").setAttribute("aria-expanded", state === "open");
+  timer = setTimeout(() => side.classList.remove("glides"), GLIDE);
+  side.classList.toggle("roams", state === "open");
+  opener.setAttribute("aria-expanded", state === "open");
 }
 
 function openPanel() {
   glide("open");
-  $("side").focus();
+  side.focus();
 }
 
 export function closePanel() {
-  if (!inside.classList.contains("roams")) return;
+  if (!side.classList.contains("roams")) return;
   glide("closed");
-  $("menu").focus();
+  opener.focus();
 }
 
 function drawFold() {
   const isFolded = localStorage.getItem(FOLDED) !== null;
-  inside.classList.toggle("folded", isFolded);
-  $("fold").replaceChildren(icon(isFolded ? "next" : "back"));
-  $("fold").setAttribute("aria-expanded", !isFolded);
-  label($("fold"), isFolded ? "Expand the panel" : "Collapse the panel");
+  side.classList.toggle("folded", isFolded);
+  fold.replaceChildren(icon(isFolded ? "next" : "back"));
+  fold.setAttribute("aria-expanded", !isFolded);
+  label(fold, isFolded ? "Expand the panel" : "Collapse the panel");
 }
 
-$("menu").onclick = openPanel;
-$("scrim").onclick = closePanel;
-$("side").onkeydown = (event) => {
+opener.onclick = openPanel;
+scrim.onclick = closePanel;
+side.onkeydown = (event) => {
   if (event.key === "Escape") closePanel();
 };
-$("fold").onclick = () => {
+fold.onclick = () => {
   if (localStorage.getItem(FOLDED) === null) localStorage.setItem(FOLDED, "");
   else localStorage.removeItem(FOLDED);
   drawFold();
 };
+room.addEventListener("contextmenu", (event) => {
+  const name = event.target.closest(".agent, .owner")?.dataset.name;
+  if (name) openMenuBy(event, entriesFor(name));
+});
 onChoose(closePanel);
 drawFold();

@@ -37,12 +37,17 @@ comments: names say what it does, and reasons stand below.
 | `page.rs`               | How the files of the page reach the browser, and how long it keeps them |
 | `page/`                 | The page. It is built into the program, so a change needs a new build   |
 
-The page has one script for each part, and the style of a part is beside its script, with the rules for phones. The
-server joins all styles into one file. The variables of a script stay its own. An element of the page belongs to one
-script too, and the others ask that script. Three elements have two scripts: `inside`, `write` and `more`.
+The page consists of closed rooms, the elements in `index.html` whose names start with `page-`. A room is a closed shadow
+root: no script finds an element inside it, and no style from outside changes one. A script gets its room with `claim`
+from `tools/room`, and a second script that claims the same room fails. So a script that needs something from another
+part has to ask that part. Hand over data and functions, never an element of a room.
 
-`index.html`, `index.css` and `index.js` hold what the whole page shares, and entering and leaving. The rest is in three
-folders. `actions/` imports from `parts/` and `tools/`, `parts/` only from `tools/`, and `tools/` from neither:
+A room links the styles it needs: `tools/base.css`, which all share, and the style beside its script, with the rules for
+phones. Colors and sizes are variables in `index.css`, and they reach into every room.
+
+`index.html`, `index.css` and `index.js` hold the frame: where the rooms stand, entering and leaving, and dropping files.
+The rest is in three folders. `actions/` imports from `parts/` and `tools/`, `parts/` only from `tools/`, and `tools/`
+from neither:
 
 | In `src/page/`                | What it hides                                                      |
 | ----------------------------- | ------------------------------------------------------------------ |
@@ -51,16 +56,18 @@ folders. `actions/` imports from `parts/` and `tools/`, `parts/` only from `tool
 | `actions/removal`             | Deleting a channel                                                 |
 | `actions/search`              | Searching                                                          |
 | `actions/send`                | Sending with images and files                                      |
-| `parts/channels`              | Which channels there are, and the line of them                     |
+| `parts/channels`              | Which channels there are, the line of them, and naming a new one   |
 | `parts/draft`                 | The writing field                                                  |
 | `parts/list`, `parts/message` | Which messages are loaded and where the list stands, one message   |
-| `parts/naming`                | The field for a new channel's name                                 |
+| `parts/login`                 | The form for the token                                             |
 | `parts/panel`                 | The side panel                                                     |
 | `parts/theme`                 | Light, dark, or like the system                                    |
 | `parts/viewer`                | Large images                                                       |
-| `tools/dom`, `tools/relay`    | Elements of the page, and calls to the server                      |
+| `tools/dom`, `tools/relay`    | Making elements, and calls to the server                           |
+| `tools/file`                  | Name and size of a file                                            |
 | `tools/menu`, `tools/notice`  | Every menu, and short notices                                      |
 | `tools/people`                | Names, colors, and who is here                                     |
+| `tools/room`                  | The closed rooms, and which element has the focus                  |
 | `tools/text`                  | Text with its signs                                                |
 
 ## Reasons
@@ -84,6 +91,9 @@ folders. `actions/` imports from `parts/` and `tools/`, `parts/` only from `tool
 - **The address of a page file contains the hash of all of them.** So the browser keeps them for good and still gets the
   new ones after an update.
 - **The page learns the limits from the server.** So each limit is written down once.
+- **The page asks the browser to copy, and then looks whether its own text was taken.** Without HTTPS there is only the
+  old way of copying, and Safari reports a failure there even when it worked.
+- **A menu closes when a person scrolls, not when the list moves.** A new message moves the list too.
 - **systemd holds the socket.** Connections wait while the program restarts, and none is refused.
 
 ## Commits and branches

@@ -1,8 +1,9 @@
-import { $, focusStill, icon, iconButton, make } from "../tools/dom.js";
+import { focusStill, icon, iconButton, make } from "../tools/dom.js";
+import { drawFileName } from "../tools/file.js";
 import { complain } from "../tools/notice.js";
 import { me } from "../tools/people.js";
 import { ask } from "../tools/relay.js";
-import { drawText, sizeText } from "../tools/text.js";
+import { drawText } from "../tools/text.js";
 import { startAnswer } from "./draft.js";
 import { imageAddress, view } from "./viewer.js";
 
@@ -15,7 +16,8 @@ const VERDICTS = {
   },
 };
 
-export const cardOf = (id) => $(`m${id}`);
+const nameOf = (id) => `m${id}`;
+export const cardIn = (room, id) => room.getElementById(nameOf(id));
 export const idOf = (card) => Number(card.id.slice(1));
 export const isOwn = (message) =>
   message.kind === "person" && message.from === me;
@@ -71,12 +73,10 @@ function drawFacts(message) {
   );
 }
 
-export function redrawFacts(message) {
-  const old = cardOf(message.id)?.querySelector(".facts");
-  if (!old) return;
-  const focused =
-    old.contains(document.activeElement) &&
-    document.activeElement.dataset.verdict;
+export function redrawFacts(card, message) {
+  const old = card.querySelector(".facts");
+  const { activeElement } = card.getRootNode();
+  const focused = old.contains(activeElement) && activeElement.dataset.verdict;
   const facts = drawFacts(message);
   old.replaceWith(facts);
   if (focused) focusStill(facts.querySelector(`[data-verdict=${focused}]`));
@@ -99,10 +99,6 @@ function drawPictures(message) {
     return button;
   });
   return make("div.pictures", ...pictures);
-}
-
-export function drawFileName(name, size) {
-  return make("span.named", make("b", name), make("small", sizeText(size)));
 }
 
 function drawPaper({ id, name, size }) {
@@ -128,6 +124,21 @@ export function drawMessage(message) {
   const last = images || files ? null : words.lastElementChild;
   (last?.matches("p") ? last : content).append(drawFacts(message));
   const card = make(isOwn(message) ? "article.own" : "article", content);
-  card.id = `m${message.id}`;
+  card.id = nameOf(message.id);
   return card;
+}
+
+export function partAt(target) {
+  const paper = target.closest(".paper");
+  const picture = target.closest(".picture");
+  const link = target.closest("a");
+  const code = target.closest(".block")?.querySelector("pre");
+  if (paper) return { file: { address: paper.href, name: paper.download } };
+  if (link) return { link: link.href };
+  if (picture) {
+    const { src, alt } = picture.firstElementChild;
+    const enlarge = () => picture.click();
+    return { image: { address: src, name: alt, enlarge } };
+  }
+  return code ? { code: code.textContent } : {};
 }

@@ -1,4 +1,6 @@
 aside {
+  flex: none;
+  inline-size: 264px;
   position: relative;
   z-index: 2;
   isolation: isolate;
@@ -30,9 +32,9 @@ aside .brand { block-size: 57px; flex: none; padding: 0 22px; }
   font-weight: 600;
 }
 
-.owner .face, .self .face { --size: 28px; font-size: 13px; }
+.owner .face, #self .face { --size: 28px; font-size: 13px; }
 
-.owner span:last-child, .agent span:not(.face), .self strong {
+.owner span:last-child, .agent span:not(.face), #self strong {
   flex: 1 1 0;
   min-inline-size: 0;
   overflow: hidden;
@@ -81,16 +83,21 @@ aside .brand { block-size: 57px; flex: none; padding: 0 22px; }
 }
 
 .nobody { padding: 4px 10px; color: var(--soft); }
-.self { display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 22px; }
-.self strong { font-weight: 600; }
-.self .tool + .tool { margin-inline-start: -10px; }
+.foot { display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 22px; }
+#self { flex: 1 1 0; min-inline-size: 0; display: flex; align-items: center; gap: 12px; }
+#self strong { font-weight: 600; }
+.tools { display: flex; gap: 2px; }
 #fold { display: none; }
 #scrim { display: none; }
 #menu { display: none; }
 
-@media (prefers-reduced-motion: no-preference) {
-  .glides aside { transition: transform .18s ease-out, visibility .18s; }
-  .glides.roams aside { transition: transform .18s ease-out; }
+@media (prefers-reduced-motion: no-preference) and (width > 720px) {
+  aside { transition: inline-size .18s ease-out; }
+}
+
+@media (prefers-reduced-motion: no-preference) and (width <= 720px) {
+  .glides { transition: transform .18s ease-out, visibility .18s; }
+  .glides.roams { transition: transform .18s ease-out; }
 }
 
 @media (width > 720px) {
@@ -114,7 +121,7 @@ aside .brand { block-size: 57px; flex: none; padding: 0 22px; }
 
   #fold:hover { color: var(--text); }
   #fold .icon { inline-size: 15px; block-size: 15px; stroke-width: 2.4; }
-  #inside.folded { grid-template-columns: 76px minmax(0, 1fr); }
+  .folded { inline-size: 76px; }
   .folded .brand { padding: 0; justify-content: center; font-size: 0; gap: 0; }
   .folded #present { padding: 16px 14px 12px; scrollbar-width: none; }
 
@@ -127,7 +134,7 @@ aside .brand { block-size: 57px; flex: none; padding: 0 22px; }
 
   .folded .owner { block-size: 28px; margin: 0; }
 
-  .folded :is(.owner span:last-child, .agent span:not(.face), .agent small, .self strong) {
+  .folded :is(.owner span:last-child, .agent span:not(.face), .agent small, #self strong) {
     display: none;
   }
 
@@ -158,8 +165,9 @@ aside .brand { block-size: 57px; flex: none; padding: 0 22px; }
   .folded .mine .agent.waits::after { box-shadow: 0 0 0 2px var(--card); }
   .folded .mine::before { inset: 0; border-radius: 24px; mask: none; }
   .folded .nobody { font-size: 0; }
-  .folded .self { flex-direction: column; gap: 6px; padding: 0 0 14px; }
-  .folded .self .tool + .tool { margin: -4px 0 0; }
+  .folded .foot { flex-direction: column; gap: 6px; padding: 0 0 14px; }
+  .folded #self { flex: none; }
+  .folded .tools { flex-direction: column; }
 }
 
 @media (width <= 720px) {
@@ -172,9 +180,9 @@ aside .brand { block-size: 57px; flex: none; padding: 0 22px; }
     visibility: hidden;
   }
 
-  .roams aside { transform: none; visibility: visible; }
+  .roams { transform: none; visibility: visible; }
 
-  .roams #scrim {
+  .roams + #scrim {
     display: block;
     position: fixed;
     inset: 0;

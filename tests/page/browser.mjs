@@ -15,6 +15,25 @@ const CODES = {
 };
 const CONTROL = 2;
 
+const OPEN_ROOMS = `(${() => {
+  const rooms = [document];
+  const attach = HTMLElement.prototype.attachInternals;
+  HTMLElement.prototype.attachInternals = function () {
+    const internals = attach.call(this);
+    rooms.push(internals.shadowRoot);
+    return internals;
+  };
+  globalThis.all = (selector) =>
+    rooms.flatMap((room) => [...room.querySelectorAll(selector)]);
+  globalThis.one = (selector) => all(selector)[0];
+  globalThis.focused = () => {
+    let node = document.activeElement;
+    const inside = () => rooms.find((room) => room.host === node);
+    while (inside()?.activeElement) node = inside().activeElement;
+    return node;
+  };
+}})()`;
+
 export const pause = (time) => new Promise((done) => setTimeout(done, time));
 
 function connect(address) {
@@ -118,13 +137,13 @@ export async function startBrowser() {
 
     async function click(selector, button = "left") {
       const [x, y] = await until((selector) => {
-        const node = document.querySelector(selector);
+        const node = one(selector);
         const middle = () => {
           const box = node.getBoundingClientRect();
           return [box.x + box.width / 2, box.y + box.height / 2];
         };
         const isOnTop = () =>
-          node.contains(document.elementFromPoint(...middle()));
+          node.contains(node.getRootNode().elementFromPoint(...middle()));
         if (!node?.checkVisibility()) return null;
         if (isOnTop()) return middle();
         node.scrollIntoView({ block: "center" });
@@ -171,6 +190,7 @@ export async function startBrowser() {
         (method) => tell(method),
       ),
     );
+    await tell("Page.addScriptToEvaluateOnNewDocument", { source: OPEN_ROOMS });
     await tell("Emulation.setFocusEmulationEnabled", { enabled: true });
     await tell("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-color-scheme", value: scheme }],

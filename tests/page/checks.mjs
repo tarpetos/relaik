@@ -62,9 +62,7 @@ function check(name, { path = "/", person = "ann", ...screen }, work) {
       await page.open(path);
       if (person)
         await page.until(
-          () =>
-            document.getElementById("inside")?.hidden === false &&
-            document.querySelector("#messages > *"),
+          () => one("#inside")?.hidden === false && one("#messages > *"),
         );
       await work(page);
       assert.deepEqual(page.problems, []);
@@ -75,44 +73,32 @@ function check(name, { path = "/", person = "ann", ...screen }, work) {
 }
 
 const textIn = (page, selector) =>
-  page.run(
-    (selector) => document.querySelector(selector)?.textContent.trim(),
-    selector,
-  );
+  page.run((selector) => one(selector)?.textContent.trim(), selector);
 const isShown = (page, selector) =>
-  page.run(
-    (selector) => !!document.querySelector(selector)?.checkVisibility(),
-    selector,
-  );
+  page.run((selector) => !!one(selector)?.checkVisibility(), selector);
 const isGone = (page, selector) =>
-  page.until(
-    (selector) => !document.querySelector(selector)?.checkVisibility(),
-    selector,
-  );
+  page.until((selector) => !one(selector)?.checkVisibility(), selector);
 const isFocused = (page, selector) =>
-  page.until((selector) => document.activeElement.matches(selector), selector);
+  page.until((selector) => focused().matches(selector), selector);
 const holds = (page, selector, text) =>
   page.until(
-    (selector, text) =>
-      document.querySelector(selector)?.textContent.includes(text),
+    (selector, text) => one(selector)?.textContent.includes(text),
     selector,
     text,
   );
 const isOpen = (page, name) =>
   page.until(
-    (name) =>
-      document.querySelector("#line [aria-current=true]")?.dataset.name ===
-      name,
+    (name) => one("#line [aria-current=true]")?.dataset.name === name,
     name,
   );
 const isAtEnd = (page) =>
   page.until(() => {
-    const list = document.getElementById("list");
+    const list = one("#list");
     return list.scrollHeight - list.clientHeight - list.scrollTop < 5;
   });
 const numbersIn = (page) =>
   page.run(() =>
-    [...document.querySelectorAll("#messages .words")]
+    all("#messages .words")
       .map((words) => Number(words.textContent.match(/^number(\d+)\./)?.[1]))
       .filter(Boolean),
   );
@@ -134,20 +120,18 @@ async function openMessage(page, number) {
 
 async function assertGroups(page) {
   const { days, dates, isSplit } = await page.run(() => ({
-    days: document.querySelectorAll("#messages .day").length,
+    days: all("#messages .day").length,
     dates: new Set(
-      [...document.querySelectorAll("#messages time")].map((time) =>
+      all("#messages time").map((time) =>
         new Date(time.dateTime).toDateString(),
       ),
     ).size,
-    isSplit: [...document.querySelectorAll("#messages .group + .group")].some(
-      (group) => {
-        return (
-          group.querySelector(".head .who").textContent ===
-          group.previousElementSibling.querySelector(".head .who").textContent
-        );
-      },
-    ),
+    isSplit: all("#messages .group + .group").some((group) => {
+      return (
+        group.querySelector(".head .who").textContent ===
+        group.previousElementSibling.querySelector(".head .who").textContent
+      );
+    }),
   }));
   assert.equal(days, dates);
   assert.ok(!isSplit);
@@ -174,9 +158,9 @@ describe("page", { concurrency: 6 }, () => {
         [60, LONG],
       );
       await page.until(() => {
-        const list = document.getElementById("list");
+        const list = one("#list");
         list.scrollTop = list.scrollTop > 1000 ? list.scrollTop - 1000 : 0;
-        return document.querySelectorAll("article").length >= 120;
+        return all("article").length >= 120;
       });
       assert.ok(isUnbroken(await numbersIn(page)));
       await assertGroups(page);
@@ -189,10 +173,8 @@ describe("page", { concurrency: 6 }, () => {
     async (page) => {
       await openMessage(page, 20);
       const isInView = await page.run(() => {
-        const card = document
-            .querySelector("article.shown")
-            .getBoundingClientRect(),
-          list = document.getElementById("list").getBoundingClientRect();
+        const card = one("article.shown").getBoundingClientRect(),
+          list = one("#list").getBoundingClientRect();
         return card.top >= list.top && card.bottom <= list.bottom;
       });
       assert.ok(isInView && (await isShown(page, "#end")));
@@ -200,11 +182,9 @@ describe("page", { concurrency: 6 }, () => {
       await holds(page, "#end", "1 new");
       assert.ok(!(await numbersIn(page)).includes(151));
       await page.until(() => {
-        const list = document.getElementById("list");
+        const list = one("#list");
         list.scrollTop = list.scrollHeight;
-        return document
-          .getElementById("messages")
-          .textContent.includes("number151.");
+        return one("#messages").textContent.includes("number151.");
       });
       assert.ok(isUnbroken(await numbersIn(page)));
       await assertGroups(page);
@@ -239,10 +219,7 @@ describe("page", { concurrency: 6 }, () => {
         `Answers #${id}`,
       );
       await page.click(".quote[data-missing]");
-      await page.until(
-        (id) => document.getElementById(`m${id}`)?.matches(".shown"),
-        id,
-      );
+      await page.until((id) => one(`#m${id}`)?.matches(".shown"), id);
       await page.click(`#m${id} button.answer`);
       await isFocused(page, "#draft");
       assert.ok(await isShown(page, "#answering"));
@@ -257,8 +234,8 @@ describe("page", { concurrency: 6 }, () => {
     async (page) => {
       for (const kind of [".group.ours", ".group:not(.ours)"]) {
         const target = await page.run((kind) => {
-          const cards = [...document.querySelectorAll(`${kind} article`)],
-            strips = [...document.querySelectorAll(".quote")];
+          const cards = all(`${kind} article`),
+            strips = all(".quote");
           const isTarget = (strip, card) =>
             strip.querySelector(".said").textContent.slice(0, 8) ===
             card.querySelector(".words").textContent.trim().slice(0, 8);
@@ -275,13 +252,10 @@ describe("page", { concurrency: 6 }, () => {
         await page.click("#strip");
         await page.until(
           ({ id, color }) =>
-            getComputedStyle(document.getElementById(id)).backgroundColor !==
-            color,
+            getComputedStyle(one(`#${id}`)).backgroundColor !== color,
           target,
         );
-        await page.run(() =>
-          document.getElementById("strip").removeAttribute("id"),
-        );
+        await page.run(() => one("#strip").removeAttribute("id"));
       }
     },
   );
@@ -295,7 +269,7 @@ describe("page", { concurrency: 6 }, () => {
         "td.right",
         "pre code",
         ".words .at",
-      ].map((part) => document.querySelectorAll(`#messages ${part}`).length),
+      ].map((part) => all(`#messages ${part}`).length),
     );
     assert.ok(
       parts.every((count) => count > 0),
@@ -303,7 +277,7 @@ describe("page", { concurrency: 6 }, () => {
     );
     const mentions = await page.run(() => [
       ...new Set(
-        [...document.querySelectorAll(".at")].map((node) => {
+        all(".at").map((node) => {
           const { color, backgroundColor, fontWeight, borderRadius } =
             getComputedStyle(node);
           return [color, backgroundColor, fontWeight, borderRadius].join(" ");
@@ -316,7 +290,7 @@ describe("page", { concurrency: 6 }, () => {
   check("copies code with icon only", { path: "/#general" }, async (page) => {
     const look = () =>
       page.run(() => {
-        const button = document.querySelector(".block button");
+        const button = one(".block button");
         return [
           button.textContent,
           button.title,
@@ -326,17 +300,13 @@ describe("page", { concurrency: 6 }, () => {
       });
     assert.equal(await look(), ",Copy,28,28");
     await page.click(".block button");
-    await page.until(
-      () => document.querySelector(".block button").title === "Copied",
-    );
+    await page.until(() => one(".block button").title === "Copied");
     assert.equal(await look(), ",Copied,28,28");
     assert.equal(
       await page.run(() => navigator.clipboard.readText()),
       ":root { color: red; }",
     );
-    await page.until(
-      () => document.querySelector(".block button").title === "Copy",
-    );
+    await page.until(() => one(".block button").title === "Copy");
   });
 
   check(
@@ -344,13 +314,7 @@ describe("page", { concurrency: 6 }, () => {
     { path: "/#general" },
     async (page) => {
       const isWide = (width) =>
-        page.until(
-          (width) =>
-            Math.round(
-              document.getElementById("side").getBoundingClientRect().width,
-            ) === width,
-          width,
-        );
+        page.until((width) => one("#side")?.offsetWidth === width, width);
       await page.click("#fold");
       await isWide(76);
       await page.reload();
@@ -365,7 +329,7 @@ describe("page", { concurrency: 6 }, () => {
     { path: "/#general" },
     async (page) => {
       const colors = await page.run(() =>
-        [...document.querySelectorAll("#present > .team")].map((team) =>
+        all("#present > .team").map((team) =>
           team.style.getPropertyValue("--person"),
         ),
       );
@@ -373,16 +337,10 @@ describe("page", { concurrency: 6 }, () => {
         [colors.length, new Set(colors).size],
         [PEOPLE.length, PEOPLE.length],
       );
-      assert.ok(
-        await page.run(() =>
-          document.querySelector("#present > .team").matches(".mine"),
-        ),
-      );
+      assert.ok(await page.run(() => one("#present > .team").matches(".mine")));
       await page.click(".team:not(.mine) .agent", "right");
       await page.click("#options button");
-      await page.until(() =>
-        /^@\w+\/web $/.test(document.getElementById("draft").value),
-      );
+      await page.until(() => /^@\w+\/web $/.test(one("#draft").value));
     },
   );
 
@@ -395,9 +353,7 @@ describe("page", { concurrency: 6 }, () => {
       await page.click("#line [data-name=news]");
       await isOpen(page, "news");
       await page.until(
-        () =>
-          document.querySelector(".fresh-line") &&
-          !document.querySelector(".stop.fresh [data-name=news]"),
+        () => one(".fresh-line") && !one(".stop.fresh [data-name=news]"),
       );
       assert.equal(await page.run(() => location.hash), "#news");
     },
@@ -407,9 +363,7 @@ describe("page", { concurrency: 6 }, () => {
     assert.equal(await textIn(page, "#where"), "general");
     await page.click("#where");
     const offered = await page.run(() =>
-      [...document.querySelectorAll("#options button span")].map(
-        (node) => node.textContent,
-      ),
+      all("#options button span").map((node) => node.textContent),
     );
     assert.ok(
       ["backend", "design", "general", "long"].every((name) =>
@@ -420,14 +374,14 @@ describe("page", { concurrency: 6 }, () => {
     assert.equal(await textIn(page, "#options .chosen span"), "general");
     const isAbove = await page.run(
       () =>
-        document.getElementById("options").getBoundingClientRect().bottom <=
-        document.getElementById("where").getBoundingClientRect().top,
+        one("#options").getBoundingClientRect().bottom <=
+        one("#where").getBoundingClientRect().top,
     );
     assert.ok(isAbove);
     await relay.post("bob", "backend", "comes while the list is open");
     await holds(page, "#messages", "comes while the list is open");
     const wires = await page.run(() =>
-      [...document.querySelectorAll("#options .stop + .stop")].map((stop) => {
+      all("#options .stop + .stop").map((stop) => {
         const middle = (node) => {
           const box = node.getBoundingClientRect();
           return box.left + box.width / 2;
@@ -454,7 +408,7 @@ describe("page", { concurrency: 6 }, () => {
     await page.key("Enter");
     await holds(page, "#messages", "into another channel");
     const place = await page.run(() => {
-      const groups = [...document.querySelectorAll("#messages .group")];
+      const groups = all("#messages .group");
       return groups
         .find((group) => group.textContent.includes("into another channel"))
         .querySelector(".place").textContent;
@@ -475,20 +429,16 @@ describe("page", { concurrency: 6 }, () => {
       await page.key("Escape");
       await isGone(page, "#options");
       await page.run(() =>
-        getSelection().selectAllChildren(
-          document.querySelector(".group.ours .words p"),
-        ),
+        getSelection().selectAllChildren(one(".group.ours .words p")),
       );
       await page.click(".group.ours .words p", "right");
       await holds(page, "#options", "Quote selection");
       await page.run(() =>
-        [...document.querySelectorAll("#options button")]
+        all("#options button")
           .find((button) => button.textContent === "Quote selection")
           .click(),
       );
-      await page.until(() =>
-        document.getElementById("draft").value.startsWith("> "),
-      );
+      await page.until(() => one("#draft").value.startsWith("> "));
       assert.ok(await isShown(page, "#answering"));
     },
   );
@@ -497,9 +447,7 @@ describe("page", { concurrency: 6 }, () => {
     await page.key("k", { withControl: true });
     await isFocused(page, "#wanted");
     await page.type("setting");
-    await page.until(
-      () => document.querySelectorAll("#results button mark").length >= 2,
-    );
+    await page.until(() => all("#results button mark").length >= 2);
     await page.click("#anywhere");
     await holds(page, "#tally", "all channels");
     await page.click("#wanted");
@@ -507,7 +455,7 @@ describe("page", { concurrency: 6 }, () => {
     await isFocused(page, "#results button");
     await page.key("Enter");
     await isGone(page, "#search");
-    await page.until(() => document.querySelector("article.shown"));
+    await page.until(() => one("article.shown"));
     await page.click("#find");
     await page.key("Escape");
     await isFocused(page, "#find");
@@ -520,16 +468,12 @@ describe("page", { concurrency: 6 }, () => {
       const button = ".group:not(.ours) article [data-verdict=dislike]";
       await page.click(button);
       await page.until(
-        (button) =>
-          document.querySelector(button).matches(".given[aria-pressed=true]"),
+        (button) => one(button).matches(".given[aria-pressed=true]"),
         button,
       );
       await page.click(button);
       await page.until(
-        (button) =>
-          document
-            .querySelector(button)
-            .matches("[aria-pressed=false]:not(.given)"),
+        (button) => one(button).matches("[aria-pressed=false]:not(.given)"),
         button,
       );
     },
@@ -537,8 +481,7 @@ describe("page", { concurrency: 6 }, () => {
 
   check("stands in line", { path: "/#general" }, async (page) => {
     const { strips, gaps } = await page.run(async () => {
-      const box = (selector) =>
-        document.querySelector(selector).getBoundingClientRect();
+      const box = (selector) => one(selector).getBoundingClientRect();
       const middle = (node) => {
         const { top, height } = node.getBoundingClientRect();
         return top + height / 2;
@@ -547,23 +490,20 @@ describe("page", { concurrency: 6 }, () => {
         left = box(".group:not(.ours) .face").left,
         right = box(".ours .face").right,
         list = box("#list");
-      document.getElementById("find").click();
+      one("#find").click();
       const wanted = box("#wanted"),
         unfind = box("#unfind");
-      const above = document.elementFromPoint(
-        wanted.left + 50,
-        wanted.top + 4,
-      ).id;
-      document.getElementById("unfind").click();
+      const above = one("#wanted")
+        .getRootNode()
+        .elementFromPoint(wanted.left + 50, wanted.top + 4).id;
+      one("#unfind").click();
       return {
-        strips: [...document.querySelectorAll(".quote")].flatMap((quote) =>
+        strips: all(".quote").flatMap((quote) =>
           [...quote.children].map((part) => middle(part) - middle(quote)),
         ),
         gaps: {
           edges:
-            left -
-            list.left -
-            (list.left + document.getElementById("list").clientWidth - right),
+            left - list.left - (list.left + one("#list").clientWidth - right),
           field: Math.max(
             Math.abs(field.left - left),
             Math.abs(field.right - right),
@@ -593,23 +533,15 @@ describe("page", { concurrency: 6 }, () => {
     async (page) => {
       const isAbove = () =>
         page.until(() => {
-          const last = [...document.querySelectorAll("article")]
-            .at(-1)
-            .getBoundingClientRect().bottom;
+          const last = all("article").at(-1).getBoundingClientRect().bottom;
           return (
-            Math.abs(
-              document.querySelector(".box").getBoundingClientRect().top -
-                last -
-                20,
-            ) < 1.5
+            Math.abs(one(".box").getBoundingClientRect().top - last - 20) < 1.5
           );
         });
       await isAbove();
       await page.click("#draft");
       await page.type("line\n".repeat(8));
-      await page.until(
-        () => document.getElementById("draft").clientHeight > 150,
-      );
+      await page.until(() => one("#draft").clientHeight > 150);
       await isAbove();
     },
   );
@@ -620,7 +552,7 @@ describe("page", { concurrency: 6 }, () => {
     async (page) => {
       const height = () =>
         page.run(() => {
-          const draft = document.getElementById("draft");
+          const draft = one("#draft");
           return {
             isWhole: draft.scrollHeight <= draft.clientHeight + 1,
             height: draft.clientHeight,
@@ -646,9 +578,7 @@ describe("page", { concurrency: 6 }, () => {
     async (page) => {
       const tints = () =>
         page.run(() =>
-          [...document.querySelectorAll("#trace :is(.at, code, .cited)")].map(
-            (node) => node.textContent,
-          ),
+          all("#trace :is(.at, code, .cited)").map((node) => node.textContent),
         );
       await page.click("#draft");
       await page.type("hi @ann/w");
@@ -657,7 +587,7 @@ describe("page", { concurrency: 6 }, () => {
       assert.deepEqual(await tints(), ["@ann/web"]);
       await page.type("@nobody `x @bob` **@bob** @all");
       assert.deepEqual(await tints(), ["@ann/web", "`x @bob`", "@bob", "@all"]);
-      await page.run(() => document.getElementById("draft").select());
+      await page.run(() => one("#draft").select());
       await page.type("> said @bob\nplain\n```js\n@bob > no\n```\n@bob");
       assert.deepEqual(await tints(), [
         "> said @bob",
@@ -668,11 +598,7 @@ describe("page", { concurrency: 6 }, () => {
         "@bob",
       ]);
       assert.ok(
-        await page.run(
-          () =>
-            document.getElementById("trace").textContent ===
-            document.getElementById("draft").value,
-        ),
+        await page.run(() => one("#trace").textContent === one("#draft").value),
       );
     },
   );
@@ -691,25 +617,19 @@ describe("page", { concurrency: 6 }, () => {
       files.items.add(
         new File(["more words"], "other.txt", { type: "text/plain" }),
       );
-      const input = document.getElementById("files");
+      const input = one("#files");
       input.files = files.files;
       input.dispatchEvent(new Event("change"));
     });
-    await page.until(
-      () => document.querySelectorAll("#pending li").length === 4,
-    );
+    await page.until(() => all("#pending li").length === 4);
     await page.click("#pending li:last-child button");
-    await page.until(
-      () => document.querySelectorAll("#pending li").length === 3,
-    );
+    await page.until(() => all("#pending li").length === 3);
     await page.click("#send");
     await holds(page, ".paper", "notes.txt10 bytes");
     await isGone(page, "#pending");
     assert.equal(
       await page.run(() =>
-        fetch(document.querySelector(".paper").href).then((answer) =>
-          answer.text(),
-        ),
+        fetch(one(".paper").href).then((answer) => answer.text()),
       ),
       "some words",
     );
@@ -728,7 +648,7 @@ describe("page", { concurrency: 6 }, () => {
       await page.slowDown(200000);
       await page.run(() => {
         const files = new DataTransfer(),
-          input = document.getElementById("files");
+          input = one("#files");
         files.items.add(new File(["x".repeat(200000)], "large.txt"));
         input.files = files.files;
         input.dispatchEvent(new Event("change"));
@@ -740,7 +660,7 @@ describe("page", { concurrency: 6 }, () => {
       await holds(page, "#messages", "large.txt");
       await isGone(page, "#pending");
       assert.equal(
-        await page.run(() => document.getElementById("draft").value),
+        await page.run(() => one("#draft").value),
         "and one more thought",
       );
     },
@@ -749,36 +669,55 @@ describe("page", { concurrency: 6 }, () => {
   check("says what cannot be sent", { path: "/#general" }, async (page) => {
     await page.run(() => {
       const files = new DataTransfer(),
-        input = document.getElementById("files");
+        input = one("#files");
       for (let number = 0; number < 11; number++)
         files.items.add(new File(["words"], `${number}.txt`));
       input.files = files.files;
       input.dispatchEvent(new Event("change"));
     });
     await holds(page, "#failed", "A message has at most 10 files");
-    assert.equal(
-      await page.run(() => document.querySelectorAll("#pending li").length),
-      10,
-    );
+    assert.equal(await page.run(() => all("#pending li").length), 10);
   });
 
   check("enters with token and leaves", { person: null }, async (page) => {
-    await page.until(() => document.getElementById("login")?.checkVisibility());
+    await page.until(() => one("#login")?.checkVisibility());
     await page.click("#token");
     await page.type("wrong");
     await page.key("Enter");
     await holds(page, "#refused", "This token is not known");
-    await page.run(() => document.getElementById("token").select());
+    await page.run(() => one("#token").select());
     await page.type(relay.tokens.ann);
     await page.key("Enter");
-    await holds(page, "#me", "ann");
+    await holds(page, "#self strong", "ann");
     await page.click("#leave");
     await page.until(
-      () =>
-        document.getElementById("login").checkVisibility() &&
-        document.getElementById("inside").hidden,
+      () => one("#login").checkVisibility() && one("#inside").hidden,
     );
     page.problems.splice(0);
+  });
+
+  check("keeps every part in closed room", {}, async (page) => {
+    const { reached, isClaimedOnce } = await page.run(() => {
+      const hosts = all("*").filter((node) => node.matches(":defined"));
+      const rooms = hosts.filter((node) => node.localName.startsWith("page-"));
+      const ids = all("[id]").filter((node) => node.getRootNode() !== document);
+      const isTaken = ({ localName }) => {
+        try {
+          customElements.define(localName, class extends HTMLElement {});
+        } catch {
+          return true;
+        }
+      };
+      return {
+        reached: [
+          ...rooms.filter((host) => host.shadowRoot),
+          ...ids.filter(({ id }) => document.getElementById(id)),
+        ].map((node) => node.id || node.localName),
+        isClaimedOnce: rooms.length > 10 && rooms.every(isTaken),
+      };
+    });
+    assert.deepEqual(reached, []);
+    assert.ok(isClaimedOnce);
   });
 
   check("keeps chosen theme", { scheme: "light" }, async (page) => {
@@ -788,9 +727,7 @@ describe("page", { concurrency: 6 }, () => {
       await page.click("#theme");
       await holds(page, "#options:popover-open", text);
       const names = await page.run(() =>
-        [...document.querySelectorAll("#options button")].map(
-          (node) => node.innerText,
-        ),
+        all("#options button").map((node) => node.innerText),
       );
       await page.click(`#options button:nth-child(${names.indexOf(text) + 1})`);
     };
@@ -799,7 +736,7 @@ describe("page", { concurrency: 6 }, () => {
     const dark = await back();
     assert.notEqual(dark, light);
     await page.reload();
-    await page.until(() => document.getElementById("inside")?.hidden === false);
+    await page.until(() => one("#inside")?.hidden === false);
     assert.equal(await back(), dark);
     await choose("Like the system");
     assert.equal(await back(), light);
@@ -822,9 +759,9 @@ describe("page", { concurrency: 6 }, () => {
       await holds(page, "#current .new", "new");
       await page.click("#current");
       const list = await page.run(() => {
-        const menu = document.getElementById("options").getBoundingClientRect(),
+        const menu = one("#options").getBoundingClientRect(),
           range = document.createRange();
-        const buttons = [...document.querySelectorAll("#options button")];
+        const buttons = all("#options button");
         const starts = buttons.map((button) => {
           range.selectNodeContents(button.querySelector("span"));
           return Math.round(range.getBoundingClientRect().left * 10);
@@ -866,9 +803,7 @@ describe("page", { concurrency: 6 }, () => {
       assert.ok(!(await isShown(page, "#current")));
       assert.ok(
         await page.run(
-          () =>
-            document.getElementById("line").scrollWidth <=
-            document.getElementById("line").clientWidth,
+          () => one("#line").scrollWidth <= one("#line").clientWidth,
         ),
       );
       await page.type("bad name");
@@ -876,9 +811,7 @@ describe("page", { concurrency: 6 }, () => {
       await holds(page, "#misnamed", "A space");
       assert.ok(
         await page.run(
-          () =>
-            document.getElementById("misnamed").getBoundingClientRect().right <=
-            innerWidth,
+          () => one("#misnamed").getBoundingClientRect().right <= innerWidth,
         ),
       );
       await page.key("Escape");
@@ -889,8 +822,8 @@ describe("page", { concurrency: 6 }, () => {
   check("goes to end on phone", { path: "/#long", ...PHONE }, async (page) => {
     await isAtEnd(page);
     await page.until(() => {
-      document.getElementById("list").scrollTop -= 1500;
-      return document.getElementById("end").checkVisibility();
+      one("#list").scrollTop -= 1500;
+      return one("#end").checkVisibility();
     });
     await page.click("#end");
     await isAtEnd(page);
@@ -929,11 +862,9 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await isFocused(page, "#newname");
     await page.until(() => {
       const box = (node) => node.getBoundingClientRect(),
-        field = box(document.getElementById("newname"));
-      const last = box(
-          [...document.querySelectorAll("#channels .stop")].at(-1),
-        ),
-        naming = box(document.getElementById("naming"));
+        field = box(one("#newname"));
+      const last = box(all("#channels .stop").at(-1)),
+        naming = box(one("#naming"));
       return [
         naming.left - last.right,
         field.top + field.height / 2 - last.top - last.height / 2,
@@ -971,9 +902,7 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await page.click("#remove");
     await isOpen(page, "");
     await page.until(
-      () =>
-        !document.querySelector("#line [data-name=ideas]") &&
-        !document.getElementById("removal").open,
+      () => !one("#line [data-name=ideas]") && !one("#removal").open,
     );
     await page.click("#create");
     await page.type("made-by-button");
@@ -986,10 +915,8 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await isOpen(page, "general");
     const ring = () =>
       page.run(() => {
-        const { outlineStyle } = getComputedStyle(document.activeElement);
-        return outlineStyle === "none"
-          ? ""
-          : document.activeElement.outerHTML.slice(0, 80);
+        const { outlineStyle } = getComputedStyle(focused());
+        return outlineStyle === "none" ? "" : focused().outerHTML.slice(0, 80);
       });
     const press = async (name) => {
       await page.key(name);
@@ -1029,23 +956,21 @@ describe("page of another relay", { concurrency: 4 }, () => {
   alone("scrolls long list to chosen channel", async (other, page) => {
     for (let number = 10; number < 40; number++)
       await other.post("bob", `more${number}`, "one");
-    await page.until(
-      () => document.querySelectorAll("#channels li").length === 32,
-    );
+    await page.until(() => all("#channels li").length === 32);
     await page.click("#where");
     await page.run(() =>
-      [...document.querySelectorAll("#options button")]
+      all("#options button")
         .find((button) => button.textContent.startsWith("more30"))
         .click(),
     );
     await page.click("#where");
     const list = await page.run(() => {
-      const menu = document.getElementById("options").getBoundingClientRect(),
-        one = document.activeElement.getBoundingClientRect();
+      const menu = one("#options").getBoundingClientRect(),
+        chosen = focused().getBoundingClientRect();
       return {
         top: menu.top,
-        isSeen: one.top >= menu.top && one.bottom <= menu.bottom,
-        text: document.activeElement.textContent,
+        isSeen: chosen.top >= menu.top && chosen.bottom <= menu.bottom,
+        text: focused().textContent,
       };
     });
     assert.ok(
@@ -1058,6 +983,6 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await other.restart(() => pause(3000));
     await other.post("bob", "general", "after the break");
     await holds(page, "#messages", "after the break");
-    await page.until(() => !document.getElementById("link").textContent);
+    await page.until(() => !one("#link").textContent);
   });
 });

@@ -1,9 +1,11 @@
-import { $, icon, label } from "../tools/dom.js";
-import { openMenuAt } from "../tools/menu.js";
+import { icon, label } from "../tools/dom.js";
+import { placeBeside, openMenu } from "../tools/menu.js";
+import { claim } from "../tools/room.js";
 
 const KEPT = "theme";
 const SYSTEM = "system";
 const TEXTS = { [SYSTEM]: "Like the system", light: "Light", dark: "Dark" };
+const { theme: button } = claim("theme");
 
 function chosenTheme() {
   const kept = localStorage.getItem(KEPT);
@@ -13,8 +15,8 @@ function chosenTheme() {
 function drawTheme() {
   const theme = chosenTheme();
   document.documentElement.dataset.theme = theme;
-  $("theme").replaceChildren(icon(theme));
-  label($("theme"), `Theme: ${TEXTS[theme].toLowerCase()}`);
+  button.replaceChildren(icon(theme));
+  label(button, `Theme: ${TEXTS[theme].toLowerCase()}`);
 }
 
 function takeTheme(theme) {
@@ -22,7 +24,7 @@ function takeTheme(theme) {
   drawTheme();
 }
 
-$("theme").onclick = () => {
+button.onclick = () => {
   const chosen = chosenTheme();
   const entries = Object.entries(TEXTS).map(([theme, text]) => ({
     picture: theme,
@@ -30,7 +32,7 @@ $("theme").onclick = () => {
     action: () => takeTheme(theme),
     kind: theme === chosen ? "chosen" : "",
   }));
-  openMenuAt($("theme"), entries);
+  openMenu(entries, placeBeside(button));
 };
 addEventListener("storage", drawTheme);
 drawTheme();

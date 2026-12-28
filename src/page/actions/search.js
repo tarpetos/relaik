@@ -1,17 +1,28 @@
 import { choose, current, onChoose } from "../parts/channels.js";
 import { focusList, jump } from "../parts/list.js";
 import { closePanel } from "../parts/panel.js";
-import { $, make } from "../tools/dom.js";
+import { make } from "../tools/dom.js";
 import { complain } from "../tools/notice.js";
 import { colored, face, nameTag } from "../tools/people.js";
 import { askMessages } from "../tools/relay.js";
+import { claim } from "../tools/room.js";
 import { plainOf } from "../tools/text.js";
 
 const MOST_RESULTS = 100;
 const SHOWN_BEFORE = 60;
 const SHOWN_TEXT = 400;
 const PAUSE = 150;
-const wanted = $("wanted");
+const {
+  room,
+  search: area,
+  wanted,
+  here,
+  anywhere,
+  unfind,
+  tally,
+  results,
+} = claim("search");
+const { find: opener } = claim("search-button");
 let isEverywhere = false;
 let turn = 0;
 let timer = 0;
@@ -19,21 +30,21 @@ let timer = 0;
 export function openSearch(scope) {
   isEverywhere = scope === "everywhere" || current === null;
   closePanel();
-  $("search").hidden = false;
-  $("find").setAttribute("aria-expanded", true);
+  area.hidden = false;
+  opener.setAttribute("aria-expanded", true);
   wanted.focus();
   wanted.select();
   search();
 }
 
 export function closeSearch() {
-  $("search").hidden = true;
-  $("find").setAttribute("aria-expanded", false);
+  area.hidden = true;
+  opener.setAttribute("aria-expanded", false);
 }
 
 function leaveSearch() {
   closeSearch();
-  $("find").focus();
+  opener.focus();
 }
 
 function tallyOf(text, count, where) {
@@ -55,27 +66,27 @@ async function find() {
   };
   const found = text ? await askMessages(part) : [];
   if (own !== turn) return;
-  $("tally").textContent = tallyOf(
+  tally.textContent = tallyOf(
     text,
     found.length,
     channel === null ? "all channels" : `#${channel}`,
   );
-  $("results").replaceChildren(
+  results.replaceChildren(
     ...found.reverse().map((message) => make("li", drawResult(message, text))),
   );
 }
 
 async function search() {
   clearTimeout(timer);
-  $("here").hidden = current === null;
-  $("here").textContent = `#${current}`;
-  $("here").setAttribute("aria-pressed", !isEverywhere);
-  $("anywhere").setAttribute("aria-pressed", isEverywhere);
+  here.hidden = current === null;
+  here.textContent = `#${current}`;
+  here.setAttribute("aria-pressed", !isEverywhere);
+  anywhere.setAttribute("aria-pressed", isEverywhere);
   try {
     await find();
   } catch (problem) {
-    $("results").replaceChildren();
-    $("tally").textContent = `Search failed: ${problem.message}`;
+    results.replaceChildren();
+    tally.textContent = `Search failed: ${problem.message}`;
   }
 }
 
@@ -138,18 +149,17 @@ function step(event) {
   if (event.key === "Escape") leaveSearch();
   else if (!change || event.isComposing) return;
   else {
-    const all = [wanted, ...$("results").querySelectorAll("button")];
-    const next = all.indexOf(document.activeElement) + change;
+    const all = [wanted, ...results.querySelectorAll("button")];
+    const next = all.indexOf(room.activeElement) + change;
     all[Math.max(0, Math.min(all.length - 1, next))].focus();
   }
   event.preventDefault();
 }
 
-$("find").onclick = () =>
-  $("search").hidden ? openSearch("here") : closeSearch();
-$("unfind").onclick = leaveSearch;
-$("here").onclick = $("anywhere").onclick = (event) => {
-  isEverywhere = event.target === $("anywhere");
+opener.onclick = () => (area.hidden ? openSearch("here") : closeSearch());
+unfind.onclick = leaveSearch;
+here.onclick = anywhere.onclick = (event) => {
+  isEverywhere = event.target === anywhere;
   wanted.focus();
   search();
 };
@@ -157,10 +167,10 @@ wanted.oninput = () => {
   clearTimeout(timer);
   timer = setTimeout(search, PAUSE);
 };
-$("search").querySelector("form").onsubmit = async (event) => {
+area.querySelector("form").onsubmit = async (event) => {
   event.preventDefault();
   await search();
-  $("results").querySelector("button")?.focus();
+  results.querySelector("button")?.focus();
 };
-$("search").onkeydown = step;
+area.onkeydown = step;
 onChoose(closeSearch);

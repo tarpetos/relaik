@@ -1,18 +1,21 @@
-import { $, copy, focusStill } from "./dom.js";
+import { copy } from "./dom.js";
+import { claim, rememberFocus } from "./room.js";
 
 const SHORT = 1600;
+const { notice } = claim("notice");
+const { failed } = claim("problem");
 let timer = 0;
-let opener = null;
+let giveFocusBack = () => {};
 
 export function tell(text) {
   clearTimeout(timer);
-  opener = document.activeElement;
-  $("notice").firstElementChild.textContent = text;
-  $("notice").hidden = false;
+  giveFocusBack = rememberFocus();
+  notice.firstElementChild.textContent = text;
+  notice.hidden = false;
 }
 
 export function hideNotice() {
-  $("notice").hidden = true;
+  notice.hidden = true;
 }
 
 export async function copyAndTell(text, what) {
@@ -23,16 +26,15 @@ export async function copyAndTell(text, what) {
 }
 
 export function complain(problem) {
-  $("failed").textContent =
-    typeof problem === "string" ? problem : problem.message;
-  $("failed").hidden = false;
+  failed.textContent = typeof problem === "string" ? problem : problem.message;
+  failed.hidden = false;
 }
 
 export function hideProblem() {
-  $("failed").hidden = true;
+  failed.hidden = true;
 }
 
-$("notice").lastElementChild.onclick = () => {
+notice.lastElementChild.onclick = () => {
   hideNotice();
-  focusStill(opener);
+  giveFocusBack();
 };

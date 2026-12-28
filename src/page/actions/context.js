@@ -1,11 +1,15 @@
-import { choose, current, isUnmade } from "../parts/channels.js";
+import {
+  choose,
+  current,
+  fillChannelMenu,
+  isUnmade,
+  openNaming,
+} from "../parts/channels.js";
 import { mention, quote, startAnswer } from "../parts/draft.js";
-import { goToEnd, isFarFromEnd, messageAt } from "../parts/list.js";
+import { fillMessageMenu, goToEnd, isFarFromEnd } from "../parts/list.js";
 import { judge } from "../parts/message.js";
-import { openNaming } from "../parts/naming.js";
-import { closePanel } from "../parts/panel.js";
-import { $, make } from "../tools/dom.js";
-import { openMenu, openMenuAt } from "../tools/menu.js";
+import { closePanel, fillAgentMenu } from "../parts/panel.js";
+import { make } from "../tools/dom.js";
 import { complain, copyAndTell } from "../tools/notice.js";
 import { isMine, me } from "../tools/people.js";
 import { confirmRemoval } from "./removal.js";
@@ -20,17 +24,6 @@ const entry = (picture, text, action, kind) => ({
 
 function save(address, name) {
   Object.assign(make("a"), { href: address, download: name }).click();
-}
-
-function selectedText(selection) {
-  if (selection.isCollapsed) return "";
-  const text = selection
-    .toString()
-    .replace(
-      /^(•|\d{1,3}[.)])\n+/gm,
-      (_, sign) => `${sign === "•" ? "-" : sign} `,
-    );
-  return text.replace(/\n{3,}/g, "\n\n").trim();
 }
 
 function entriesForChannel(name) {
@@ -55,38 +48,30 @@ function entryForWriter(name) {
   });
 }
 
-function entriesForSelection() {
-  const selection = getSelection();
-  const text = selectedText(selection);
-  if (!text) return [];
-  const message = messageAt(selection.getRangeAt(0).startContainer);
+function entriesForSelection({ text, message }) {
   return [
     message && entry("quote", "Quote selection", () => quote(message, text)),
     entry("copy", "Copy selection", () => copyAndTell(text, "Selection")),
   ];
 }
 
-function entriesForPart(target) {
-  const paper = target.closest(".paper");
-  const link = target.closest("a");
-  const picture = target.closest(".picture");
-  const code = target.closest(".block")?.querySelector("pre");
-  if (paper) return [entry("save", "Save file", () => paper.click())];
+function entriesForPart({ file, link, image, code }) {
+  if (file)
+    return [entry("save", "Save file", () => save(file.address, file.name))];
   if (link) {
     return [
-      entry("next", "Open link", () => open(link.href, "_blank", "noopener")),
-      entry("copy", "Copy link", () => copyAndTell(link.href, "Link")),
+      entry("next", "Open link", () => open(link, "_blank", "noopener")),
+      entry("copy", "Copy link", () => copyAndTell(link, "Link")),
     ];
   }
-  if (picture) {
-    const { src, alt } = picture.firstElementChild;
+  if (image) {
     return [
-      entry("image", "Open image", () => picture.click()),
-      entry("save", "Save image", () => save(src, alt)),
+      entry("image", "Open image", image.enlarge),
+      entry("save", "Save image", () => save(image.address, image.name)),
     ];
   }
   return code
-    ? [entry("copy", "Copy code", () => copyAndTell(code.textContent, "Code"))]
+    ? [entry("copy", "Copy code", () => copyAndTell(code, "Code"))]
     : [];
 }
 
@@ -110,7 +95,7 @@ function entriesForMessage(message) {
   ];
 }
 
-function entriesForNothing() {
+export function entriesForNothing() {
   const everywhere = () => openSearch("everywhere");
   return [
     current !== null &&
@@ -121,32 +106,10 @@ function entriesForNothing() {
   ];
 }
 
-function entriesFor(target) {
-  const channel = target.closest(".stop .channel")?.dataset.name;
-  const agent = target.closest(".agent, .owner")?.dataset.name;
-  if (channel) return entriesForChannel(channel);
-  if (agent) return [entryForWriter(agent)];
-  const message = messageAt(target);
-  return [
-    ...entriesForSelection(),
-    ...entriesForPart(target),
-    ...(message ? entriesForMessage(message) : entriesForNothing()),
-  ];
-}
-
-$("more").onclick = () =>
-  openMenuAt($("more"), entriesForChannel(current), { gap: 4, about: current });
-
-document.addEventListener("contextmenu", (event) => {
-  const { target, clientX, clientY, shiftKey } = event;
-  if (shiftKey || target.closest("input, textarea, #login, dialog")) return;
-  event.preventDefault();
-  const { left, top } = target.getBoundingClientRect();
-  const isByKeyboard = !clientX && !clientY;
-  openMenu(
-    entriesFor(target),
-    isByKeyboard
-      ? { left: left + 8, top: top + 8 }
-      : { left: clientX, top: clientY },
-  );
-});
+fillChannelMenu(entriesForChannel);
+fillAgentMenu((name) => [entryForWriter(name)]);
+fillMessageMenu(({ message, selected, ...part }) => [
+  ...(selected ? entriesForSelection(selected) : []),
+  ...entriesForPart(part),
+  ...(message ? entriesForMessage(message) : entriesForNothing()),
+]);

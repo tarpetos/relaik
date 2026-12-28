@@ -2,10 +2,11 @@ import { current, isGone, onChoose, takeChannels } from "../parts/channels.js";
 import { drawDraft } from "../parts/draft.js";
 import { isLoaded, load, receive, shownChannels } from "../parts/list.js";
 import { drawPanel } from "../parts/panel.js";
-import { $, icon, make } from "../tools/dom.js";
+import { icon, make } from "../tools/dom.js";
 import { complain, hideProblem } from "../tools/notice.js";
 import { takePeople } from "../tools/people.js";
 import { askState } from "../tools/relay.js";
+import { claim } from "../tools/room.js";
 import { drawLoss, loseChannel } from "./removal.js";
 
 const LOST_AFTER = 2500;
@@ -14,6 +15,7 @@ const RETRY = 3000;
 const LATER = 5000;
 const REFRESH = 60 * 1000;
 const ignore = () => {};
+const { link } = claim("link");
 let source = null;
 let isStarted = false;
 let newest = 0;
@@ -42,7 +44,7 @@ async function catchUp() {
 }
 
 function showLost() {
-  $("link").replaceChildren(icon("lost"), make("span", "Connecting again"));
+  link.replaceChildren(icon("lost"), make("span", "Connecting again"));
 }
 
 function listen() {
@@ -52,7 +54,7 @@ function listen() {
   source.onopen = () => {
     clearTimeout(lostTimer);
     lostTimer = 0;
-    $("link").replaceChildren();
+    link.replaceChildren();
     if (wasLost) catchUp().catch(complain);
     wasLost = false;
   };

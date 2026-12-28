@@ -3,14 +3,12 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  margin-inline-start: auto;
   font-size: 14px;
   color: var(--bad);
   white-space: nowrap;
 }
 
 #link:empty { display: none; }
-#link:not(:empty) + #find { margin-inline-start: 0; }
 
 @media (width <= 720px) {
   #link { font-size: 0; margin-inline-end: 6px; }

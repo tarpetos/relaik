@@ -17,30 +17,6 @@ article.own {
 
 article.shown { background: color-mix(in oklab, var(--ground), var(--accent) 30%); }
 .content { display: flow-root; padding: 11px 18px; }
-.face + article .content:first-child { padding-block-start: 15px; }
-
-.quote {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 18px;
-  border-radius: 0;
-  background: linear-gradient(var(--step) 0 0);
-  color: color-mix(in oklab, var(--soft), var(--text) 45%);
-  font-size: 13.5px;
-  line-height: 20px;
-  text-align: start;
-  white-space: nowrap;
-}
-
-.face + article .quote { padding-inline-start: 24px; }
-.ours .face + article .quote { padding-inline: 18px 24px; }
-.quote .face { --size: 20px; border-radius: 50%; }
-.quote .who { flex: none; color: var(--text); }
-.quote .said { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
-.quote code { font: inherit; color: inherit; background: none; padding: 0; }
-.quote:hover .said { color: var(--text); }
-.quote:focus-visible { outline-offset: -4px; border-radius: 20px; }
 
 .facts {
   float: right;
@@ -125,24 +101,8 @@ article.shown { background: color-mix(in oklab, var(--ground), var(--accent) 30%
 .paper:hover { background: var(--line); }
 .paper .icon { color: var(--soft); }
 .paper:hover .icon:last-child { color: var(--mark); }
-.named { min-inline-size: 0; display: grid; line-height: 1.35; }
-
-.named b {
-  font-weight: 600;
-  font-size: 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.named small {
-  color: var(--soft);
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  article, .quote { transition: background-color .3s; }
+  article { transition: background-color .3s; }
   article.arrives { animation: arrive .18s ease-out; }
   @keyframes arrive { from { opacity: 0; transform: translateY(5px); } }
 }

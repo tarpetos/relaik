@@ -1,10 +1,10 @@
-import { $, badge, focusStill, icon, make, placeWithin } from "./dom.js";
+import { badge, focusStill, icon, make, placeInWindow } from "./dom.js";
+import { claim, rememberFocus } from "./room.js";
 
 const GAP = 8;
-const menu = $("options");
-let opener = null;
+const { room, options: menu } = claim("menu");
+let giveFocusBack = () => {};
 let subject = null;
-let anchor = null;
 
 function drawEntry({ picture, text, action, kind = "", count = 0 }) {
   const button = make(
@@ -24,12 +24,11 @@ function drawEntry({ picture, text, action, kind = "", count = 0 }) {
 
 export function openMenu(entries, { left, top, bottom = top, about = null }) {
   closeMenu();
-  opener = document.activeElement;
+  giveFocusBack = rememberFocus();
   subject = about;
-  anchor = null;
   menu.replaceChildren(...entries.filter(Boolean).map(drawEntry));
   menu.showPopover();
-  placeWithin(menu, left, innerWidth);
+  placeInWindow(menu, left);
   const hasRoomBelow = bottom + menu.offsetHeight + GAP <= innerHeight;
   menu.style.top = `${Math.max(GAP, hasRoomBelow ? bottom : top - menu.offsetHeight)}px`;
   const first = menu.querySelector(".chosen") ?? menu.firstElementChild;
@@ -37,10 +36,23 @@ export function openMenu(entries, { left, top, bottom = top, about = null }) {
   first.scrollIntoView({ block: "nearest" });
 }
 
-export function openMenuAt(button, entries, { gap = GAP, ...options } = {}) {
+export function placeBeside(button, gap = GAP) {
   const { left, top, bottom } = button.getBoundingClientRect();
-  openMenu(entries, { left, top: top - gap, bottom: bottom + gap, ...options });
-  anchor = button;
+  return { left, top: top - gap, bottom: bottom + gap };
+}
+
+export function openMenuBy(event, entries) {
+  const { target, clientX, clientY, shiftKey } = event;
+  if (shiftKey || event.defaultPrevented) return;
+  event.preventDefault();
+  const { left, top } = target.getBoundingClientRect();
+  const isByKeyboard = !clientX && !clientY;
+  openMenu(
+    entries,
+    isByKeyboard
+      ? { left: left + 8, top: top + 8 }
+      : { left: clientX, top: clientY },
+  );
 }
 
 export function closeMenu() {
@@ -53,12 +65,12 @@ export function closeMenuAbout(name) {
 
 function leaveMenu() {
   closeMenu();
-  if (opener?.isConnected) focusStill(opener);
+  giveFocusBack();
 }
 
 menu.onkeydown = (event) => {
   const all = [...menu.children];
-  const at = all.indexOf(document.activeElement);
+  const at = all.indexOf(room.activeElement);
   const next = {
     ArrowDown: at + 1,
     ArrowUp: at - 1,
@@ -72,29 +84,13 @@ menu.onkeydown = (event) => {
   event.stopPropagation();
 };
 
-menu.oncontextmenu = (event) => {
-  event.preventDefault();
-  event.stopPropagation();
-};
+menu.oncontextmenu = (event) => event.preventDefault();
 
-function closeUnless(isInside) {
-  return (event) => {
-    if (!isInside(event.target)) closeMenu();
-  };
+function closeFromOutside({ target }) {
+  if (target !== room.host) closeMenu();
 }
 
-document.addEventListener(
-  "pointerdown",
-  closeUnless((target) => menu.contains(target)),
-  true,
-);
-document.addEventListener(
-  "scroll",
-  closeUnless((target) => target === menu || anchor !== null),
-  {
-    capture: true,
-    passive: true,
-  },
-);
+document.addEventListener("pointerdown", closeFromOutside, true);
+document.addEventListener("wheel", closeFromOutside, { passive: true });
 addEventListener("blur", closeMenu);
 addEventListener("resize", closeMenu);

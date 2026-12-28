@@ -31,12 +31,14 @@
 #options .stop:is(:hover, :focus-visible) span:not(.new) { background: var(--tint); }
 
 #options .stop + .stop::before {
+  content: "";
   position: absolute;
   inset-block-start: calc(-50% + 11px);
   inset-inline-start: 17px;
   inline-size: 2px;
   block-size: calc(100% - 22px);
-  margin: 0;
+  border-radius: 1px;
+  background: color-mix(in oklab, var(--soft), var(--back) 60%);
 }
 
 #options .chosen { font-weight: 600; }
