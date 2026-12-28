@@ -148,11 +148,6 @@ function isKnown(name) {
   return [...known, me, EVERYBODY].some(other => other.toLowerCase() === name.toLowerCase());
 }
 
-function isOurs(name) {
-  const ours = present.filter(agent => personOf(agent.name) === me).flatMap(agent => [agent.name, agent.name.split("/")[1]]);
-  return [...ours, me, EVERYBODY].some(other => other.toLowerCase() === name.toLowerCase());
-}
-
 function phrase(text, detail = "full") {
   const parts = [], pattern = /`([^`\n]+)`|\*\*([^*\n]+)\*\*|(https?:\/\/[^\s<>"'`]*[^\s<>"'`.,;:!?)\]])|(?<![\w./-])@([\w./-]*[\w-])/g;
   let from = 0;
@@ -161,13 +156,12 @@ function phrase(text, detail = "full") {
     let node = whole;
     if (code) node = make("code", "", code);
     else if (bold) node = make("strong", "", ...phrase(bold, detail));
-    else if (address && detail === "brief") node = make("span", "at", address);
-    else if (address) {
+    else if (address && detail === "full") {
       node = make("a", "", address);
       node.href = address;
       node.target = "_blank";
       node.rel = "noopener noreferrer";
-    } else if (isKnown(name)) node = make("span", isOurs(name) ? "at us" : "at", whole);
+    } else if (name && isKnown(name)) node = make("span", "at", whole);
     parts.push(text.slice(from, match.index), node);
     from = match.index + whole.length;
   }
