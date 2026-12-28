@@ -851,6 +851,13 @@ tr > :last-child { padding-inline-end: 0; }
   padding: 7px 6px;
 }
 
+#draft:placeholder-shown {
+  overflow: hidden;
+  max-block-size: calc(1.6em + 14px);
+  padding-block: 0;
+  line-height: calc(1.6em + 14px);
+}
+
 #send {
   display: grid;
   place-items: center;
