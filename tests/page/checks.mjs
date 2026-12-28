@@ -3,13 +3,12 @@ import { after, before, describe, it } from "node:test";
 import { pause, startBrowser } from "./browser.mjs";
 import { startRelay } from "./relay.mjs";
 
-const PEOPLE = ["ann", "bob", "dan", "eve", "kim", "lea"];
 const LONG = 300;
 const PHONE = { width: 350, height: 860, scheme: "dark" };
-let relay, browser;
+let browser;
 
-async function fillRelay() {
-  for (const person of PEOPLE) await relay.call(`${person}/web`, "overview");
+async function postConversation(relay, people) {
+  for (const person of people) await relay.call(`${person}/web`, "overview");
   const task = await relay.post(
     "ann",
     "general",
@@ -41,34 +40,48 @@ async function fillRelay() {
   await relay.post("bob", "design", "New icons are ready.");
   await relay.post("bob", "news", "The first news.");
   await relay.post("bob", "uploads", "Large files go here.");
-  for (let number = 1; number <= 150; number++)
-    await relay.post(number % 4 ? "ann" : "bob", "reading", `number${number}.`);
-  for (let number = 1; number <= LONG; number++) {
+}
+
+async function fill(relay, channel, count) {
+  for (let number = 1; number <= count; number++) {
     await relay.post(
       number % 7 < 3 ? "ann" : "bob",
-      "long",
+      channel,
       `number${number}.${number % 5 ? "" : "\n\nSecond paragraph"}`,
     );
   }
 }
 
-function check(name, { path = "/", person = "ann", ...screen }, work) {
+function check(name, settings, work) {
+  const {
+    path = "/",
+    person = "ann",
+    people = ["ann", "bob"],
+    messages = {},
+    ...screen
+  } = settings;
   it(name, async () => {
-    const page = await browser.openPage({
-      address: relay.address,
-      token: relay.tokens[person],
-      ...screen,
-    });
+    const relay = await startRelay(...people);
+    let page;
     try {
+      await postConversation(relay, people);
+      for (const [channel, count] of Object.entries(messages))
+        await fill(relay, channel, count);
+      page = await browser.openPage({
+        address: relay.address,
+        token: relay.tokens[person],
+        ...screen,
+      });
       await page.open(path);
       if (person)
         await page.until(
           () => one("#inside")?.hidden === false && one("#messages > *"),
         );
-      await work(page);
+      await work(page, relay);
       assert.deepEqual(page.problems, []);
     } finally {
-      await page.close();
+      await page?.close();
+      await relay.end();
     }
   });
 }
@@ -129,11 +142,6 @@ const addFiles = (page, ...files) =>
 const menuOpens = (page) =>
   page.until(() => one("#options").matches(":popover-open"));
 
-async function fill(relay, channel, count) {
-  for (let number = 1; number <= count; number++)
-    await relay.post("bob", channel, `number${number}.`);
-}
-
 async function openMessage(page, number) {
   await page.key("k", { withControl: true });
   await page.type(`number${number}.`);
@@ -162,19 +170,15 @@ async function assertGroups(page) {
 }
 
 before(async () => {
-  relay = await startRelay(...PEOPLE);
-  [browser] = await Promise.all([startBrowser(), fillRelay()]);
+  browser = await startBrowser();
 });
 
-after(async () => {
-  await browser?.end();
-  await relay?.end();
-});
+after(() => browser?.end());
 
 describe("page", { concurrency: 6 }, () => {
   check(
     "opens newest messages and loads older ones",
-    { path: "/#long" },
+    { path: "/#long", messages: { long: LONG } },
     async (page) => {
       await isAtEnd(page);
       assert.deepEqual(
@@ -193,8 +197,8 @@ describe("page", { concurrency: 6 }, () => {
 
   check(
     "reads old messages while new ones come",
-    { path: "/#reading" },
-    async (page) => {
+    { path: "/#reading", messages: { reading: 150 } },
+    async (page, relay) => {
       await openMessage(page, 20);
       const isInView = await page.run(() => {
         const card = one("article.shown").getBoundingClientRect(),
@@ -230,7 +234,7 @@ describe("page", { concurrency: 6 }, () => {
 
   check(
     "lights up message whole time again",
-    { path: "/#reading" },
+    { path: "/#reading", messages: { reading: 150 } },
     async (page) => {
       await openMessage(page, 30);
       await pause(900);
@@ -243,8 +247,8 @@ describe("page", { concurrency: 6 }, () => {
 
   check(
     "answers old message and jumps to it",
-    { path: "/#long" },
-    async (page) => {
+    { path: "/#long", messages: { long: LONG } },
+    async (page, relay) => {
       const [{ id }] = await page.run(() =>
         fetch("/api/messages?limit=1&channel=long&before=230").then(
           (response) => response.json(),
@@ -364,17 +368,14 @@ describe("page", { concurrency: 6 }, () => {
 
   check(
     "shows people in colors of their own",
-    { path: "/#general" },
+    { path: "/#general", people: ["ann", "bob", "dan", "eve", "kim", "lea"] },
     async (page) => {
       const colors = await page.run(() =>
         all("#present > .team").map((team) =>
           team.style.getPropertyValue("--person"),
         ),
       );
-      assert.deepEqual(
-        [colors.length, new Set(colors).size],
-        [PEOPLE.length, PEOPLE.length],
-      );
+      assert.deepEqual([colors.length, new Set(colors).size], [6, 6]);
       assert.ok(await page.run(() => one("#present > .team").matches(".mine")));
       await page.click(".team:not(.mine) .agent", "right");
       await page.click("#options button");
@@ -382,14 +383,14 @@ describe("page", { concurrency: 6 }, () => {
     },
   );
 
-  check("chooses channel to write in", {}, async (page) => {
+  check("chooses channel to write in", {}, async (page, relay) => {
     assert.equal(await textIn(page, "#where"), "general");
     await page.click("#where");
     const offered = await page.run(() =>
       all("#options button span").map((node) => node.textContent),
     );
     assert.ok(
-      ["backend", "design", "general", "long"].every((name) =>
+      ["backend", "design", "general", "news"].every((name) =>
         offered.includes(name),
       ),
       offered.join(),
@@ -683,22 +684,26 @@ describe("page", { concurrency: 6 }, () => {
     assert.equal(await page.run(() => all("#pending li").length), 10);
   });
 
-  check("enters with token and leaves", { person: null }, async (page) => {
-    await page.until(() => one("#login")?.checkVisibility());
-    await page.click("#token");
-    await page.type("wrong");
-    await page.key("Enter");
-    await holds(page, "#refused", "This token is not known");
-    await page.run(() => one("#token").select());
-    await page.type(relay.tokens.ann);
-    await page.key("Enter");
-    await holds(page, "#self strong", "ann");
-    await page.click("#leave");
-    await page.until(
-      () => one("#login").checkVisibility() && one("#inside").hidden,
-    );
-    page.problems.splice(0);
-  });
+  check(
+    "enters with token and leaves",
+    { person: null },
+    async (page, relay) => {
+      await page.until(() => one("#login")?.checkVisibility());
+      await page.click("#token");
+      await page.type("wrong");
+      await page.key("Enter");
+      await holds(page, "#refused", "This token is not known");
+      await page.run(() => one("#token").select());
+      await page.type(relay.tokens.ann);
+      await page.key("Enter");
+      await holds(page, "#self strong", "ann");
+      await page.click("#leave");
+      await page.until(
+        () => one("#login").checkVisibility() && one("#inside").hidden,
+      );
+      page.problems.splice(0);
+    },
+  );
 
   check("keeps every part in closed room", {}, async (page) => {
     const { reached, isClaimedOnce } = await page.run(() => {
@@ -749,7 +754,7 @@ describe("page", { concurrency: 6 }, () => {
   check(
     "chooses channel from list on phone",
     { path: "/#general", ...PHONE },
-    async (page) => {
+    async (page, relay) => {
       assert.deepEqual(
         await Promise.all(
           ["#current", "#line", "#create"].map((selector) =>
@@ -833,43 +838,25 @@ describe("page", { concurrency: 6 }, () => {
     assert.equal(await page.run(() => one("#draft").scrollTop), 0);
   });
 
-  check("goes to end on phone", { path: "/#long", ...PHONE }, async (page) => {
-    await isAtEnd(page);
-    await page.until(() => {
-      one("#list").scrollTop -= 1500;
-      return one("#end").checkVisibility();
-    });
-    await page.click("#end");
-    await isAtEnd(page);
-    await page.click("#menu");
-    await isFocused(page, "#side");
-    await page.key("Escape");
-    await isFocused(page, "#menu");
-  });
-});
-
-describe("page of another relay", { concurrency: 4 }, () => {
-  const alone = (name, work) =>
-    it(name, async () => {
-      const other = await startRelay("ann", "bob");
-      await other.post("bob", "backend", "hello");
-      const { id } = await other.post("bob", "general", "hello");
-      await other.post("ann", "general", "hello bob", id);
-      const page = await browser.openPage({
-        address: other.address,
-        token: other.tokens.ann,
+  check(
+    "goes to end on phone",
+    { path: "/#long", messages: { long: LONG }, ...PHONE },
+    async (page) => {
+      await isAtEnd(page);
+      await page.until(() => {
+        one("#list").scrollTop -= 1500;
+        return one("#end").checkVisibility();
       });
-      try {
-        await page.open("/");
-        await holds(page, "#messages", "hello");
-        await work(other, page);
-      } finally {
-        await page.close();
-        await other.end();
-      }
-    });
+      await page.click("#end");
+      await isAtEnd(page);
+      await page.click("#menu");
+      await isFocused(page, "#side");
+      await page.key("Escape");
+      await isFocused(page, "#menu");
+    },
+  );
 
-  alone("creates channel and deletes it", async (other, page) => {
+  check("creates channel and deletes it", {}, async (page, relay) => {
     await page.click("#line [data-name=general]");
     await isOpen(page, "general");
     await page.click("#create");
@@ -891,7 +878,7 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await isGone(page, "#naming");
     await page.click("#create");
     await page.type("ideas");
-    await other.post("bob", "backend", "comes while somebody types");
+    await relay.post("bob", "backend", "comes while somebody types");
     await holds(page, "#line [data-name=backend]", "new");
     await isFocused(page, "#newName");
     await page.key("Enter");
@@ -924,9 +911,9 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await isOpen(page, "made-by-button");
   });
 
-  alone("stays in channel while deleting another", async (other, page) => {
-    await other.post("bob", "general", "stays");
-    await other.post("bob", "old", "goes");
+  check("stays in channel while deleting another", {}, async (page, relay) => {
+    await relay.post("bob", "general", "stays");
+    await relay.post("bob", "old", "goes");
     await page.click("#line [data-name=general]");
     await holds(page, "#line [data-name=old]", "old");
     await page.run(() =>
@@ -941,7 +928,7 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await holds(page, "#messages", "stays");
   });
 
-  alone("counts first message of new channel", async (other, page) => {
+  check("counts first message of new channel", {}, async (page, relay) => {
     await page.click("#line [data-name=general]");
     await isOpen(page, "general");
     await page.run(() => {
@@ -952,24 +939,24 @@ describe("page of another relay", { concurrency: 4 }, () => {
         return response;
       };
     });
-    await other.post("bob", "backend", "starts the refresh");
+    await relay.post("bob", "backend", "starts the refresh");
     await pause(150);
-    await other.post("bob", "fresh", "first message");
+    await relay.post("bob", "fresh", "first message");
     await holds(page, "#line [data-name=fresh]", "1 new");
   });
 
-  alone("shows table cells in strip", async (other, page) => {
-    const cells = await other.post("bob", "general", "| a \\| b | c |");
-    await other.post("ann", "general", "about the cells", cells.id);
+  check("shows table cells in strip", {}, async (page, relay) => {
+    const cells = await relay.post("bob", "general", "| a \\| b | c |");
+    await relay.post("ann", "general", "about the cells", cells.id);
     await page.until(() =>
       all(".strip").some((strip) => strip.textContent.includes("a | b, c")),
     );
   });
 
-  alone("shows new messages on their channel", async (other, page) => {
+  check("shows new messages on their channel", {}, async (page, relay) => {
     await page.click("#line [data-name=general]");
     await isOpen(page, "general");
-    await other.post("bob", "backend", "something new");
+    await relay.post("bob", "backend", "something new");
     await holds(page, ".stop.fresh [data-name=backend]", "1 new");
     await page.click("#line [data-name=backend]");
     await isOpen(page, "backend");
@@ -979,7 +966,7 @@ describe("page of another relay", { concurrency: 4 }, () => {
     assert.equal(await page.run(() => location.hash), "#backend");
   });
 
-  alone("names days anew after midnight", async (other, page) => {
+  check("names days anew after midnight", {}, async (page, relay) => {
     await page.run(() => {
       const { now } = Date;
       window.passMidnight = () => (Date.now = now);
@@ -988,82 +975,87 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await page.click("#line [data-name=general]");
     await holds(page, "#messages .day", "Yesterday");
     await page.run(() => window.passMidnight());
-    await other.post("bob", "backend", "wakes the page");
+    await relay.post("bob", "backend", "wakes the page");
     await holds(page, "#messages .day", "Today");
   });
 
-  alone("stays in place after upload", async (other, page) => {
-    await fill(other, "long", 100);
-    await holds(page, "#messages", "number100.");
-    await page.click("#line [data-name=backend]");
-    await isOpen(page, "backend");
-    await page.slowDown(200000);
-    await addFiles(page, ["large.txt", "x".repeat(200000)]);
-    await holds(page, "#pending", "large.txt");
-    await page.click("#send");
-    await holds(page, "#pending", "%");
-    await page.click("#line [data-name=long]");
-    await holds(page, "#messages", "number100.");
-    await page.run(() => (one("#list").scrollTop = 500));
-    await isGone(page, "#pending");
-    await pause(200);
-    assert.ok(await isShown(page, "#end"));
-  });
+  check(
+    "stays in place after upload",
+    { path: "/#backend", messages: { long: 100 } },
+    async (page) => {
+      await page.slowDown(200000);
+      await addFiles(page, ["large.txt", "x".repeat(200000)]);
+      await holds(page, "#pending", "large.txt");
+      await page.click("#send");
+      await holds(page, "#pending", "%");
+      await page.click("#line [data-name=long]");
+      await holds(page, "#messages", "number100.");
+      await page.run(() => (one("#list").scrollTop = 500));
+      await isGone(page, "#pending");
+      await pause(200);
+      assert.ok(await isShown(page, "#end"));
+    },
+  );
 
-  alone("holds still while older messages load", async (other, page) => {
-    await fill(other, "long", 130);
-    await page.click("#line [data-name=long]");
-    await holds(page, "#messages", "number130.");
-    await page.reload();
-    await holds(page, "#messages", "number130.");
-    const cardTop = () =>
-      page.run(
-        () =>
-          all("article")
-            .find((card) => card.textContent.includes("number80."))
-            .getBoundingClientRect().top,
+  check(
+    "holds still while older messages load",
+    { path: "/#long", messages: { long: 130 } },
+    async (page) => {
+      await isAtEnd(page);
+      const before = await page.run(() => {
+        const card = all("article")[10];
+        card.classList.add("watched");
+        one("#list").scrollTop = 500;
+        return card.getBoundingClientRect().top;
+      });
+      await page.until(() => all("article").length > 60);
+      const after = await page.run(
+        () => one("article.watched").getBoundingClientRect().top,
       );
-    const cardCount = await page.run(() => all("article").length);
-    await page.run(() => (one("#list").scrollTop = 500));
-    const before = await cardTop();
-    await page.until((count) => all("article").length > count, cardCount);
-    assert.ok(Math.abs((await cardTop()) - before) <= 1);
-  });
+      assert.ok(Math.abs(after - before) <= 1, `${before} ${after}`);
+    },
+  );
 
-  alone("loads only shown channel while scrolling", async (other, page) => {
-    await fill(other, "long", 130);
-    await fill(other, "reading", 100);
-    await holds(page, "#messages", "number100.");
-    await page.click("#line [data-name=reading]");
-    await isOpen(page, "reading");
-    await page.reload();
-    await holds(page, "#messages", "number100.");
-    await page.run(() => {
-      const { fetch } = window;
-      window.fetch = async (...request) => {
-        const response = await fetch(...request);
-        await new Promise((done) => setTimeout(done, 400));
-        return response;
-      };
-    });
-    await page.click("#line [data-name=long]");
-    await page.run(() => (one("#list").scrollTop = 300));
-    await pause(100);
-    await page.run(() => (one("#list").scrollTop = 100));
-    await holds(page, "#messages", "number130.");
-    await pause(900);
-    assert.ok(isUnbroken(await numbersIn(page)));
-    assert.ok(await isShown(page, "#older"));
-  });
+  check(
+    "loads only shown channel while scrolling",
+    { path: "/#reading", messages: { long: 130, reading: 100 } },
+    async (page) => {
+      await isAtEnd(page);
+      await page.run(() => {
+        const { fetch } = window;
+        window.fetch = async (...request) => {
+          const response = await fetch(...request);
+          await new Promise((done) => setTimeout(done, 400));
+          return response;
+        };
+      });
+      await page.click("#line [data-name=long]");
+      await page.run(() => (one("#list").scrollTop = 300));
+      await pause(100);
+      await page.run(() => (one("#list").scrollTop = 100));
+      await holds(page, "#messages", "number130.");
+      await pause(900);
+      assert.ok(isUnbroken(await numbersIn(page)));
+      assert.ok(await isShown(page, "#older"));
+    },
+  );
 
-  alone("stays where person went during jump", async (other, page) => {
-    const { id } = await other.post("bob", "general", "an old one");
-    await fill(other, "general", 130);
-    await other.post("bob", "general", "about an old one", id);
+  check("stays where person went during jump", {}, async (page, relay) => {
+    const { id } = await relay.post("bob", "general", "an old one");
+    await fill(relay, "general", 130);
+    await relay.post("bob", "general", "about an old one", id);
     await page.click("#line [data-name=general]");
-    await holds(page, "article:last-child", "about an old one");
+    await holds(
+      page,
+      ".group:last-child article:last-child",
+      "about an old one",
+    );
     await page.reload();
-    await holds(page, "article:last-child", "about an old one");
+    await holds(
+      page,
+      ".group:last-child article:last-child",
+      "about an old one",
+    );
     await page.run(() => {
       const { fetch } = window;
       window.fetch = async (...request) => {
@@ -1071,15 +1063,15 @@ describe("page of another relay", { concurrency: 4 }, () => {
         return fetch(...request);
       };
     });
-    await page.click("article:last-child [data-missing]");
+    await page.click(".group:last-child article:last-child [data-missing]");
     await pause(100);
     await page.click("#line [data-name=backend]");
     await pause(1500);
     await isOpen(page, "backend");
-    await holds(page, "#messages", "hello");
+    await holds(page, "#messages", "The endpoint is gone.");
   });
 
-  alone("shows rings only with Tab", async (other, page) => {
+  check("shows rings only with Tab", {}, async (page) => {
     await page.click("#line [data-name=general]");
     await isOpen(page, "general");
     const ring = () =>
@@ -1113,31 +1105,35 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await click("#messages .day");
   });
 
-  alone("leaves channel that somebody else deletes", async (other, page) => {
-    await other.post("bob", "short-lived", "soon gone");
-    await page.click("#line [data-name=short-lived]");
-    await holds(page, "#messages", "soon gone");
-    await other.remove("bob", "short-lived");
-    await holds(page, "#notice", "bob deleted #short-lived");
-    await isOpen(page, "");
-    assert.ok(!(await textIn(page, "#messages")).includes("soon gone"));
-  });
+  check(
+    "leaves channel that somebody else deletes",
+    {},
+    async (page, relay) => {
+      await relay.post("bob", "short-lived", "soon gone");
+      await page.click("#line [data-name=short-lived]");
+      await holds(page, "#messages", "soon gone");
+      await relay.remove("bob", "short-lived");
+      await holds(page, "#notice", "bob deleted #short-lived");
+      await isOpen(page, "");
+      assert.ok(!(await textIn(page, "#messages")).includes("soon gone"));
+    },
+  );
 
-  alone("opens channel while messages come", async (other, page) => {
+  check("opens channel while messages come", {}, async (page, relay) => {
     for (const channel of ["general", "backend"]) {
       await page.click(`#line [data-name=${channel}]`, "left", async () => {
-        await other.post("bob", "backend", "comes while button is pressed");
-        await other.post("bob", `later-${channel}`, "makes new channel");
+        await relay.post("bob", "backend", "comes while button is pressed");
+        await relay.post("bob", `later-${channel}`, "makes new channel");
         await holds(page, "#channels", `later-${channel}`);
       });
       await isOpen(page, channel);
     }
   });
 
-  alone("scrolls long list to chosen channel", async (other, page) => {
+  check("scrolls long list to chosen channel", {}, async (page, relay) => {
     for (let number = 10; number < 40; number++)
-      await other.post("bob", `more${number}`, "one");
-    await page.until(() => all("#channels li").length === 32);
+      await relay.post("bob", `more${number}`, "one");
+    await page.until(() => all("#channels li").length === 35);
     await page.click("#where");
     await page.run(() =>
       all("#options button")
@@ -1216,7 +1212,7 @@ describe("page of another relay", { concurrency: 4 }, () => {
   check(
     "follows strip into another channel",
     { path: "/#design" },
-    async (page) => {
+    async (page, relay) => {
       const [{ id }] = await page.run(() =>
         fetch("/api/messages?channel=backend&search=endpoint").then(
           (response) => response.json(),
@@ -1234,29 +1230,37 @@ describe("page of another relay", { concurrency: 4 }, () => {
     },
   );
 
-  check("shows links and tables whole", { path: "/#design" }, async (page) => {
-    const wiki = "https://example.org/wiki/Relay_(disambiguation)";
-    await relay.post(
-      "bob",
-      "design",
-      `${wiki} [a](https://a.org/a),[b](https://b.org)\n\n| x | y |\n|---|---|\n| - | - |\n| a \\| b | c |`,
-    );
-    await holds(page, "#messages", "disambiguation");
-    const shown = await page.run(() => ({
-      links: all(".words a").map((link) => link.href),
-      rows: all(".table tr").map((row) =>
-        [...row.children].map((cell) => cell.textContent),
-      ),
-    }));
-    assert.deepEqual(shown.links, [wiki, "https://a.org/a", "https://b.org/"]);
-    assert.deepEqual(shown.rows, [
-      ["x", "y"],
-      ["-", "-"],
-      ["a | b", "c"],
-    ]);
-  });
+  check(
+    "shows links and tables whole",
+    { path: "/#design" },
+    async (page, relay) => {
+      const wiki = "https://example.org/wiki/Relay_(disambiguation)";
+      await relay.post(
+        "bob",
+        "design",
+        `${wiki} [a](https://a.org/a),[b](https://b.org)\n\n| x | y |\n|---|---|\n| - | - |\n| a \\| b | c |`,
+      );
+      await holds(page, "#messages", "disambiguation");
+      const shown = await page.run(() => ({
+        links: all(".words a").map((link) => link.href),
+        rows: all(".table tr").map((row) =>
+          [...row.children].map((cell) => cell.textContent),
+        ),
+      }));
+      assert.deepEqual(shown.links, [
+        wiki,
+        "https://a.org/a",
+        "https://b.org/",
+      ]);
+      assert.deepEqual(shown.rows, [
+        ["x", "y"],
+        ["-", "-"],
+        ["a | b", "c"],
+      ]);
+    },
+  );
 
-  alone("draws tables without outer lines", async (other, page) => {
+  check("draws tables without outer lines", {}, async (page, relay) => {
     const texts = [
       "Columns: part | side | FPS\n\n**new land**\nfort|old|23/34\nfort|new|33/36",
       "part | FPS\n--- | --:\nfort | 23",
@@ -1264,7 +1268,7 @@ describe("page of another relay", { concurrency: 4 }, () => {
       "- x | y | z\n- x | y | z",
       "one | two\nthree | four",
     ];
-    for (const text of texts) await other.post("bob", "general", text);
+    for (const text of texts) await relay.post("bob", "general", text);
     await page.until(() => all("article").at(-1)?.textContent.includes("four"));
     const drawn = await page.run(
       (count) =>
@@ -1315,7 +1319,7 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await holds(page, "#misnamed", "more than dots");
   });
 
-  alone("counts new messages in tab while hidden", async (other, page) => {
+  check("counts new messages in tab while hidden", {}, async (page, relay) => {
     const turn = (state) =>
       page.run((state) => {
         Object.defineProperty(document, "hidden", {
@@ -1326,15 +1330,15 @@ describe("page of another relay", { concurrency: 4 }, () => {
       }, state);
     const hasTitle = (title) =>
       page.until((title) => document.title === title, title);
-    await other.post("bob", "general", "comes while the page is open");
+    await relay.post("bob", "general", "comes while the page is open");
     await holds(page, "#messages", "while the page is open");
     await hasTitle("Relaik");
     await turn("hidden");
-    const { id } = await other.post("ann", "general", "from my phone");
-    await other.judge("bob", id, "like");
-    await other.post("bob", "backend", "one");
+    const { id } = await relay.post("ann", "general", "from my phone");
+    await relay.judge("bob", id, "like");
+    await relay.post("bob", "backend", "one");
     await hasTitle("(1) Relaik");
-    await other.call("ann/web", "post_message", {
+    await relay.call("ann/web", "post_message", {
       channel: "general",
       text: "two",
     });
@@ -1343,7 +1347,7 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await hasTitle("Relaik");
   });
 
-  alone("offers new version and keeps unsent text", async (other, page) => {
+  check("offers new version and keeps unsent text", {}, async (page, relay) => {
     assert.ok(!(await isShown(page, "#reload")));
     await page.run(() => {
       const { fetch } = window;
@@ -1355,7 +1359,7 @@ describe("page of another relay", { concurrency: 4 }, () => {
         return Response.json({ page_folder: "/page/new/" });
       };
     });
-    await other.restart(() => {});
+    await relay.restart(() => {});
     await page.until(() => one("#reload").checkVisibility());
     await page.resize(760, 600);
     assert.ok((await page.run(() => one("#line").clientWidth)) > 150);
@@ -1369,39 +1373,42 @@ describe("page of another relay", { concurrency: 4 }, () => {
     });
     await page.until(() => !window.isOld && one("#messages article"));
     assert.ok(!(await isShown(page, "#reload")));
+    page.problems.splice(0);
   });
 
-  alone("shows short channel whole", async (other, page) => {
-    await other.post("bob", "short", "only one");
-    await page.click("#line [data-name=short]");
-    await holds(page, "#messages", "only one");
+  check("shows short channel whole", { path: "/#news" }, async (page) => {
     assert.equal(
       await page.run(() => one("#list").scrollHeight),
       await page.run(() => one("#list").clientHeight),
     );
   });
 
-  check("offers selection on whole list", { path: "/#long" }, async (page) => {
-    await isAtEnd(page);
-    await page.run(() => (one("#list").scrollTop = 900));
-    await page.until(() => one("#end").checkVisibility());
-    await page.run(() => {
-      getSelection().selectAllChildren(all("article .words p")[20]);
-      one("#end").dispatchEvent(
-        new MouseEvent("contextmenu", {
-          bubbles: true,
-          cancelable: true,
-          composed: true,
-        }),
-      );
-    });
-    await holds(page, "#options", "Quote selection");
-  });
+  check(
+    "offers selection on whole list",
+    { path: "/#long", messages: { long: LONG } },
+    async (page) => {
+      await isAtEnd(page);
+      await page.run(() => (one("#list").scrollTop = 900));
+      await page.until(() => one("#end").checkVisibility());
+      await page.run(() => {
+        getSelection().selectAllChildren(all("article .words p")[20]);
+        one("#end").dispatchEvent(
+          new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+          }),
+        );
+      });
+      await holds(page, "#options", "Quote selection");
+    },
+  );
 
-  alone("catches up after relay was away", async (other, page) => {
-    await other.restart(() => pause(3000));
-    await other.post("bob", "general", "after the break");
+  check("catches up after relay was away", {}, async (page, relay) => {
+    await relay.restart(() => pause(3000));
+    await relay.post("bob", "general", "after the break");
     await holds(page, "#messages", "after the break");
     await page.until(() => !one("#link").textContent);
+    page.problems.splice(0);
   });
 });
