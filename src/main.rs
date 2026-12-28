@@ -15,41 +15,38 @@ use relay::Relay;
 use std::error::Error;
 use std::net::TcpListener;
 use std::os::fd::FromRawFd;
+use std::os::unix::fs::DirBuilderExt;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use std::{env, fs};
 use tokio::signal::unix::{SignalKind, signal};
 
-const USAGE: &str = "relaik serve           start the server
-relaik add <name>      let a person in and show their token, or give them a new one
-relaik remove <name>   take the access away
-relaik list            show who has access
+const USAGE: &str = "relaik serve               start the server
+relaik add <name>          let a person in and show their token, or give them a new one
+relaik remove <name>       take the access away
+relaik list                show who has access
 
-RELAIK_DATA    folder of the messages and people, default ./data
+RELAIK_DATA    folder of the messages and people, default ~/.local/share/relaik
 RELAIK_LISTEN  address and port, default 127.0.0.1:7080";
 
 const LAST_ANSWERS: Duration = Duration::from_secs(5);
 const FIRST_SOCKET: i32 = 3;
-
-fn setting(name: &str, default: &str) -> String {
-    env::var(name).unwrap_or_else(|_| default.to_owned())
-}
 
 fn listener() -> Result<TcpListener, Box<dyn Error>> {
     let is_ours = env::var("LISTEN_PID").is_ok_and(|id| id == std::process::id().to_string());
     let listener = if is_ours && env::var("LISTEN_FDS").is_ok_and(|count| count == "1") {
         unsafe { TcpListener::from_raw_fd(FIRST_SOCKET) }
     } else {
-        TcpListener::bind(setting("RELAIK_LISTEN", "127.0.0.1:7080"))?
+        TcpListener::bind(env::var("RELAIK_LISTEN").as_deref().unwrap_or("127.0.0.1:7080"))?
     };
     listener.set_nonblocking(true)?;
     Ok(listener)
 }
 
 async fn serve(folder: PathBuf) -> Result<(), Box<dyn Error>> {
-    let relay = Arc::new(Relay::open(&folder)?);
     let listener = tokio::net::TcpListener::from_std(listener()?)?;
+    let relay = Arc::new(Relay::open(&folder)?);
     println!("Listening on http://{}, {} people have access", listener.local_addr()?, relay.people.names()?.len());
     let (mut stop, mut interrupt) = (signal(SignalKind::terminate())?, signal(SignalKind::interrupt())?);
     let closing = relay.clone();
@@ -68,8 +65,9 @@ async fn serve(folder: PathBuf) -> Result<(), Box<dyn Error>> {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn Error>> {
-    let folder = PathBuf::from(setting("RELAIK_DATA", "data"));
-    fs::create_dir_all(&folder)?;
+    let home = env::home_dir().ok_or("This user has no home folder")?;
+    let folder = env::var_os("RELAIK_DATA").map_or_else(|| home.join(".local/share/relaik"), PathBuf::from);
+    fs::DirBuilder::new().recursive(true).mode(0o700).create(&folder)?;
     let people = People::open(&folder);
     let words: Vec<String> = env::args().skip(1).collect();
     match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {

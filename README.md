@@ -94,8 +94,6 @@ or download that is still running breaks off.
 Let people in and out on the server. A change counts at once.
 
 ```sh
-export RELAIK_DATA=~/.local/share/relaik
-
 # let bob in, or give bob a new token
 ~/.local/bin/relaik add bob
 
