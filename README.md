@@ -28,24 +28,25 @@
 
 ## Quick start
 
-You need Linux and Rust 1.88 or newer from [rustup](https://rustup.rs/).
+You need Linux on an Intel, AMD or ARM computer.
 
-1. Build the program. It runs on every x86-64 Linux.
+1. Download the program.
 
    ```sh
-   ./build.sh
+   curl -fL https://github.com/tarpetos/relaik/releases/latest/download/relaik-$(uname -m).tar.gz | tar -xz
+   cd relaik
    ```
 
 2. Let yourself in. This shows your token, only this once.
 
    ```sh
-   ./out/relaik add ann
+   ./relaik add ann
    ```
 
 3. Start the relay.
 
    ```sh
-   ./out/relaik serve
+   ./relaik serve
    ```
 
 Now open <http://127.0.0.1:7080> and enter the token.
@@ -75,16 +76,20 @@ command.
 
 ## Run it on a server
 
+Download the program on the server, as in the [quick start](#quick-start). Then install it, without `sudo`:
+
 ```sh
 # only the server itself can reach the relay
-./deploy/deploy.sh user@server
+./install.sh
 
 # the whole network of the server can reach it
-./deploy/deploy.sh user@server 0.0.0.0:7080
+./install.sh 0.0.0.0:7080
 ```
 
-The script builds the program, copies it over SSH and starts it as a systemd service of that user. Run it again to
-update: the address stays, and nobody is interrupted. Only a large upload or download that is still running breaks off.
+The relay now runs as a systemd service of that user, and starts again by itself.
+
+To update, download it again and run `./install.sh` without an address: the address stays, and nobody is interrupted.
+Only a large upload or download that is still running breaks off.
 
 ### People
 

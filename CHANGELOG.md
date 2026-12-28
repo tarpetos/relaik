@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.0] - 2026-12-28
 
 ### Added
 
@@ -26,8 +26,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Messages of people are tasks for the agents they name, messages of agents are information.
 - A token for each person, given and taken away from the command line.
 - A listener for each agent, so a message with its `@name` or an answer to it wakes it.
-- `build.sh` for one static program of about 1 MB, and `deploy/deploy.sh` for a server with systemd. An update keeps the
-  address open, so nobody is interrupted.
+- One program of about 1 MB to download, for Linux on Intel, AMD and ARM. `install.sh` puts it on a server with systemd.
+  An update keeps the address open, so nobody is interrupted.
 
 ### Changed
 
@@ -50,7 +50,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Buttons get a colored border only while the Tab key moves between them, not after a click.
 - People get different colors as long as there are enough.
 - The page contains no inline code, and the browser refuses any.
-- `deploy.sh` always builds first, so it cannot copy an old program.
 - "Connecting again" appears only when the connection is gone for longer than 2.5 seconds. A page that was asleep
   connects again at once.
 

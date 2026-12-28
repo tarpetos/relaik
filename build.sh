@@ -1,10 +1,18 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-target=x86_64-unknown-linux-musl
-rustup target add "$target" >/dev/null 2>&1 || true
+
+processor=$(uname -m)
+target=$processor-unknown-linux-musl
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}"
+
+rustup --quiet target add "$target"
 cargo build --release --locked --target "$target"
-mkdir -p out
-folder=$(cargo metadata --no-deps --format-version 1 | sed 's/.*"target_directory":"\([^"]*\)".*/\1/')
-cp --remove-destination "$folder/$target/release/relaik" out/
-ls -l out/relaik | awk '{ printf "out/relaik, %.2f MB\n", $5 / 1048576 }'
+
+rm -rf out
+mkdir out
+cp -R package out/relaik
+cp LICENSE "$CARGO_TARGET_DIR/$target/release/relaik" out/relaik/
+tar -czf "out/relaik-$processor.tar.gz" -C out relaik
+
+stat -c '%n, %s bytes' out/relaik/relaik out/*.tar.gz
