@@ -19,10 +19,10 @@ macro_rules! files {
 }
 
 const FILES: &[(&str, &str)] = files![
-    "icon.svg",
     "icons.svg",
     "index.css",
     "index.js",
+    "logo.svg",
     "components/channels.css",
     "components/channels.js",
     "components/context.js",

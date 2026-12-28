@@ -9,7 +9,7 @@ export function make(kind, ...content) {
   return node;
 }
 
-export const iconAddress = (name) => `${ICONS}#i-${name}`;
+export const iconAddress = (name) => `${ICONS}#${name}`;
 
 export function icon(name) {
   const picture = document.createElementNS(VECTORS, "svg");

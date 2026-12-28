@@ -73,7 +73,7 @@ ul { list-style: none; }
   block-size: 28px;
   flex: none;
   background: var(--accent);
-  mask: url(../icon.svg) center / contain no-repeat;
+  mask: url(../logo.svg) center / contain no-repeat;
 }
 
 .new { color: var(--accent); font-size: 13px; font-weight: 600; }
