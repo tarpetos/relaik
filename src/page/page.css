@@ -15,6 +15,7 @@
   --tint: light-dark(#dbe8ee, #2a424d);
   --fill: light-dark(#22677f, #2b7690);
   --on-fill: #ffffff;
+  --thumb: light-dark(#a9b8c0, #3f4e55);
   --step: light-dark(#22677f2e, #9dadb524);
   --waits: light-dark(#2c7048, #7cc796);
   --bad: light-dark(#b3261e, #ff9b93);
@@ -67,6 +68,26 @@ input, textarea {
 
 input:focus { border-color: var(--accent); }
 ::placeholder { color: var(--soft); opacity: 1; }
+
+@media (pointer: fine) {
+  ::-webkit-scrollbar { inline-size: 14px; block-size: 14px; }
+  ::-webkit-scrollbar-corner { background: none; }
+
+  ::-webkit-scrollbar-thumb {
+    min-block-size: 48px;
+    min-inline-size: 48px;
+    border: 4px solid transparent;
+    border-radius: 7px;
+    background: var(--thumb) padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover { border-width: 3px; background-color: var(--soft); }
+  ::-webkit-scrollbar-thumb:active { border-width: 3px; background-color: var(--accent); }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; }
+}
 h1, h2, p, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
 
@@ -170,7 +191,6 @@ aside .brand { block-size: 57px; flex: none; padding: 0 22px; }
   min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
   padding: 22px 12px 12px;
 }
 
@@ -697,8 +717,6 @@ pre {
   padding: 8px 12px 10px;
   overflow-x: auto;
   white-space: pre;
-  scrollbar-width: thin;
-  scrollbar-color: var(--edge) transparent;
   tab-size: 4;
   font: 13px/1.55 var(--mono);
 }
