@@ -865,10 +865,10 @@ function drawCurrent() {
 }
 
 function drawChannels() {
-  const names = channelNames(), focused = $("line").contains(document.activeElement) ? document.activeElement.dataset.name : null;
+  const names = channelNames(), focused = document.activeElement.closest("#line .channel")?.dataset.name;
   $("channels").replaceChildren(...names.map(name => make("li", unseen.has(name) ? "stop fresh" : "stop", channelButton(name, name))));
   $("everything").replaceChildren(channelButton(null, "All channels"));
-  if (focused !== null) [...$("line").querySelectorAll("button")].find(button => button.dataset.name === focused)?.focus({ preventScroll: true });
+  if (focused !== undefined) [...$("line").querySelectorAll("button.channel")].find(button => button.dataset.name === focused)?.focus({ preventScroll: true });
   $("more").hidden = channel === null || unmade.has(channel);
   $("where").querySelector("span").textContent = targetChannel();
   drawCurrent();

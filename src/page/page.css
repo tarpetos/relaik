@@ -336,6 +336,8 @@ button.channel:hover { color: var(--accent); }
 #naming:has([aria-invalid=true]) .channel::before { border-color: var(--bad); }
 #newname { inline-size: 160px; padding: 0; border: 0; border-radius: 0; background: none; }
 
+#finish { inline-size: 32px; block-size: 32px; color: var(--accent); }
+
 #misnamed {
   position: absolute;
   inset-block-start: calc(100% - 6px);

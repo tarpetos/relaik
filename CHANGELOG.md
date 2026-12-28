@@ -38,6 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In "All channels" a button in the writing field chooses the channel to write in.
 - Messages pass under the writing field, which has no strip of its own any more and is as wide as the messages.
 - Messages fade out below the line of channels.
+- A button creates the new channel, since not every phone keyboard has a key named Enter.
 - On a phone a button shows the open channel and the number of new messages, and opens the list of channels.
 - Scroll bars are thin and have the colors of the page.
 - The name of a new channel is typed into the line of channels, as its next stop.
