@@ -1,15 +1,10 @@
+import { conversation } from "../shared/conversation.js";
 import { make } from "../shared/dom.js";
 import { openMenu, placeBeside } from "./menu.js";
 import { face, nameTag, namesWith } from "../shared/people.js";
 import { claim } from "../shared/room.js";
 import { drawBrief, drawTrace } from "../shared/text.js";
-import {
-  channelNames,
-  current,
-  onChoose,
-  onCreate,
-  stopsFor,
-} from "./channels.js";
+import { channelNames, onChoose, onCreate, stopsFor } from "./channels.js";
 
 const FIRST_CHANNEL = "general";
 const NEEDS_LINE = /(^|\n)$/;
@@ -35,7 +30,7 @@ export const focusDraft = () => draft.focus();
 export function drawDraft() {
   traceDraft();
   where.querySelector("span").textContent = targetChannel();
-  where.hidden = answered !== null || current !== null;
+  where.hidden = answered !== null || conversation.channel !== null;
 }
 
 function targetChannel() {
@@ -49,7 +44,7 @@ function targetChannel() {
 
 export function destination() {
   return {
-    channel: answered?.channel ?? current ?? targetChannel(),
+    channel: answered?.channel ?? conversation.channel ?? targetChannel(),
     reply_to: answered?.id,
   };
 }

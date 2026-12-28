@@ -1,7 +1,7 @@
 import { focusStill, icon, iconButton, make } from "../shared/dom.js";
 import { drawFileName } from "../shared/file.js";
 import { complain, hideProblem } from "./notice.js";
-import { me } from "../shared/people.js";
+import { isOwn, me } from "../shared/people.js";
 import { ask } from "../shared/relay.js";
 import { drawText } from "../shared/text.js";
 import { startAnswer } from "./draft.js";
@@ -16,11 +16,10 @@ const VERDICTS = {
   },
 };
 
+const messages = new WeakMap();
 const nameOf = (id) => `m${id}`;
 export const cardIn = (room, id) => room.getElementById(nameOf(id));
-export const idOf = (card) => Number(card.id.slice(1));
-export const isOwn = (message) =>
-  message.kind === "person" && message.from === me;
+export const messageOn = (card) => messages.get(card);
 
 export async function judge(message, wanted) {
   const verdict = message.verdicts?.[me] === wanted ? "withdrawn" : wanted;
@@ -126,6 +125,7 @@ export function drawMessage(message) {
   (last?.matches("p") ? last : content).append(drawFacts(message));
   const card = make(isOwn(message) ? "article.own" : "article", content);
   card.id = nameOf(message.id);
+  messages.set(card, message);
   return card;
 }
 

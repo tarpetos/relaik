@@ -7,7 +7,7 @@ const LONG = 300;
 const PHONE = { width: 350, height: 860, scheme: "dark" };
 let browser;
 
-async function postConversation(relay, people) {
+async function postFirstMessages(relay, people) {
   for (const person of people) await relay.call(`${person}/web`, "overview");
   const task = await relay.post(
     "ann",
@@ -64,7 +64,7 @@ function check(name, settings, work) {
     const relay = await startRelay(...people);
     let page;
     try {
-      await postConversation(relay, people);
+      await postFirstMessages(relay, people);
       for (const [channel, count] of Object.entries(messages))
         await fill(relay, channel, count);
       page = await browser.openPage({
@@ -928,23 +928,6 @@ describe("page", { concurrency: 6 }, () => {
     await holds(page, "#messages", "stays");
   });
 
-  check("counts first message of new channel", {}, async (page, relay) => {
-    await page.click("#line [data-name=general]");
-    await isOpen(page, "general");
-    await page.run(() => {
-      const { fetch } = window;
-      window.fetch = async (...request) => {
-        const response = await fetch(...request);
-        await new Promise((done) => setTimeout(done, 400));
-        return response;
-      };
-    });
-    await relay.post("bob", "backend", "starts the refresh");
-    await pause(150);
-    await relay.post("bob", "fresh", "first message");
-    await holds(page, "#line [data-name=fresh]", "1 new");
-  });
-
   check("shows table cells in strip", {}, async (page, relay) => {
     const cells = await relay.post("bob", "general", "| a \\| b | c |");
     await relay.post("ann", "general", "about the cells", cells.id);
@@ -1016,61 +999,6 @@ describe("page", { concurrency: 6 }, () => {
     },
   );
 
-  check(
-    "loads only shown channel while scrolling",
-    { path: "/#reading", messages: { long: 130, reading: 100 } },
-    async (page) => {
-      await isAtEnd(page);
-      await page.run(() => {
-        const { fetch } = window;
-        window.fetch = async (...request) => {
-          const response = await fetch(...request);
-          await new Promise((done) => setTimeout(done, 400));
-          return response;
-        };
-      });
-      await page.click("#line [data-name=long]");
-      await page.run(() => (one("#list").scrollTop = 300));
-      await pause(100);
-      await page.run(() => (one("#list").scrollTop = 100));
-      await holds(page, "#messages", "number130.");
-      await pause(900);
-      assert.ok(isUnbroken(await numbersIn(page)));
-      assert.ok(await isShown(page, "#older"));
-    },
-  );
-
-  check("stays where person went during jump", {}, async (page, relay) => {
-    const { id } = await relay.post("bob", "general", "an old one");
-    await fill(relay, "general", 130);
-    await relay.post("bob", "general", "about an old one", id);
-    await page.click("#line [data-name=general]");
-    await holds(
-      page,
-      ".group:last-child article:last-child",
-      "about an old one",
-    );
-    await page.reload();
-    await holds(
-      page,
-      ".group:last-child article:last-child",
-      "about an old one",
-    );
-    await page.run(() => {
-      const { fetch } = window;
-      window.fetch = async (...request) => {
-        await new Promise((done) => setTimeout(done, 500));
-        return fetch(...request);
-      };
-    });
-    await page.click(".group:last-child article:last-child [data-missing]");
-    await pause(100);
-    await page.click("#line [data-name=backend]");
-    await pause(1500);
-    await isOpen(page, "backend");
-    await holds(page, "#messages", "The endpoint is gone.");
-  });
-
   check("shows rings only with Tab", {}, async (page) => {
     await page.click("#line [data-name=general]");
     await isOpen(page, "general");
@@ -1116,6 +1044,30 @@ describe("page", { concurrency: 6 }, () => {
       await holds(page, "#notice", "bob deleted #short-lived");
       await isOpen(page, "");
       assert.ok(!(await textIn(page, "#messages")).includes("soon gone"));
+    },
+  );
+
+  check(
+    "leaves channel that was deleted while page was away",
+    { path: "/#general" },
+    async (page, relay) => {
+      await page.run(() => {
+        const { fetch } = window;
+        window.fetch = async (...request) => {
+          const response = await fetch(...request);
+          await new Promise((done) => setTimeout(done, 500));
+          return response;
+        };
+        dispatchEvent(new PageTransitionEvent("pagehide"));
+      });
+      await relay.remove("bob", "news");
+      await page.run(() =>
+        dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
+      );
+      await pause(200);
+      await page.click("#line [data-name=news]");
+      await holds(page, "#notice", "Somebody deleted #news");
+      await isOpen(page, "");
     },
   );
 

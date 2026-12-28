@@ -1,4 +1,4 @@
-import { isOwn } from "./message.js";
+import { isNew } from "../shared/conversation.js";
 
 const TITLE = document.title;
 let count = 0;
@@ -9,7 +9,7 @@ function drawTitle() {
 
 export function countInTab(entries) {
   if (!document.hidden) return;
-  count += entries.filter((entry) => !entry.verdict && !isOwn(entry)).length;
+  count += entries.filter(isNew).length;
   drawTitle();
 }
 

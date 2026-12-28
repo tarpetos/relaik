@@ -1,13 +1,8 @@
-import { current, isGone, onChoose, takeChannels } from "./channels.js";
+import { isGone, onChoose, takeChannels } from "./channels.js";
 import { drawDraft } from "./draft.js";
-import {
-  isLoaded,
-  load,
-  nameDays,
-  receive,
-  shownChannels,
-} from "./messages.js";
+import { nameDays } from "./messages.js";
 import { drawPanel } from "./panel.js";
+import { conversation } from "../shared/conversation.js";
 import { icon, make } from "../shared/dom.js";
 import { complain, hideProblem } from "./notice.js";
 import { takePeople } from "../shared/people.js";
@@ -44,14 +39,14 @@ export async function refresh() {
 }
 
 async function catchUp() {
+  const known = conversation.channels();
   await refresh();
-  if (!isLoaded()) {
-    await load();
+  if (!conversation.isLoaded) {
+    await conversation.load();
     hideProblem();
   }
-  const shown = shownChannels();
-  if (current !== null) shown.add(current);
-  for (const name of shown) if (isGone(name)) await loseChannel(name);
+  known.add(conversation.channel);
+  for (const name of known) if (isGone(name)) await loseChannel(name);
 }
 
 function showLost() {
@@ -85,7 +80,7 @@ function openSource() {
   source.onmessage = ({ data }) => {
     const entries = JSON.parse(data);
     newest = Math.max(newest, entries.at(-1).id);
-    receive(entries);
+    conversation.receive(entries);
     countInTab(entries);
     refresh().catch(ignore);
   };

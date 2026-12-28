@@ -57,6 +57,7 @@ const FILES: &[(&str, &str)] = files![
     "components/viewer.css",
     "components/viewer.js",
     "shared/base.css",
+    "shared/conversation.js",
     "shared/dom.js",
     "shared/file.css",
     "shared/file.js",

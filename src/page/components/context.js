@@ -1,10 +1,5 @@
-import {
-  choose,
-  current,
-  fillChannelMenu,
-  isUnmade,
-  openNaming,
-} from "./channels.js";
+import { choose, fillChannelMenu, isUnmade, openNaming } from "./channels.js";
+import { conversation } from "../shared/conversation.js";
 import { mention, quote, startAnswer } from "./draft.js";
 import { goToEnd, isFarFromEnd } from "./list.js";
 import { judge } from "./message.js";
@@ -29,11 +24,11 @@ function save(address, name) {
 
 function entriesForChannel(name) {
   const search = async () => {
-    if (name !== current) await choose(name);
+    if (name !== conversation.channel) await choose(name);
     openSearch("here");
   };
   return [
-    name !== current &&
+    name !== conversation.channel &&
       entry("channel", "Open", () => choose(name).catch(complain)),
     entry("find", `Search in #${name}`, search),
     !isUnmade(name) &&
@@ -97,11 +92,12 @@ function entriesForMessage(message) {
 }
 
 export function entriesForNothing() {
+  const { channel } = conversation;
   const everywhere = () => openSearch("everywhere");
   return [
-    current !== null &&
-      entry("find", `Search in #${current}`, () => openSearch("here")),
-    entry(current === null ? "find" : "all", "Search everywhere", everywhere),
+    channel !== null &&
+      entry("find", `Search in #${channel}`, () => openSearch("here")),
+    entry(channel === null ? "find" : "all", "Search everywhere", everywhere),
     entry("plus", "New channel", openNaming),
     isFarFromEnd() && entry("down", "Go to the end", () => goToEnd("smooth")),
   ];

@@ -1,4 +1,6 @@
+import { conversation } from "../shared/conversation.js";
 import { focusStill } from "../shared/dom.js";
+import { complain } from "./notice.js";
 import { claim } from "../shared/room.js";
 
 const NEAR_EDGE = 800;
@@ -7,14 +9,12 @@ const FAR = 120;
 const { room, stage, list, end } = claim("list");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-let follows = true;
-let newCount = 0;
 let lastTop = 0;
 let lastSize = "";
-let messages;
+let openMenu = () => {};
 
-export function fillList(loaded) {
-  messages = loaded;
+export function onMenu(action) {
+  openMenu = action;
 }
 
 const leftBelow = () => list.scrollHeight - list.clientHeight - list.scrollTop;
@@ -25,23 +25,14 @@ export const focusList = () => focusStill(list);
 export const topEdge = () => list.getBoundingClientRect().top;
 export const isFarFromEnd = () => leftBelow() > FAR;
 
-export function countNew() {
-  if (follows && !messages.hasNewer()) return 0;
-  return ++newCount;
-}
-
-export function limitNewCount(most) {
-  newCount = Math.min(newCount, most);
-}
-
 function rememberPlace() {
   lastTop = list.scrollTop;
   lastSize = sizeNow();
 }
 
 function drawEnd() {
-  const isNeeded =
-    !follows && (messages.hasNewer() || newCount > 0 || isFarFromEnd());
+  const { follows, hasNewer, newCount } = conversation;
+  const isNeeded = !follows && (hasNewer || newCount > 0 || isFarFromEnd());
   if (!isNeeded && room.activeElement === end) focusStill(list);
   end.hidden = !isNeeded;
   end.classList.toggle("counts", newCount > 0);
@@ -53,13 +44,8 @@ function drawEnd() {
   end.title = "Go to the end";
 }
 
-function follow() {
-  follows = true;
-  newCount = 0;
-}
-
 export function stay() {
-  if (follows) list.scrollTop = list.scrollHeight;
+  if (conversation.follows) list.scrollTop = list.scrollHeight;
   rememberPlace();
   stage.style.setProperty("--bar", `${list.offsetWidth - list.clientWidth}px`);
   drawEnd();
@@ -68,21 +54,21 @@ export function stay() {
 export function keepPlace(change, edgeNow) {
   const before = edgeNow();
   change();
-  if (!follows) list.scrollTop += edgeNow() - before;
+  if (!conversation.follows) list.scrollTop += edgeNow() - before;
   stay();
 }
 
-export function leaveEnd(scroll) {
-  follows = false;
+export function scrollAway(scroll) {
+  conversation.leaveEnd();
   stay();
   scroll();
   onScroll();
 }
 
 export function goToEnd(behavior) {
-  if (messages.hasNewer()) return messages.load();
+  if (conversation.hasNewer) return conversation.load().catch(complain);
   const isSmooth = behavior === "smooth" && !reducedMotion.matches;
-  follow();
+  conversation.follow();
   if (isSmooth && leftBelow() > list.clientHeight)
     list.scrollTop = list.scrollHeight - 2 * list.clientHeight;
   list.scrollTo({
@@ -96,15 +82,17 @@ export function goToEnd(behavior) {
 function onScroll() {
   if (sizeNow() !== lastSize) return stay();
   const top = list.scrollTop;
-  if (leftBelow() <= AT_END && !messages.hasNewer()) follow();
-  else if (top < lastTop) follows = false;
+  if (leftBelow() <= AT_END && !conversation.hasNewer) conversation.follow();
+  else if (top < lastTop) conversation.leaveEnd();
   lastTop = top;
-  if (top < NEAR_EDGE && !follows) messages.loadOlder();
-  if (leftBelow() < NEAR_EDGE) messages.loadNewer();
+  if (top < NEAR_EDGE && !conversation.follows)
+    conversation.loadOlder().catch(complain);
+  if (leftBelow() < NEAR_EDGE) conversation.loadNewer().catch(complain);
   drawEnd();
 }
 
 list.onscroll = onScroll;
-room.addEventListener("contextmenu", (event) => messages.openMenu(event));
+room.addEventListener("contextmenu", (event) => openMenu(event));
 end.onclick = () => goToEnd("smooth");
+conversation.addEventListener("received", stay);
 new ResizeObserver(stay).observe(list);
