@@ -42,22 +42,37 @@ $("login").onsubmit = async (event) => {
     $("refused").textContent = problem.message;
   }
 };
-$("leave").onclick = () => ask("POST", "/api/logout", {}).then(showLogin, complain);
+$("leave").onclick = () =>
+  ask("POST", "/api/logout", {}).then(showLogin, complain);
 
 document.addEventListener("keydown", (event) => {
-  const isShortcut = (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.code === "KeyK";
-  if (!isShortcut || $("inside").hidden || document.querySelector("dialog[open]")) return;
+  const isShortcut =
+    (event.ctrlKey || event.metaKey) &&
+    !event.shiftKey &&
+    !event.altKey &&
+    event.code === "KeyK";
+  if (
+    !isShortcut ||
+    $("inside").hidden ||
+    document.querySelector("dialog[open]")
+  )
+    return;
   event.preventDefault();
   openSearch("here");
 });
 document.addEventListener(
   "keydown",
   (event) => {
-    if (event.key === "Tab") document.documentElement.classList.add("by-keyboard");
+    if (event.key === "Tab")
+      document.documentElement.classList.add("by-keyboard");
   },
   true,
 );
-document.addEventListener("pointerdown", () => document.documentElement.classList.remove("by-keyboard"), true);
+document.addEventListener(
+  "pointerdown",
+  () => document.documentElement.classList.remove("by-keyboard"),
+  true,
+);
 
 onSignedOut(showLogin);
 begin().catch((problem) => {

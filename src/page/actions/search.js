@@ -39,7 +39,8 @@ function leaveSearch() {
 function tallyOf(text, count, where) {
   if (!text) return `Searches in ${where}`;
   if (!count) return `Nothing found in ${where}`;
-  if (count === MOST_RESULTS) return `The newest ${MOST_RESULTS} in ${where}. Add a word to find older ones`;
+  if (count === MOST_RESULTS)
+    return `The newest ${MOST_RESULTS} in ${where}. Add a word to find older ones`;
   return `${count} found in ${where}`;
 }
 
@@ -47,11 +48,21 @@ async function find() {
   const own = ++turn;
   const text = wanted.value.trim();
   const channel = isEverywhere ? null : current;
-  const part = { limit: MOST_RESULTS, search: text, ...(channel !== null && { channel }) };
+  const part = {
+    limit: MOST_RESULTS,
+    search: text,
+    ...(channel !== null && { channel }),
+  };
   const found = text ? await askMessages(part) : [];
   if (own !== turn) return;
-  $("tally").textContent = tallyOf(text, found.length, channel === null ? "all channels" : `#${channel}`);
-  $("results").replaceChildren(...found.reverse().map((message) => make("li", drawResult(message, text))));
+  $("tally").textContent = tallyOf(
+    text,
+    found.length,
+    channel === null ? "all channels" : `#${channel}`,
+  );
+  $("results").replaceChildren(
+    ...found.reverse().map((message) => make("li", drawResult(message, text))),
+  );
 }
 
 async function search() {
@@ -69,31 +80,55 @@ async function search() {
 }
 
 function patternOf(text) {
-  const words = text.split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  return new RegExp(`(${words.sort((a, b) => b.length - a.length).join("|")})`, "giu");
+  const words = text
+    .split(/\s+/)
+    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(
+    `(${words.sort((a, b) => b.length - a.length).join("|")})`,
+    "giu",
+  );
 }
 
 function drawExcerpt({ text, images = [], files = [] }, pattern) {
   const names = [...images, ...files].map((file) => `[${file.name}]`);
   const all = [plainOf(text), ...names].join(" ").trim();
   const first = Math.max(0, all.search(pattern));
-  const start = first > SHOWN_BEFORE ? all.lastIndexOf(" ", first - SHOWN_BEFORE) + 1 : 0;
+  const start =
+    first > SHOWN_BEFORE ? all.lastIndexOf(" ", first - SHOWN_BEFORE) + 1 : 0;
   const parts = all.slice(start, start + SHOWN_TEXT).split(pattern);
-  return make("p", start ? "… " : "", ...parts.map((part, index) => (index % 2 ? make("mark", part) : part)));
+  return make(
+    "p",
+    start ? "… " : "",
+    ...parts.map((part, index) => (index % 2 ? make("mark", part) : part)),
+  );
 }
 
 function drawResult(message, text) {
   const { from, at, channel } = message;
-  const time = new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-  const head = make("div", nameTag(from), make("small", `#${channel}`), make("small", time));
-  const button = make("button.result", face(from), head, drawExcerpt(message, patternOf(text)));
+  const time = new Date(at).toLocaleString([], {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  const head = make(
+    "div",
+    nameTag(from),
+    make("small", `#${channel}`),
+    make("small", time),
+  );
+  const button = make(
+    "button.result",
+    face(from),
+    head,
+    drawExcerpt(message, patternOf(text)),
+  );
   button.onclick = () => visit(message).catch(complain);
   return colored(button, from);
 }
 
 async function visit(message) {
   closeSearch();
-  if (current !== null && current !== message.channel) await choose(message.channel);
+  if (current !== null && current !== message.channel)
+    await choose(message.channel);
   focusList();
   await jump(message.id);
 }
@@ -110,7 +145,8 @@ function step(event) {
   event.preventDefault();
 }
 
-$("find").onclick = () => ($("search").hidden ? openSearch("here") : closeSearch());
+$("find").onclick = () =>
+  $("search").hidden ? openSearch("here") : closeSearch();
 $("unfind").onclick = leaveSearch;
 $("here").onclick = $("anywhere").onclick = (event) => {
   isEverywhere = event.target === $("anywhere");

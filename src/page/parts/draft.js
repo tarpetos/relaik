@@ -2,7 +2,13 @@ import { $, make } from "../tools/dom.js";
 import { openMenuAt } from "../tools/menu.js";
 import { face, nameTag, namesWith } from "../tools/people.js";
 import { drawBrief, drawTrace } from "../tools/text.js";
-import { channelNames, createChannel, current, onChoose, stopsFor } from "./channels.js";
+import {
+  channelNames,
+  createChannel,
+  current,
+  onChoose,
+  stopsFor,
+} from "./channels.js";
 import { onNamed } from "./naming.js";
 
 const FIRST_CHANNEL = "general";
@@ -25,15 +31,25 @@ export function drawDraft() {
 
 function targetChannel() {
   const names = channelNames();
-  return [target, FIRST_CHANNEL].find((name) => names.includes(name)) ?? names[0] ?? FIRST_CHANNEL;
+  return (
+    [target, FIRST_CHANNEL].find((name) => names.includes(name)) ??
+    names[0] ??
+    FIRST_CHANNEL
+  );
 }
 
 export function destination() {
-  return { channel: answered?.channel ?? current ?? targetChannel(), reply_to: answered?.id };
+  return {
+    channel: answered?.channel ?? current ?? targetChannel(),
+    reply_to: answered?.id,
+  };
 }
 
 function traceDraft() {
-  $("trace").replaceChildren(...drawTrace(draft.value), NEEDS_LINE.test(draft.value) ? EMPTY_LINE : "");
+  $("trace").replaceChildren(
+    ...drawTrace(draft.value),
+    NEEDS_LINE.test(draft.value) ? EMPTY_LINE : "",
+  );
   followDraft();
 }
 
@@ -50,7 +66,9 @@ function setDraft(text) {
 
 export function removeSent(text) {
   const typed = draft.value.trimStart();
-  setDraft(typed.startsWith(text) ? typed.slice(text.length).trimStart() : typed);
+  setDraft(
+    typed.startsWith(text) ? typed.slice(text.length).trimStart() : typed,
+  );
   stopAnswer();
 }
 
@@ -85,7 +103,12 @@ export function quote(message, text) {
 export function mention(name) {
   const before = draft.value.slice(0, draft.selectionStart);
   const space = before && !/\s$/.test(before) ? " " : "";
-  draft.setRangeText(`${space}@${name} `, draft.selectionStart, draft.selectionEnd, "end");
+  draft.setRangeText(
+    `${space}@${name} `,
+    draft.selectionStart,
+    draft.selectionEnd,
+    "end",
+  );
   draft.focus();
   traceDraft();
 }
@@ -109,7 +132,12 @@ function hideHints() {
 }
 
 function drawHint(hint, index) {
-  const item = make("li", face(hint.name), make("span", `@${hint.name}`), make("small", hint.about));
+  const item = make(
+    "li",
+    face(hint.name),
+    make("span", `@${hint.name}`),
+    make("small", hint.about),
+  );
   item.id = `hint${index}`;
   item.role = "option";
   item.setAttribute("aria-selected", index === chosen);
@@ -123,7 +151,8 @@ function drawHint(hint, index) {
 function drawHints() {
   $("hints").hidden = !hints.length;
   $("hints").replaceChildren(...hints.map(drawHint));
-  if (hints.length) draft.setAttribute("aria-activedescendant", `hint${chosen}`);
+  if (hints.length)
+    draft.setAttribute("aria-activedescendant", `hint${chosen}`);
   else draft.removeAttribute("aria-activedescendant");
   $(`hint${chosen}`)?.scrollIntoView({ block: "nearest" });
 }
@@ -174,7 +203,10 @@ $("where").onclick = () => {
     drawDraft();
     draft.focus();
   };
-  openMenuAt($("where"), stopsFor(names.length ? names : [FIRST_CHANNEL], targetChannel(), take));
+  openMenuAt(
+    $("where"),
+    stopsFor(names.length ? names : [FIRST_CHANNEL], targetChannel(), take),
+  );
 };
 onChoose(stopAnswer);
 onNamed(async (name) => {

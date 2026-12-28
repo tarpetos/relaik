@@ -20,7 +20,12 @@ function show(index) {
   const { name, width, height } = images[shown];
   const place = images.length > 1 ? `, ${shown + 1} of ${images.length}` : "";
   $("sheet").classList.remove("actual");
-  Object.assign(picture, { src: imageAddress(images[shown]), alt: name, width, height });
+  Object.assign(picture, {
+    src: imageAddress(images[shown]),
+    alt: name,
+    width,
+    height,
+  });
   $("name").textContent = name;
   $("about").textContent = `${writer}, ${width} × ${height}${place}`;
   $("back").hidden = $("next").hidden = images.length < 2;

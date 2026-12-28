@@ -49,7 +49,9 @@ function copyBySelection(text) {
   const field = make("textarea.unseen");
   const last = document.activeElement;
   const selection = getSelection();
-  const ranges = Array.from({ length: selection.rangeCount }, (_, index) => selection.getRangeAt(index));
+  const ranges = Array.from({ length: selection.rangeCount }, (_, index) =>
+    selection.getRangeAt(index),
+  );
   field.value = text;
   document.body.append(field);
   field.select();

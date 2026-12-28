@@ -60,7 +60,10 @@ function listen() {
     wasLost = true;
     lostTimer ||= setTimeout(showLost, LOST_AFTER);
     if (source.readyState !== EventSource.CLOSED) return;
-    setTimeout(() => askState().then(listen, () => setTimeout(listen, LATER)), RETRY);
+    setTimeout(
+      () => askState().then(listen, () => setTimeout(listen, LATER)),
+      RETRY,
+    );
   };
   source.addEventListener("removed", ({ data }) => {
     const { channel, by } = JSON.parse(data);
@@ -95,7 +98,8 @@ function wake() {
     hiddenAt = Date.now();
     return;
   }
-  const isStale = source?.readyState !== EventSource.OPEN || Date.now() - hiddenAt > SLEPT;
+  const isStale =
+    source?.readyState !== EventSource.OPEN || Date.now() - hiddenAt > SLEPT;
   if (isStarted && isStale) listenAgain();
 }
 

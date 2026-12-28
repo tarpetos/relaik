@@ -15,7 +15,8 @@ export function drawLoss() {
   const count = messagesIn(asked);
   const loss = count === 1 ? "1 message goes" : `${count} messages go`;
   $("removed").textContent = `Delete #${asked}?`;
-  $("loss").textContent = `${loss} with it, for everybody. This cannot be undone here.`;
+  $("loss").textContent =
+    `${loss} with it, for everybody. This cannot be undone here.`;
 }
 
 export function confirmRemoval(name) {
@@ -38,7 +39,8 @@ export async function loseChannel(name, by) {
     await choose(null);
     focusList();
   } else if (current === null) await forgetMessages(name);
-  if (wasOpen && !isOwn) tell(`${by ?? "Somebody"} deleted #${name} and its messages`);
+  if (wasOpen && !isOwn)
+    tell(`${by ?? "Somebody"} deleted #${name} and its messages`);
 }
 
 $("remove").onclick = async () => {

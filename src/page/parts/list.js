@@ -3,7 +3,13 @@ import { complain } from "../tools/notice.js";
 import { face, isMine, nameTag } from "../tools/people.js";
 import { askMessages } from "../tools/relay.js";
 import { drawBrief } from "../tools/text.js";
-import { choose, countUnseen, current, isUnmade, onChoose } from "./channels.js";
+import {
+  choose,
+  countUnseen,
+  current,
+  isUnmade,
+  onChoose,
+} from "./channels.js";
 import { cardOf, drawMessage, idOf, isOwn, redrawFacts } from "./message.js";
 
 const PAGE_SIZE = 60;
@@ -51,12 +57,18 @@ export function messageAt(node) {
 }
 
 export const isLoaded = () => loaded === current;
-export const shownChannels = () => new Set(messages.map((message) => message.channel));
+export const shownChannels = () =>
+  new Set(messages.map((message) => message.channel));
 
 function drawStrip(message) {
   const old = messageOf(message.reply_to);
   const strip = old
-    ? make("button.quote", face(old.from), nameTag(old.from), make("span.said", ...drawBrief(old)))
+    ? make(
+        "button.quote",
+        face(old.from),
+        nameTag(old.from),
+        make("span.said", ...drawBrief(old)),
+      )
     : make("button.quote", `Answers #${message.reply_to}`);
   if (!old) strip.dataset.missing = message.id;
   strip.onclick = () => jump(message.reply_to).catch(complain);
@@ -72,14 +84,21 @@ function completeStrips() {
 
 function dayOf(at) {
   const day = new Date(at);
-  const isSame = (other) => day.toDateString() === new Date(other).toDateString();
+  const isSame = (other) =>
+    day.toDateString() === new Date(other).toDateString();
   if (isSame(Date.now())) return "Today";
   if (isSame(Date.now() - DAY)) return "Yesterday";
-  return day.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+  return day.toLocaleDateString([], {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
 }
 
 function continues(message, before) {
-  const isSame = ["from", "kind", "channel"].every((part) => message[part] === before[part]);
+  const isSame = ["from", "kind", "channel"].every(
+    (part) => message[part] === before[part],
+  );
   return isSame && message.at - before.at <= TOGETHER;
 }
 
@@ -91,7 +110,11 @@ function drawGroup(message, stack) {
     place.onclick = () => choose(message.channel).catch(complain);
     head.append(place);
   }
-  return make(isMine(message.from) ? "section.group.ours" : "section.group", head, stack);
+  return make(
+    isMine(message.from) ? "section.group.ours" : "section.group",
+    head,
+    stack,
+  );
 }
 
 function drawRun(entries, before) {
@@ -137,7 +160,8 @@ function prepend(older) {
   const stack = cardOf(messages[0].id).parentElement;
   const group = stack.parentElement;
   const count = stack.querySelectorAll("article").length;
-  while (content.firstElementChild !== group) content.firstElementChild.remove();
+  while (content.firstElementChild !== group)
+    content.firstElementChild.remove();
   group.remove();
   const redrawn = messages.slice(0, count);
   const isWhole = count === messages.length;
@@ -157,7 +181,8 @@ function append(newer) {
 }
 
 const leftBelow = () => list.scrollHeight - list.clientHeight - list.scrollTop;
-const sizeNow = () => [list.scrollHeight, list.clientHeight, list.clientWidth].join();
+const sizeNow = () =>
+  [list.scrollHeight, list.clientHeight, list.clientWidth].join();
 
 export const focusList = () => focusStill(list);
 export const isFarFromEnd = () => leftBelow() > FAR;
@@ -174,7 +199,10 @@ function drawEnd() {
   button.hidden = !isNeeded;
   button.classList.toggle("counts", waiting > 0);
   button.firstElementChild.textContent = waiting ? `${waiting} new` : "";
-  button.setAttribute("aria-label", waiting ? `${waiting} new, go to the end` : "Go to the end");
+  button.setAttribute(
+    "aria-label",
+    waiting ? `${waiting} new, go to the end` : "Go to the end",
+  );
   button.title = "Go to the end";
 }
 
@@ -194,8 +222,12 @@ export function goToEnd(behavior) {
   if (hasNewer) return load().catch(complain);
   const isSmooth = behavior === "smooth" && !isCalm.matches;
   follow();
-  if (isSmooth && leftBelow() > list.clientHeight) list.scrollTop = list.scrollHeight - 2 * list.clientHeight;
-  list.scrollTo({ top: list.scrollHeight, behavior: isSmooth ? "smooth" : "instant" });
+  if (isSmooth && leftBelow() > list.clientHeight)
+    list.scrollTop = list.scrollHeight - 2 * list.clientHeight;
+  list.scrollTo({
+    top: list.scrollHeight,
+    behavior: isSmooth ? "smooth" : "instant",
+  });
   rememberPlace();
   drawEnd();
 }
@@ -227,8 +259,14 @@ async function fetchPart(part) {
   const meanwhile = [];
   arrivals.add(meanwhile);
   try {
-    const found = await askMessages({ limit: PAGE_SIZE, ...part, ...(current !== null && { channel: current }) });
-    meanwhile.filter((entry) => entry.verdict).forEach((entry) => takeVerdict(entry, found));
+    const found = await askMessages({
+      limit: PAGE_SIZE,
+      ...part,
+      ...(current !== null && { channel: current }),
+    });
+    meanwhile
+      .filter((entry) => entry.verdict)
+      .forEach((entry) => takeVerdict(entry, found));
     return { found, meanwhile, isFull: found.length === PAGE_SIZE };
   } finally {
     arrivals.delete(meanwhile);
@@ -239,7 +277,12 @@ const isHere = (message) => current === null || message.channel === current;
 
 function withArrivals({ found, meanwhile }) {
   const newest = found.at(-1)?.id ?? 0;
-  return [...found, ...meanwhile.filter((message) => !message.verdict && message.id > newest && isHere(message))];
+  return [
+    ...found,
+    ...meanwhile.filter(
+      (message) => !message.verdict && message.id > newest && isHere(message),
+    ),
+  ];
 }
 
 export async function load() {
@@ -257,11 +300,17 @@ export async function load() {
 
 async function loadAround(id) {
   const own = ++turn;
-  const [before, after] = await Promise.all([fetchPart({ before: id + 1 }), fetchPart({ after: id })]);
+  const [before, after] = await Promise.all([
+    fetchPart({ before: id + 1 }),
+    fetchPart({ after: id }),
+  ]);
   if (own !== turn || before.found.at(-1)?.id !== id) return;
   hasOlder = before.isFull;
   hasNewer = after.isFull;
-  messages = [...before.found, ...(hasNewer ? after.found : withArrivals(after))];
+  messages = [
+    ...before.found,
+    ...(hasNewer ? after.found : withArrivals(after)),
+  ];
   drawAll();
 }
 
@@ -332,7 +381,9 @@ export async function forgetMessages(channel) {
   const left = messages.filter((message) => message.channel !== channel);
   if (!left.length) return load();
   const edge = list.getBoundingClientRect().top;
-  const kept = left.find((message) => cardOf(message.id)?.getBoundingClientRect().bottom > edge);
+  const kept = left.find(
+    (message) => cardOf(message.id)?.getBoundingClientRect().bottom > edge,
+  );
   const topOf = (message) => cardOf(message.id).getBoundingClientRect().top;
   const before = kept && topOf(kept);
   messages = left;

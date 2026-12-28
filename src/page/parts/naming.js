@@ -37,7 +37,8 @@ const typedName = () => $("newname").value.trim().replace(/^#+/, "");
 
 function mistakeIn(name) {
   if (!name) return "Enter a name";
-  if (name.length > limits.name) return `At most ${limits.name} characters, this has ${name.length}`;
+  if (name.length > limits.name)
+    return `At most ${limits.name} characters, this has ${name.length}`;
   const wrong = name.match(/[^A-Za-z0-9._-]/u)?.[0];
   if (!wrong) return "";
   return `${wrong.trim() ? `"${wrong}"` : "A space"} is not allowed. Use letters a to z, digits, - _ and .`;
@@ -64,7 +65,8 @@ $("newname").onkeydown = (event) => {
 document.addEventListener(
   "pointerdown",
   ({ target }) => {
-    const isOutside = !$("naming").contains(target) && !$("create").contains(target);
+    const isOutside =
+      !$("naming").contains(target) && !$("create").contains(target);
     if (isOutside && !$("naming").hidden) closeNaming();
   },
   true,

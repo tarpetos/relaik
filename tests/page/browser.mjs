@@ -4,7 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const PATIENCE = 5000;
-const CODES = { Tab: 9, Enter: 13, Escape: 27, PageUp: 33, End: 35, ArrowUp: 38, ArrowDown: 40 };
+const CODES = {
+  Tab: 9,
+  Enter: 13,
+  Escape: 27,
+  PageUp: 33,
+  End: 35,
+  ArrowUp: 38,
+  ArrowDown: 40,
+};
 const CONTROL = 2;
 
 export const pause = (time) => new Promise((done) => setTimeout(done, time));
@@ -28,14 +36,22 @@ function connect(address) {
       socket.send(JSON.stringify({ id: number, method, params, sessionId }));
     });
   return new Promise((done) => {
-    socket.onopen = () => done({ send, listeners, close: () => socket.close() });
+    socket.onopen = () =>
+      done({ send, listeners, close: () => socket.close() });
   });
 }
 
 export async function startBrowser() {
   const profile = mkdtempSync(join(tmpdir(), "relaik-browser-"));
-  const options = ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run"];
-  const browser = spawn(process.env.BROWSER_PROGRAM ?? "chromium", options, { stdio: ["ignore", "ignore", "pipe"] });
+  const options = [
+    "--headless=new",
+    "--remote-debugging-port=0",
+    `--user-data-dir=${profile}`,
+    "--no-first-run",
+  ];
+  const browser = spawn(process.env.BROWSER_PROGRAM ?? "chromium", options, {
+    stdio: ["ignore", "ignore", "pipe"],
+  });
   const address = await new Promise((done, fail) => {
     browser.once("error", fail);
     browser.stderr.on("data", (text) => {
@@ -45,22 +61,47 @@ export async function startBrowser() {
   });
   const { send, listeners, close } = await connect(address);
 
-  async function openPage({ address, token, width = 1280, height = 720, scheme = "light" }) {
+  async function openPage({
+    address,
+    token,
+    width = 1280,
+    height = 720,
+    scheme = "light",
+  }) {
     const { browserContextId } = await send("Target.createBrowserContext");
-    const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId });
-    const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+    const { targetId } = await send("Target.createTarget", {
+      url: "about:blank",
+      browserContextId,
+    });
+    const { sessionId } = await send("Target.attachToTarget", {
+      targetId,
+      flatten: true,
+    });
     const tell = (method, params) => send(method, params, sessionId);
     const problems = [];
     listeners.set(sessionId, (method, params) => {
-      if (method === "Runtime.exceptionThrown") problems.push(params.exceptionDetails.exception?.description);
-      if (method === "Log.entryAdded" && params.entry.level === "error") problems.push(params.entry.text);
+      if (method === "Runtime.exceptionThrown")
+        problems.push(params.exceptionDetails.exception?.description);
+      if (method === "Log.entryAdded" && params.entry.level === "error")
+        problems.push(params.entry.text);
     });
 
     async function run(work, ...values) {
       const expression = `(${work})(...${JSON.stringify(values)})`;
-      const options = { expression, awaitPromise: true, returnByValue: true, userGesture: true };
-      const { result, exceptionDetails } = await tell("Runtime.evaluate", options);
-      if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+      const options = {
+        expression,
+        awaitPromise: true,
+        returnByValue: true,
+        userGesture: true,
+      };
+      const { result, exceptionDetails } = await tell(
+        "Runtime.evaluate",
+        options,
+      );
+      if (exceptionDetails)
+        throw new Error(
+          exceptionDetails.exception?.description ?? exceptionDetails.text,
+        );
       return result.value;
     }
 
@@ -69,7 +110,8 @@ export async function startBrowser() {
       for (;;) {
         const seen = await run(work, ...values);
         if (seen) return seen;
-        if (Date.now() > end) throw new Error(`Never came true: ${work} ${JSON.stringify(values)}`);
+        if (Date.now() > end)
+          throw new Error(`Never came true: ${work} ${JSON.stringify(values)}`);
         await pause(25);
       }
     }
@@ -81,7 +123,8 @@ export async function startBrowser() {
           const box = node.getBoundingClientRect();
           return [box.x + box.width / 2, box.y + box.height / 2];
         };
-        const isOnTop = () => node.contains(document.elementFromPoint(...middle()));
+        const isOnTop = () =>
+          node.contains(document.elementFromPoint(...middle()));
         if (!node?.checkVisibility()) return null;
         if (isOnTop()) return middle();
         node.scrollIntoView({ block: "center" });
@@ -89,8 +132,14 @@ export async function startBrowser() {
       }, selector);
       const event = { x, y, button, clickCount: 1 };
       await tell("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
-      await tell("Input.dispatchMouseEvent", { ...event, type: "mousePressed" });
-      await tell("Input.dispatchMouseEvent", { ...event, type: "mouseReleased" });
+      await tell("Input.dispatchMouseEvent", {
+        ...event,
+        type: "mousePressed",
+      });
+      await tell("Input.dispatchMouseEvent", {
+        ...event,
+        type: "mouseReleased",
+      });
     }
 
     async function key(name, { withControl = false } = {}) {
@@ -117,15 +166,26 @@ export async function startBrowser() {
       });
     };
 
-    await Promise.all(["Page.enable", "Runtime.enable", "Log.enable", "Network.enable"].map((method) => tell(method)));
+    await Promise.all(
+      ["Page.enable", "Runtime.enable", "Log.enable", "Network.enable"].map(
+        (method) => tell(method),
+      ),
+    );
     await tell("Emulation.setFocusEmulationEnabled", { enabled: true });
-    await tell("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
+    await tell("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-color-scheme", value: scheme }],
+    });
     await send("Browser.grantPermissions", {
       origin: address,
       browserContextId,
       permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"],
     });
-    if (token) await tell("Network.setCookie", { name: "agent-relay", value: token, url: address });
+    if (token)
+      await tell("Network.setCookie", {
+        name: "agent-relay",
+        value: token,
+        url: address,
+      });
     await resize(width, height);
 
     return {

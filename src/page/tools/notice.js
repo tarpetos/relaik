@@ -16,12 +16,15 @@ export function hideNotice() {
 }
 
 export async function copyAndTell(text, what) {
-  tell((await copy(text)) ? `${what} copied` : "The browser did not allow copying");
+  tell(
+    (await copy(text)) ? `${what} copied` : "The browser did not allow copying",
+  );
   timer = setTimeout(hideNotice, SHORT);
 }
 
 export function complain(problem) {
-  $("failed").textContent = typeof problem === "string" ? problem : problem.message;
+  $("failed").textContent =
+    typeof problem === "string" ? problem : problem.message;
   $("failed").hidden = false;
 }
 

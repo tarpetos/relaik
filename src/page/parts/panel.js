@@ -1,5 +1,12 @@
 import { $, icon, label, make } from "../tools/dom.js";
-import { colored, face, isMine, personOf, present, stateOf } from "../tools/people.js";
+import {
+  colored,
+  face,
+  isMine,
+  personOf,
+  present,
+  stateOf,
+} from "../tools/people.js";
 import { onChoose } from "./channels.js";
 
 const NEAR = 2 * 60 * 1000;
@@ -12,7 +19,12 @@ function drawAgent(agent) {
   const isAway = !agent.is_waiting && Date.now() - agent.last_seen >= NEAR;
   const name = agent.name.split("/")[1] ?? agent.name;
   const state = stateOf(agent);
-  const node = make("li.agent", face(agent.name), make("span", name), make("small", state));
+  const node = make(
+    "li.agent",
+    face(agent.name),
+    make("span", name),
+    make("small", state),
+  );
   node.classList.toggle("waits", agent.is_waiting);
   node.classList.toggle("away", isAway);
   node.dataset.name = agent.name;
@@ -25,16 +37,23 @@ function drawTeam(person, agents) {
   owner.dataset.name = person;
   owner.title = person;
   const kind = isMine(person) ? "li.team.mine" : "li.team";
-  return colored(make(kind, owner, make("ul", ...agents.map(drawAgent))), person);
+  return colored(
+    make(kind, owner, make("ul", ...agents.map(drawAgent))),
+    person,
+  );
 }
 
 export function drawPanel() {
-  const agents = [...present].sort((a, b) => b.is_waiting - a.is_waiting || b.last_seen - a.last_seen);
+  const agents = [...present].sort(
+    (a, b) => b.is_waiting - a.is_waiting || b.last_seen - a.last_seen,
+  );
   const teams = Map.groupBy(agents, (agent) => personOf(agent.name));
   const people = [...teams.keys()].sort((a, b) => isMine(b) - isMine(a));
   const nobody = make("li.nobody", "No agents yet");
   $("present").replaceChildren(
-    ...(people.length ? people.map((person) => drawTeam(person, teams.get(person))) : [nobody]),
+    ...(people.length
+      ? people.map((person) => drawTeam(person, teams.get(person)))
+      : [nobody]),
   );
 }
 

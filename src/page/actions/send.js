@@ -1,4 +1,9 @@
-import { destination, draftText, focusDraft, removeSent } from "../parts/draft.js";
+import {
+  destination,
+  draftText,
+  focusDraft,
+  removeSent,
+} from "../parts/draft.js";
 import { goToEnd } from "../parts/list.js";
 import { drawFileName } from "../parts/message.js";
 import { $, icon, iconButton, make } from "../tools/dom.js";
@@ -14,15 +19,21 @@ const pendingOf = (kind) => pending.filter((entry) => entry.kind === kind);
 
 function kindOf(file) {
   const { most, largest, types } = limits.images;
-  const isImage = types.includes(file.type) && file.size <= largest && pendingOf("images").length < most;
+  const isImage =
+    types.includes(file.type) &&
+    file.size <= largest &&
+    pendingOf("images").length < most;
   return isImage ? "images" : "files";
 }
 
 function refusalOf(file, kind) {
   const { most, largest } = limits.files;
-  if (file.size > largest) return `${file.name} is larger than ${sizeText(largest)}`;
+  if (file.size > largest)
+    return `${file.name} is larger than ${sizeText(largest)}`;
   if (!file.size) return `${file.name} is empty or a folder`;
-  return kind === "files" && pendingOf("files").length >= most ? `A message has at most ${most} files` : "";
+  return kind === "files" && pendingOf("files").length >= most
+    ? `A message has at most ${most} files`
+    : "";
 }
 
 async function canBeShown(address) {
@@ -82,17 +93,26 @@ function showProgress({ kind, file, shown }, part) {
   if (kind === "images") return;
   const size = sizeText(file.size);
   shown.style.setProperty("--sent", `${part * 100}%`);
-  shown.querySelector("small").textContent = part < 1 ? `${Math.floor(part * 100)} % of ${size}` : size;
+  shown.querySelector("small").textContent =
+    part < 1 ? `${Math.floor(part * 100)} % of ${size}` : size;
 }
 
 async function sendDraft(text) {
   const place = destination();
   const entries = [...pending];
   for (const entry of entries) {
-    entry.sent ??= await upload(`/${entry.kind}`, entry.file, (part) => showProgress(entry, part));
+    entry.sent ??= await upload(`/${entry.kind}`, entry.file, (part) =>
+      showProgress(entry, part),
+    );
   }
-  const sentOf = (kind) => entries.filter((entry) => entry.kind === kind).map((entry) => entry.sent);
-  await ask("POST", "/api/messages", { ...place, text, images: sentOf("images"), files: sentOf("files") });
+  const sentOf = (kind) =>
+    entries.filter((entry) => entry.kind === kind).map((entry) => entry.sent);
+  await ask("POST", "/api/messages", {
+    ...place,
+    text,
+    images: sentOf("images"),
+    files: sentOf("files"),
+  });
   removeSent(text);
   drop(entries);
   goToEnd("instant");

@@ -8,14 +8,19 @@ export function onSignedOut(action) {
 }
 
 export async function ask(method, path, body) {
-  const json = body && { headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
+  const json = body && {
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  };
   const answer = await fetch(path, { method, ...json });
   if (answer.status === 401 && path !== "/api/login") {
     signOut();
     throw new Error(REFUSED);
   }
   if (!answer.ok) throw new Error(await answer.text());
-  return answer.headers.get("content-type")?.includes("json") ? answer.json() : null;
+  return answer.headers.get("content-type")?.includes("json")
+    ? answer.json()
+    : null;
 }
 
 export async function askState() {
@@ -31,7 +36,10 @@ export function askMessages(part) {
 export function upload(path, file, onProgress) {
   return new Promise((done, fail) => {
     const request = new XMLHttpRequest();
-    request.open("POST", `${path}?${new URLSearchParams({ name: file.name || "file" })}`);
+    request.open(
+      "POST",
+      `${path}?${new URLSearchParams({ name: file.name || "file" })}`,
+    );
     request.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(event.loaded / event.total);
     };

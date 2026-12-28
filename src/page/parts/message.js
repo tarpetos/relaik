@@ -8,12 +8,17 @@ import { imageAddress, view } from "./viewer.js";
 
 const VERDICTS = {
   like: { kind: "yes", given: "Liked", meaning: "Like: yes, go ahead" },
-  dislike: { kind: "no", given: "Disliked", meaning: "Dislike: no, do not do it" },
+  dislike: {
+    kind: "no",
+    given: "Disliked",
+    meaning: "Dislike: no, do not do it",
+  },
 };
 
 export const cardOf = (id) => $(`m${id}`);
 export const idOf = (card) => Number(card.id.slice(1));
-export const isOwn = (message) => message.kind === "person" && message.from === me;
+export const isOwn = (message) =>
+  message.kind === "person" && message.from === me;
 
 export async function judge(message, wanted) {
   const verdict = message.verdicts?.[me] === wanted ? "withdrawn" : wanted;
@@ -26,9 +31,12 @@ export async function judge(message, wanted) {
 
 function drawVerdict(message, verdict) {
   const { kind, given, meaning } = VERDICTS[verdict];
-  const people = Object.keys(message.verdicts ?? {}).filter((person) => message.verdicts[person] === verdict);
+  const people = Object.keys(message.verdicts ?? {}).filter(
+    (person) => message.verdicts[person] === verdict,
+  );
   const isOnlyMine = people.length === 1 && people[0] === me;
-  const count = people.length > 1 ? people.length : isOnlyMine ? "" : (people[0] ?? "");
+  const count =
+    people.length > 1 ? people.length : isOnlyMine ? "" : (people[0] ?? "");
   const names = people.length ? `${given} by ${people.join(", ")}` : "";
   const look = `verdict.${kind}${people.length ? ".given" : ""}`;
   if (message.from === me) {
@@ -37,7 +45,9 @@ function drawVerdict(message, verdict) {
     shown.title = names;
     return shown;
   }
-  const button = iconButton(`button.${look}`, verdict, names || meaning, () => judge(message, verdict));
+  const button = iconButton(`button.${look}`, verdict, names || meaning, () =>
+    judge(message, verdict),
+  );
   button.append(count);
   button.dataset.verdict = verdict;
   button.setAttribute("aria-pressed", people.includes(me));
@@ -46,7 +56,10 @@ function drawVerdict(message, verdict) {
 
 function drawFacts(message) {
   const time = new Date(message.at);
-  const clock = make("time", time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+  const clock = make(
+    "time",
+    time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+  );
   clock.dateTime = time.toISOString();
   clock.title = time.toLocaleString();
   return make(
@@ -61,7 +74,9 @@ function drawFacts(message) {
 export function redrawFacts(message) {
   const old = cardOf(message.id)?.querySelector(".facts");
   if (!old) return;
-  const focused = old.contains(document.activeElement) && document.activeElement.dataset.verdict;
+  const focused =
+    old.contains(document.activeElement) &&
+    document.activeElement.dataset.verdict;
   const facts = drawFacts(message);
   old.replaceWith(facts);
   if (focused) focusStill(facts.querySelector(`[data-verdict=${focused}]`));
@@ -72,7 +87,12 @@ function drawPictures(message) {
     const { name, width, height } = image;
     const button = make(
       "button.picture",
-      Object.assign(make("img"), { src: imageAddress(image), alt: name, width, height }),
+      Object.assign(make("img"), {
+        src: imageAddress(image),
+        alt: name,
+        width,
+        height,
+      }),
     );
     button.title = `Enlarge ${name}`;
     button.onclick = () => view(message, index);
@@ -86,7 +106,12 @@ export function drawFileName(name, size) {
 }
 
 function drawPaper({ id, name, size }) {
-  const link = make("a.paper", icon("paper"), drawFileName(name, size), icon("save"));
+  const link = make(
+    "a.paper",
+    icon("paper"),
+    drawFileName(name, size),
+    icon("save"),
+  );
   link.href = `/files/${id}`;
   link.download = name;
   link.title = `Download ${name}`;

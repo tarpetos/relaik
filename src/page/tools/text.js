@@ -26,7 +26,8 @@ function drawMatch(match, detail) {
   const [whole] = match;
   const { code, bold, address, name } = match.groups;
   if (code) return make("code", detail === "exact" ? whole : code);
-  if (bold && detail === "exact") return make("span", "**", ...phrase(bold, detail), "**");
+  if (bold && detail === "exact")
+    return make("span", "**", ...phrase(bold, detail), "**");
   if (bold) return make("strong", ...phrase(bold, detail));
   if (address && detail === "full") return linkTo(address);
   if (name && isKnown(name)) return make("span.at", whole);
@@ -59,7 +60,11 @@ function drawCode(text, language) {
     else show("undone", "close", "Not copied");
     timer = setTimeout(() => show("back", "copy", "Copy"), COPIED);
   });
-  return make("div.block", make("div", make("span", language), button), make("pre", make("code", text)));
+  return make(
+    "div.block",
+    make("div", make("span", language), button),
+    make("pre", make("code", text)),
+  );
 }
 
 const cellsOf = (row) =>
@@ -76,15 +81,30 @@ function drawTable(lines) {
   const hasHead = isRule(rows[1]);
   const drawCell = (text, column, isHead) => {
     const kind = isHead ? "th" : "td";
-    return make(/^-+:$/.test(rule[column]) ? `${kind}.right` : kind, ...phrase(text));
+    return make(
+      /^-+:$/.test(rule[column]) ? `${kind}.right` : kind,
+      ...phrase(text),
+    );
   };
   const drawRow = (cells, index) =>
-    make("tr", ...cells.map((text, column) => drawCell(text, column, hasHead && index === 0)));
-  return make("div.table", make("table", ...rows.filter((cells) => !isRule(cells)).map(drawRow)));
+    make(
+      "tr",
+      ...cells.map((text, column) =>
+        drawCell(text, column, hasHead && index === 0),
+      ),
+    );
+  return make(
+    "div.table",
+    make("table", ...rows.filter((cells) => !isRule(cells)).map(drawRow)),
+  );
 }
 
 function drawItem([, indent, sign, text]) {
-  const item = make("div.item", make("span", /\d/.test(sign) ? sign : "•"), make("span", ...phrase(text)));
+  const item = make(
+    "div.item",
+    make("span", /\d/.test(sign) ? sign : "•"),
+    make("span", ...phrase(text)),
+  );
   item.style.setProperty("--deep", Math.min(DEEPEST_ITEM, indent.length >> 1));
   return item;
 }
@@ -123,7 +143,8 @@ function drawUnquoted(text) {
   for (let at = 0; at < parts.length; at += 3) {
     const [prose, language, code] = parts.slice(at, at + 3);
     nodes.push(...drawProse(prose));
-    if (code !== undefined) nodes.push(drawCode(code.replace(/\n$/, ""), language.trim() || "code"));
+    if (code !== undefined)
+      nodes.push(drawCode(code.replace(/\n$/, ""), language.trim() || "code"));
   }
   return nodes;
 }
@@ -150,7 +171,9 @@ export function drawText(text, depth = 0) {
   }
   return runs.flatMap(({ isQuote, lines }) => {
     const part = lines.join("\n");
-    return isQuote ? make("blockquote", ...drawText(part, depth + 1)) : drawUnquoted(part);
+    return isQuote
+      ? make("blockquote", ...drawText(part, depth + 1))
+      : drawUnquoted(part);
   });
 }
 
@@ -164,18 +187,27 @@ export function drawTrace(text) {
 }
 
 function drawBriefLine(line) {
-  const text = line.replace(/^\s*(?:#{1,4}|[-*•])\s+/, "").replace(/^\s*\||\|\s*$/g, "");
+  const text = line
+    .replace(/^\s*(?:#{1,4}|[-*•])\s+/, "")
+    .replace(/^\s*\||\|\s*$/g, "");
   return text.replace(/\s*\|\s*/g, ", ").trim();
 }
 
 export function drawBrief({ text, files, images }) {
   if (!text) return [files?.[0].name ?? (images ? "Image" : "")];
   const start = text.slice(0, 2000);
-  const own = start.replace(/^\s*>.*$/gm, "").trim() || start.replace(/^\s*(?:> ?)+/gm, "");
-  const parts = own.slice(0, LONGEST_BRIEF).split(/```[^\n`]*\n([\s\S]*?)(?:```|$)/);
+  const own =
+    start.replace(/^\s*>.*$/gm, "").trim() ||
+    start.replace(/^\s*(?:> ?)+/gm, "");
+  const parts = own
+    .slice(0, LONGEST_BRIEF)
+    .split(/```[^\n`]*\n([\s\S]*?)(?:```|$)/);
   return parts.flatMap((part, index) => {
-    if (index % 2) return [" ", make("code", part.trim().replace(/\s+/g, " ")), " "];
-    const lines = part.split("\n").filter((line) => !/^\s*\|[\s|:-]+\|\s*$/.test(line));
+    if (index % 2)
+      return [" ", make("code", part.trim().replace(/\s+/g, " ")), " "];
+    const lines = part
+      .split("\n")
+      .filter((line) => !/^\s*\|[\s|:-]+\|\s*$/.test(line));
     return phrase(lines.map(drawBriefLine).join(" "), "brief");
   });
 }
@@ -192,5 +224,7 @@ export function plainOf(text) {
 
 export function sizeText(size) {
   if (size < 1024) return `${size} bytes`;
-  return size < 1048576 ? `${Math.round(size / 1024)} KB` : `${(size / 1048576).toFixed(1)} MB`;
+  return size < 1048576
+    ? `${Math.round(size / 1024)} KB`
+    : `${(size / 1048576).toFixed(1)} MB`;
 }

@@ -7,7 +7,12 @@ let subject = null;
 let anchor = null;
 
 function drawEntry({ picture, text, action, kind = "", count = 0 }) {
-  const button = make("button", icon(picture), make("span", text), ...badge(count));
+  const button = make(
+    "button",
+    icon(picture),
+    make("span", text),
+    ...badge(count),
+  );
   button.className = kind;
   button.setAttribute("role", "menuitem");
   button.onclick = () => {
@@ -54,7 +59,12 @@ function leaveMenu() {
 menu.onkeydown = (event) => {
   const all = [...menu.children];
   const at = all.indexOf(document.activeElement);
-  const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[event.key];
+  const next = {
+    ArrowDown: at + 1,
+    ArrowUp: at - 1,
+    Home: 0,
+    End: all.length - 1,
+  }[event.key];
   if (event.key === "Escape" || event.key === "Tab") leaveMenu();
   else if (next === undefined) return;
   else all[(next + all.length) % all.length].focus();

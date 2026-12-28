@@ -7,21 +7,30 @@ const COMMAND = ["run", "--quiet", "--locked", "--"];
 
 function listening(server) {
   return new Promise((done, fail) => {
-    server.stdout.once("data", (line) => done(String(line).match(/http:\/\/[^,]+/)[0]));
-    server.once("exit", (code) => fail(new Error(`The relay ended with ${code}`)));
+    server.stdout.once("data", (line) =>
+      done(String(line).match(/http:\/\/[^,]+/)[0]),
+    );
+    server.once("exit", (code) =>
+      fail(new Error(`The relay ended with ${code}`)),
+    );
   });
 }
 
 export async function startRelay(...names) {
   const folder = mkdtempSync(join(tmpdir(), "relaik-page-"));
-  const settings = (listen) => ({ env: { ...process.env, RELAIK_DATA: folder, RELAIK_LISTEN: listen } });
+  const settings = (listen) => ({
+    env: { ...process.env, RELAIK_DATA: folder, RELAIK_LISTEN: listen },
+  });
   const add = (name) =>
     execFileSync("cargo", [...COMMAND, "add", name], settings(""))
       .toString()
       .trim();
   const tokens = Object.fromEntries(names.map((name) => [name, add(name)]));
   const start = (listen) =>
-    spawn("cargo", [...COMMAND, "serve"], { ...settings(listen), stdio: ["ignore", "pipe", "inherit"] });
+    spawn("cargo", [...COMMAND, "serve"], {
+      ...settings(listen),
+      stdio: ["ignore", "pipe", "inherit"],
+    });
   let server = start("127.0.0.1:0");
   const address = await listening(server);
 
@@ -40,9 +49,17 @@ export async function startRelay(...names) {
 
   function call(agent, tool, parameters = {}) {
     const [person, name] = agent.split("/");
-    const headers = { authorization: `Bearer ${tokens[person]}`, "x-agent-name": name };
+    const headers = {
+      authorization: `Bearer ${tokens[person]}`,
+      "x-agent-name": name,
+    };
     const params = { name: tool, arguments: parameters };
-    return ask("/mcp", headers, { jsonrpc: "2.0", id: 1, method: "tools/call", params });
+    return ask("/mcp", headers, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params,
+    });
   }
 
   async function stop() {
@@ -55,9 +72,12 @@ export async function startRelay(...names) {
     address,
     tokens,
     call,
-    post: (person, channel, text, reply_to) => ask("/api/messages", asPerson(person), { channel, text, reply_to }),
-    judge: (person, message, verdict) => ask("/api/verdicts", asPerson(person), { message, verdict }),
-    remove: (person, channel) => ask(`/api/channels/${channel}`, asPerson(person), {}, "DELETE"),
+    post: (person, channel, text, reply_to) =>
+      ask("/api/messages", asPerson(person), { channel, text, reply_to }),
+    judge: (person, message, verdict) =>
+      ask("/api/verdicts", asPerson(person), { message, verdict }),
+    remove: (person, channel) =>
+      ask(`/api/channels/${channel}`, asPerson(person), {}, "DELETE"),
     async restart(meanwhile) {
       await stop();
       await meanwhile();
