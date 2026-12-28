@@ -368,14 +368,13 @@ header :is(#create, #more) { inline-size: 32px; block-size: 32px; }
 .scope {
   display: flex;
   flex: none;
-  padding: 3px;
   gap: 2px;
-  border-radius: 12px;
-  background: var(--panel);
 }
 
 .scope button {
-  padding: 5px 11px;
+  padding: 0 14px;
+  block-size: 44px;
+  border-radius: 14px;
   font-size: 14px;
   color: var(--soft);
   max-inline-size: 200px;
@@ -384,6 +383,7 @@ header :is(#create, #more) { inline-size: 32px; block-size: 32px; }
   white-space: nowrap;
 }
 
+.scope button:hover { color: var(--text); }
 .scope button[aria-pressed=true] { background: var(--card); color: var(--text); font-weight: 600; }
 .found { overflow-y: auto; overscroll-behavior: contain; padding: 0 24px 20px; }
 .found > * { max-inline-size: 1080px; margin: 0 auto; }
