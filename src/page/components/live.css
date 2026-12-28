@@ -1,15 +1,18 @@
-#link {
+#link, #reload {
   flex: none;
   display: flex;
   align-items: center;
   gap: 7px;
   font-size: 14px;
-  color: var(--bad);
   white-space: nowrap;
 }
 
+#link { color: var(--bad); }
 #link:empty { display: none; }
+#reload { block-size: 36px; padding: 0 10px; color: var(--accent); font-weight: 600; }
+#reload:hover { background: var(--line); }
 
 @media (width <= 720px) {
-  #link { font-size: 0; margin-inline-end: 6px; }
+  #link, #reload { gap: 0; font-size: 0; }
+  #link { margin-inline-end: 6px; }
 }

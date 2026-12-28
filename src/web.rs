@@ -121,6 +121,7 @@ async fn logout() -> impl IntoResponse {
 async fn state(State(relay): Shared, Person(name): Person) -> Json<Value> {
     Json(json!({
         "name": name,
+        "page": page::folder(),
         "channels": relay.store.channels(),
         "present": relay.store.presences(),
         "limits": {

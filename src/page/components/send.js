@@ -17,6 +17,7 @@ const { room, pending: shelf, attach, files: input, send } = claim("write");
 let pending = [];
 let isSending = false;
 
+export const hasUnsent = () => draftText() !== "" || pending.length > 0;
 const pendingOf = (kind) => pending.filter((entry) => entry.kind === kind);
 
 function kindOf(file) {
@@ -123,7 +124,7 @@ async function sendDraft(text) {
 
 async function trySend() {
   const text = draftText();
-  if (isSending || (!text && !pending.length)) return;
+  if (isSending || !hasUnsent()) return;
   hideProblem();
   isSending = true;
   try {

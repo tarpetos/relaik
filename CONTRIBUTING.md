@@ -106,21 +106,23 @@ from another component has to ask that component. Hand over data and functions, 
 A room links the styles it needs: `shared/base.css` and those of its component. Colors and sizes are variables in
 `index.css`, and they reach into every room.
 
-| In `components/`  | What it hides                                                      |
-| ----------------- | ------------------------------------------------------------------ |
-| `channels`        | Which channels there are, the line of them, and naming a new one   |
-| `context`         | What the right mouse button offers                                 |
-| `deletion`        | Deleting a channel                                                 |
-| `draft`           | The writing field                                                  |
-| `list`, `message` | Which messages are loaded and where the list stands, one message   |
-| `live`            | The connection for new messages, and what to do after it broke off |
-| `login`           | The form for the token                                             |
-| `menu`, `notice`  | Every menu, and short notices                                      |
-| `panel`           | The side panel                                                     |
-| `search`          | Searching                                                          |
-| `send`            | Sending with images and files                                      |
-| `theme`           | Light, dark, or like the system                                    |
-| `viewer`          | Large images                                                       |
+| In `components/` | What it hides                                                    |
+| ---------------- | ---------------------------------------------------------------- |
+| `channels`       | Which channels there are, the line of them, and naming a new one |
+| `context`        | What the right mouse button offers                               |
+| `deletion`       | Deleting a channel                                               |
+| `draft`          | The writing field                                                |
+| `list`           | Where the list stands, and the way back to its end               |
+| `messages`       | Which messages are loaded, and drawing them in groups            |
+| `message`        | One message                                                      |
+| `live`           | The connection to the relay, and what to do after it broke off   |
+| `login`          | The form for the token                                           |
+| `menu`, `notice` | Every menu, and short notices                                    |
+| `panel`          | The side panel                                                   |
+| `search`         | Searching                                                        |
+| `send`           | Sending with images and files                                    |
+| `theme`          | Light, dark, or like the system                                  |
+| `viewer`         | Large images                                                     |
 
 | In `shared/`   | What it hides                                     |
 | -------------- | ------------------------------------------------- |
@@ -152,6 +154,8 @@ A room links the styles it needs: `shared/base.css` and those of its component. 
   uploaded as a page of the relay.
 - **The address of a page file contains the hash of all of them.** So the browser keeps them for good and still gets the
   new ones after an update.
+- **The page compares that address with the one the relay names.** So an open page notices an update, and offers to
+  reload. It never reloads alone, because somebody may be writing.
 - **The page learns the limits from the server.** So each limit is written down once.
 - **The page asks the browser to copy, and then looks whether its own text was taken.** Without HTTPS there is only the
   old way of copying, and Safari reports a failure there even when it worked.

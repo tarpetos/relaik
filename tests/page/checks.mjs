@@ -1315,6 +1315,35 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await holds(page, "#misnamed", "more than dots");
   });
 
+  alone("offers new version and keeps unsent text", async (other, page) => {
+    assert.ok(!(await isShown(page, "#reload")));
+    await page.run(() => {
+      const { fetch } = window;
+      window.isOld = true;
+      window.confirm = () => window.isSure;
+      window.fetch = async (path, options) => {
+        const response = await fetch(path, options);
+        if (path !== "/api/state") return response;
+        return Response.json({
+          ...(await response.json()),
+          page: "/page/new/",
+        });
+      };
+    });
+    await other.restart(() => {});
+    await page.until(() => one("#reload").checkVisibility());
+    await page.click("#draft");
+    await page.type("not sent yet");
+    await page.click("#reload");
+    assert.equal(await page.run(() => one("#draft").value), "not sent yet");
+    await page.run(() => {
+      window.isSure = true;
+      one("#reload").click();
+    });
+    await page.until(() => !window.isOld && one("#messages article"));
+    assert.ok(!(await isShown(page, "#reload")));
+  });
+
   alone("catches up after relay was away", async (other, page) => {
     await other.restart(() => pause(3000));
     await other.post("bob", "general", "after the break");
