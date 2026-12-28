@@ -6,8 +6,9 @@ import {
   openNaming,
 } from "./channels.js";
 import { mention, quote, startAnswer } from "./draft.js";
-import { fillMessageMenu, goToEnd, isFarFromEnd } from "./list.js";
+import { goToEnd, isFarFromEnd } from "./list.js";
 import { judge } from "./message.js";
+import { fillMessageMenu } from "./messages.js";
 import { closePanel, fillAgentMenu } from "./panel.js";
 import { make } from "../shared/dom.js";
 import { complain, copyAndTell } from "./notice.js";

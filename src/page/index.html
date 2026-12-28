@@ -85,13 +85,19 @@
       </template></page-notice>
       <page-list><template shadowrootmode="closed">
         <link rel="stylesheet" href="/page/shared/base.css">
-        <link rel="stylesheet" href="/page/shared/people.css">
-        <link rel="stylesheet" href="/page/shared/text.css">
-        <link rel="stylesheet" href="/page/shared/file.css">
         <link rel="stylesheet" href="/page/components/list.css">
-        <link rel="stylesheet" href="/page/components/message.css">
         <div id="stage">
-          <div id="list" tabindex="0" role="region" aria-label="Messages"><div id="messages"></div></div>
+          <div id="list" tabindex="0" role="region" aria-label="Messages">
+            <page-messages><template shadowrootmode="closed">
+              <link rel="stylesheet" href="/page/shared/base.css">
+              <link rel="stylesheet" href="/page/shared/people.css">
+              <link rel="stylesheet" href="/page/shared/text.css">
+              <link rel="stylesheet" href="/page/shared/file.css">
+              <link rel="stylesheet" href="/page/components/messages.css">
+              <link rel="stylesheet" href="/page/components/message.css">
+              <div id="messages"></div>
+            </template></page-messages>
+          </div>
           <button id="end" hidden><span aria-live="polite"></span><svg class="icon"><use href="/page/icons.svg#down"/></svg></button>
         </div>
       </template></page-list>

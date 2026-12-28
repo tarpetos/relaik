@@ -1,5 +1,6 @@
 import { choose, current, onChoose } from "./channels.js";
-import { focusList, jump } from "./list.js";
+import { focusList } from "./list.js";
+import { jump } from "./messages.js";
 import { closePanel } from "./panel.js";
 import { make, refill } from "../shared/dom.js";
 import { complain } from "./notice.js";

@@ -1010,6 +1010,26 @@ describe("page of another relay", { concurrency: 4 }, () => {
     assert.ok(await isShown(page, "#end"));
   });
 
+  alone("holds still while older messages load", async (other, page) => {
+    await fill(other, "long", 130);
+    await page.open("/#long");
+    await holds(page, "#messages", "number130.");
+    await page.reload();
+    await holds(page, "#messages", "number130.");
+    const cards = await page.run(() => all("article").length);
+    const placeOf = () =>
+      page.run(() => {
+        const card = all("article").find((card) =>
+          card.textContent.includes("number80."),
+        );
+        return Math.round(card.getBoundingClientRect().top);
+      });
+    await page.run(() => (one("#list").scrollTop = 500));
+    const place = await placeOf();
+    await page.until((cards) => all("article").length > cards, cards);
+    assert.ok(Math.abs((await placeOf()) - place) <= 1);
+  });
+
   alone("loads only shown channel while scrolling", async (other, page) => {
     await fill(other, "long", 130);
     await fill(other, "reading", 100);

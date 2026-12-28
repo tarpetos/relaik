@@ -1,6 +1,12 @@
 import { current, isGone, onChoose, takeChannels } from "./channels.js";
 import { drawDraft } from "./draft.js";
-import { isLoaded, load, nameDays, receive, shownChannels } from "./list.js";
+import {
+  isLoaded,
+  load,
+  nameDays,
+  receive,
+  shownChannels,
+} from "./messages.js";
 import { drawPanel } from "./panel.js";
 import { icon, make } from "../shared/dom.js";
 import { complain, hideProblem } from "./notice.js";

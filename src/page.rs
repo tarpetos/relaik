@@ -39,6 +39,8 @@ const FILES: &[(&str, &str)] = files![
     "components/menu.js",
     "components/message.css",
     "components/message.js",
+    "components/messages.css",
+    "components/messages.js",
     "components/notice.css",
     "components/notice.js",
     "components/panel.css",

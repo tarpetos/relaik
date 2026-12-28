@@ -1,7 +1,8 @@
 import { choose, current, dropChannel, messageCount } from "./channels.js";
 import { stopAnswerIn } from "./draft.js";
-import { focusList, forgetMessages } from "./list.js";
+import { focusList } from "./list.js";
 import { closeMenu, closeMenuAbout } from "./menu.js";
+import { forgetMessages } from "./messages.js";
 import { tell } from "./notice.js";
 import { ask } from "../shared/relay.js";
 import { claim } from "../shared/room.js";
