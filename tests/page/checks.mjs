@@ -40,6 +40,7 @@ async function fillRelay() {
   await relay.post("bob", "backend", "The endpoint is gone.");
   await relay.post("bob", "design", "New icons are ready.");
   await relay.post("bob", "news", "The first news.");
+  await relay.post("bob", "uploads", "Large files go here.");
   for (let number = 1; number <= 150; number++)
     await relay.post(number % 4 ? "ann" : "bob", "reading", `number${number}.`);
   for (let number = 1; number <= LONG; number++) {
@@ -643,7 +644,7 @@ describe("page", { concurrency: 6 }, () => {
 
   check(
     "keeps words typed during upload",
-    { path: "/#design" },
+    { path: "/#uploads" },
     async (page) => {
       await page.slowDown(200000);
       await page.run(() => {
