@@ -1,6 +1,6 @@
 import { conversation } from "../shared/conversation.js";
 import { make } from "../shared/dom.js";
-import { openMenu, placeBeside } from "./menu.js";
+import { openMenu } from "./menu.js";
 import { face, nameTag, namesWith } from "../shared/people.js";
 import { claim } from "../shared/room.js";
 import { drawBrief, drawTrace } from "../shared/text.js";
@@ -217,7 +217,7 @@ where.onclick = () => {
   };
   openMenu(
     stopsFor(names.length ? names : [FIRST_CHANNEL], targetChannel(), take),
-    placeBeside(where),
+    { button: where },
   );
 };
 onChoose(stopAnswer);

@@ -4,8 +4,7 @@ import { claim, rememberFocus } from "../shared/room.js";
 const GAP = 8;
 const { room, options: menu } = claim("menu");
 let giveFocusBack = () => {};
-let subject = null;
-let opener = null;
+let place = {};
 let closedOpener = null;
 
 function drawEntry({ picture, text, action, kind = "", count = 0 }) {
@@ -24,28 +23,30 @@ function drawEntry({ picture, text, action, kind = "", count = 0 }) {
   return button;
 }
 
-export function openMenu(
-  entries,
-  { left, top, bottom = top, about = null, button },
-) {
-  if (button && button === closedOpener) return;
-  closeMenu();
-  opener = button;
-  giveFocusBack = rememberFocus();
-  subject = about;
-  menu.replaceChildren(...entries.filter(Boolean).map(drawEntry));
-  menu.showPopover();
+function edgesOf({ button, gap = GAP, left, top }) {
+  if (!button) return { left, top, bottom: top };
+  const box = button.getBoundingClientRect();
+  return { left: box.left, top: box.top - gap, bottom: box.bottom + gap };
+}
+
+function placeMenu() {
+  const { left, top, bottom } = edgesOf(place);
   placeInWindow(menu, left);
   const hasRoomBelow = bottom + menu.offsetHeight + GAP <= innerHeight;
   menu.style.top = `${Math.max(GAP, hasRoomBelow ? bottom : top - menu.offsetHeight)}px`;
+}
+
+export function openMenu(entries, wanted) {
+  if (wanted.button && wanted.button === closedOpener) return;
+  closeMenu();
+  place = wanted;
+  giveFocusBack = rememberFocus();
+  menu.replaceChildren(...entries.filter(Boolean).map(drawEntry));
+  menu.showPopover();
+  placeMenu();
   const first = menu.querySelector(".chosen") ?? menu.firstElementChild;
   focusStill(first);
   first.scrollIntoView({ block: "nearest" });
-}
-
-export function placeBeside(button, gap = GAP) {
-  const { left, top, bottom } = button.getBoundingClientRect();
-  return { button, left, top: top - gap, bottom: bottom + gap };
 }
 
 export function openMenuBy(event, entries) {
@@ -62,12 +63,14 @@ export function openMenuBy(event, entries) {
   );
 }
 
+const isOpen = () => menu.matches(":popover-open");
+
 export function closeMenu() {
-  if (menu.matches(":popover-open")) menu.hidePopover();
+  if (isOpen()) menu.hidePopover();
 }
 
 export function closeMenuAbout(name) {
-  if (subject === name) closeMenu();
+  if (place.about === name) closeMenu();
 }
 
 function leaveMenu() {
@@ -101,7 +104,7 @@ document.addEventListener(
   "pointerdown",
   (event) => {
     const isLeft = event.button === 0;
-    closedOpener = isLeft && menu.matches(":popover-open") ? opener : null;
+    closedOpener = isLeft && isOpen() ? place.button : null;
     closeFromOutside(event);
   },
   true,
@@ -111,4 +114,7 @@ addEventListener("click", () => {
 });
 document.addEventListener("wheel", closeFromOutside, { passive: true });
 addEventListener("blur", closeMenu);
-addEventListener("resize", closeMenu);
+addEventListener("resize", () => {
+  if (place.button?.checkVisibility() === false) closeMenu();
+  else if (isOpen()) placeMenu();
+});

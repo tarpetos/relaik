@@ -15,6 +15,7 @@ const CODES = {
   ArrowDown: 40,
 };
 const CONTROL = 2;
+const NARROWEST_COMPUTER = 500;
 
 const OPEN_ROOMS = `(${() => {
   const rooms = [document];
@@ -156,16 +157,35 @@ export async function startBrowser() {
         return null;
       }, selector);
 
-    async function isHit(selector, button, whilePressed) {
-      const [x, y] = await locate(selector);
+    const isPhone = width < NARROWEST_COMPUTER;
+
+    function pressWithMouse(x, y, button) {
       const send = (type) =>
         tell("Input.dispatchMouseEvent", { type, x, y, button, clickCount: 1 });
-      const pressed = [send("mouseMoved"), send("mousePressed")];
+      return {
+        pressed: Promise.all([send("mouseMoved"), send("mousePressed")]),
+        release: () => send("mouseReleased"),
+      };
+    }
+
+    function pressWithFinger(x, y) {
+      const send = (type, ...touchPoints) =>
+        tell("Input.dispatchTouchEvent", { type, touchPoints });
+      return {
+        pressed: send("touchStart", { x, y }),
+        release: () => send("touchEnd"),
+      };
+    }
+
+    const press = isPhone ? pressWithFinger : pressWithMouse;
+
+    async function isHit(selector, button, whilePressed) {
+      const { pressed, release } = press(...(await locate(selector)), button);
       if (whilePressed) {
-        await Promise.all(pressed);
+        await pressed;
         await whilePressed();
       }
-      await Promise.all([...pressed, send("mouseReleased")]);
+      await Promise.all([pressed, release()]);
       return run(() => window.isHit);
     }
 
@@ -195,7 +215,7 @@ export async function startBrowser() {
         width,
         height,
         deviceScaleFactor: 1,
-        mobile: width < 500,
+        mobile: isPhone,
       });
     };
 
@@ -206,7 +226,7 @@ export async function startBrowser() {
     );
     await tell("Page.addScriptToEvaluateOnNewDocument", { source: OPEN_ROOMS });
     await tell("Emulation.setFocusEmulationEnabled", { enabled: true });
-    await tell("Emulation.setTouchEmulationEnabled", { enabled: width < 500 });
+    await tell("Emulation.setTouchEmulationEnabled", { enabled: isPhone });
     await tell("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-color-scheme", value: scheme }],
     });

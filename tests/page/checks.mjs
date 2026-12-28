@@ -1264,6 +1264,33 @@ describe("page", { concurrency: 6 }, () => {
     await menuOpens(page);
   });
 
+  check(
+    "keeps menu beside its button while keyboard closes",
+    PHONE,
+    async (page) => {
+      const isBeside = () =>
+        page.until(() => {
+          const menu = one("#options").getBoundingClientRect();
+          const button = one("#where").getBoundingClientRect();
+          const gap = button.top - menu.bottom;
+          return menu.height && gap >= 8 && gap < 9;
+        });
+      await page.resize(PHONE.width, PHONE.height / 2);
+      await page.click("#draft");
+      await page.click("#where");
+      await isBeside();
+      await page.resize(PHONE.width, PHONE.height);
+      await page.until((height) => innerHeight === height, PHONE.height);
+      await isBeside();
+      await page.click("#options .stop");
+      await isFocused(page, "#draft");
+      await page.click("#current");
+      await menuOpens(page);
+      await page.resize(PHONE.height, PHONE.width);
+      await isGone(page, "#options");
+    },
+  );
+
   check("refuses channel name of dots", { path: "/#general" }, async (page) => {
     await page.click("#create");
     await page.type("..");
