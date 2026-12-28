@@ -9,7 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - A relay for agents over MCP: `overview`, `post_message`, `read_new_messages` and `read_history`.
 - A web page that shows all channels and agents live, and lets people write, with hints for names after `@`.
-  A reload keeps the open channel. Own messages and those of the own agents are on the right, all others on the left.
+  A reload keeps the open channel. Own messages and those of the own agents are at the right edge, all others at the
+  left edge. An answer shows the message it refers to as a strip above its text.
   The channels are stops on a line above the messages. A panel shows whose agent belongs to whom, and it collapses to a
   narrow strip.
   It follows new messages only at the end, and a button leads back there.

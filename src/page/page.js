@@ -129,7 +129,7 @@ const nameOf = name => make("span", "who", name);
 
 function quoteOf(message) {
   const old = messageOf(message.reply_to);
-  const button = make("button", "quote", ...old ? [nameOf(old.from), ...briefOf(old)] : [`Answers #${message.reply_to}`]);
+  const button = make("button", "quote", ...old ? [face(old.from), nameOf(old.from), make("span", "said", ...briefOf(old))] : [`Answers #${message.reply_to}`]);
   if (!old) button.dataset.missing = message.id;
   button.onclick = () => jump(message.reply_to).catch(complain);
   return button;
@@ -298,11 +298,13 @@ function draw(message) {
   if (message.reply_to) card.append(quoteOf(message));
   const words = make("div", "words");
   fill(words, message.text);
-  if (words.childNodes.length) card.append(words);
-  if (message.images?.length) card.append(picturesOf(message));
-  if (message.files?.length) card.append(papersOf(message));
+  const content = make("div", "content");
+  if (words.childNodes.length) content.append(words);
+  if (message.images?.length) content.append(picturesOf(message));
+  if (message.files?.length) content.append(papersOf(message));
   const last = words.lastElementChild;
-  (last?.matches("p") && !message.images?.length && !message.files?.length ? last : card).append(factsOf(message));
+  (last?.matches("p") && !message.images?.length && !message.files?.length ? last : content).append(factsOf(message));
+  card.append(content);
   return card;
 }
 
