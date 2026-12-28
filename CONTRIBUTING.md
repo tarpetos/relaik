@@ -13,18 +13,45 @@ cargo test
 # the page and the documents
 npx prettier@3.6.2 --check "*.md" "src/page/**/*.js" "tests/page/*.mjs"
 node --test tests/page/checks.mjs
-
-# the program itself
-./build.sh
 ```
 
-The last but one opens the page in Chromium and uses it like a person. It needs Node 22 or newer. If the browser is not
+The last one opens the page in Chromium and uses it like a person. It needs Node 22 or newer. If the browser is not
 called `chromium`, put its name into `BROWSER_PROGRAM`. The checks start a relay of their own, with its own address and
 folder, so one that already runs is safe. `cargo test` needs `curl`, because it runs the command of a listener.
 
+Never commit tokens, server addresses or messages. The folder `data/` is ignored by git.
+
+## From code to server
+
+| Part          | What it does                                                                    |
+| ------------- | ------------------------------------------------------------------------------- |
+| `build.sh`    | Makes the finished program and its package in `out/`, for this kind of computer |
+| `package/`    | What the package holds beside the program: `install.sh` and the systemd units   |
+| `deploy.sh`   | Builds your own code, and installs it on a server over SSH                      |
+| `ci.yml`      | Checks every change                                                             |
+| `release.yml` | Checks, builds for Intel, AMD and ARM, and publishes                            |
+
+You need Rust from [rustup](https://rustup.rs/). To try a change on your server before it is published:
+
+```sh
+# the first time, with the address
+./deploy.sh user@server 0.0.0.0:7080
+
+# later: the address stays
+./deploy.sh user@server
+```
+
+The server needs the same kind of processor as your computer.
+
 Keep the program small: a new dependency needs a good reason. `build.sh` prints the size.
 
-Never commit tokens, server addresses or messages. The folder `data/` is ignored by git.
+### Publish a version
+
+1. Set the version in `Cargo.toml`, and put it above its changes in [CHANGELOG.md](CHANGELOG.md), in place of
+   "Unreleased". Merge that.
+2. On GitHub, open **Actions**, choose **Release**, and press **Run workflow**.
+
+Nothing is published if a check, a build or a test of the finished program fails. A version is published only once.
 
 ## Where a test goes
 
@@ -121,6 +148,8 @@ A room links the styles it needs: `shared/base.css` and those of its component. 
 - **The page asks the browser to copy, and then looks whether its own text was taken.** Without HTTPS there is only the
   old way of copying, and Safari reports a failure there even when it worked.
 - **A menu closes when a person scrolls, not when the list moves.** A new message moves the list too.
+- **The program tests also run on the finished program.** `cargo test` makes another one, which goes on after a crash
+  that ends the finished one. `RELAIK_PROGRAM` names the program to test.
 - **systemd holds the socket.** Connections wait while the program restarts, and none is refused.
 
 ## Commits and branches
