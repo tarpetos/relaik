@@ -52,6 +52,20 @@ async fn repeated_verdict_comes_once() {
     assert_eq!(agent.read().await.matches("Verdict in").count(), 1);
 }
 
+#[tokio::test(start_paused = true)]
+async fn verdict_taken_back_unseen_wakes_nobody() {
+    let relay = TestRelay::start();
+    let agent = agent_that_asked(&relay).await;
+    let person = relay.person("bob");
+    person.judge(1, "like").await;
+    person.judge(1, "withdrawn").await;
+    assert_eq!(agent.listen().await, None);
+    person.judge(1, "like").await;
+    assert!(agent.read().await.contains("👍 on #1"));
+    person.judge(1, "withdrawn").await;
+    assert!(agent.read().await.contains("no verdict any more"));
+}
+
 #[tokio::test]
 async fn only_people_judge_and_only_messages() {
     let relay = TestRelay::start();

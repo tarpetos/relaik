@@ -199,7 +199,7 @@ impl Marks {
             channel.is_none_or(|name| message.channel == name)
                 && message.from != reader
                 && message.id > self.mark_in(Some(&message.channel))
-                && counts(messages, message)
+                && is_news(messages, message, self.mark_in(Some(&message.channel)))
         })
     }
 }
@@ -213,10 +213,13 @@ fn judge(messages: &mut [Option<Message>], entry: &Message) {
     };
 }
 
-fn counts(messages: &[Option<Message>], entry: &Message) -> bool {
-    let is_newer =
-        |later: &Message| later.verdict.is_some() && later.reply_to == entry.reply_to && later.from == entry.from;
-    entry.verdict.is_none() || !messages[entry.id as usize..].iter().flatten().any(is_newer)
+fn is_news(messages: &[Option<Message>], entry: &Message, mark: u64) -> bool {
+    let (Some(verdict), Some(about)) = (entry.verdict, entry.reply_to) else { return true };
+    let is_same_judge =
+        |other: &&Message| other.verdict.is_some() && other.reply_to == entry.reply_to && other.from == entry.from;
+    let is_replaced = messages[entry.id as usize..].iter().flatten().any(|later| is_same_judge(&later));
+    let seen = messages[about as usize..].iter().flatten().take_while(|other| other.id <= mark).filter(is_same_judge);
+    !is_replaced && seen.last().and_then(|other| other.verdict).unwrap_or(Verdict::Withdrawn) != verdict
 }
 
 fn open_messages(folder: &Path) -> io::Result<File> {
