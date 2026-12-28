@@ -4,7 +4,7 @@ import { claim, rememberFocus } from "../shared/room.js";
 const GAP = 8;
 const { room, options: menu } = claim("menu");
 let giveFocusBack = () => {};
-let place = {};
+let anchor = {};
 let closedOpener = null;
 
 function drawEntry({ picture, text, action, kind = "", count = 0 }) {
@@ -30,16 +30,17 @@ function edgesOf({ button, gap = GAP, left, top }) {
 }
 
 function placeMenu() {
-  const { left, top, bottom } = edgesOf(place);
+  const { left, top, bottom } = edgesOf(anchor);
   placeInWindow(menu, left);
-  const hasRoomBelow = bottom + menu.offsetHeight + GAP <= innerHeight;
-  menu.style.top = `${Math.max(GAP, hasRoomBelow ? bottom : top - menu.offsetHeight)}px`;
+  const lowest = innerHeight - menu.offsetHeight - GAP;
+  const wanted = bottom <= lowest ? bottom : top - menu.offsetHeight;
+  menu.style.top = `${Math.max(GAP, Math.min(wanted, lowest))}px`;
 }
 
-export function openMenu(entries, wanted) {
-  if (wanted.button && wanted.button === closedOpener) return;
+export function openMenu(entries, nextAnchor) {
+  if (nextAnchor.button && nextAnchor.button === closedOpener) return;
   closeMenu();
-  place = wanted;
+  anchor = nextAnchor;
   giveFocusBack = rememberFocus();
   menu.replaceChildren(...entries.filter(Boolean).map(drawEntry));
   menu.showPopover();
@@ -70,7 +71,7 @@ export function closeMenu() {
 }
 
 export function closeMenuAbout(name) {
-  if (place.about === name) closeMenu();
+  if (anchor.about === name) closeMenu();
 }
 
 function leaveMenu() {
@@ -104,7 +105,7 @@ document.addEventListener(
   "pointerdown",
   (event) => {
     const isLeft = event.button === 0;
-    closedOpener = isLeft && isOpen() ? place.button : null;
+    closedOpener = isLeft && isOpen() ? anchor.button : null;
     closeFromOutside(event);
   },
   true,
@@ -115,6 +116,8 @@ addEventListener("click", () => {
 document.addEventListener("wheel", closeFromOutside, { passive: true });
 addEventListener("blur", closeMenu);
 addEventListener("resize", () => {
-  if (place.button?.checkVisibility() === false) closeMenu();
+  const { button } = anchor;
+  if (button?.checkVisibility({ visibilityProperty: true }) === false)
+    closeMenu();
   else if (isOpen()) placeMenu();
 });

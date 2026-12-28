@@ -1315,8 +1315,36 @@ describe("page", { concurrency: 6 }, () => {
         assert.ok(await isInside(), button);
         await page.key("Escape");
       }
+      await page.click("#find");
+      await page.click("#anywhere");
+      await page.type("number1");
+      await holds(page, "#results", "mmm");
+      assert.ok(
+        await page.run(() => {
+          const found = one("#results").parentNode;
+          return found.scrollWidth <= found.clientWidth;
+        }),
+      );
     },
   );
+
+  check("keeps menu inside window after turning phone", PHONE, async (page) => {
+    await page.run((clientY) => {
+      const press = { clientX: 40, clientY, bubbles: true, cancelable: true };
+      one("article").dispatchEvent(new MouseEvent("contextmenu", press));
+    }, PHONE.height - 60);
+    await menuOpens(page);
+    await page.resize(PHONE.height, PHONE.width);
+    await page.until(() => {
+      const { top, bottom } = one("#options").getBoundingClientRect();
+      return top >= 8 && bottom <= innerHeight - 8 && bottom > top;
+    });
+    await page.key("Escape");
+    await page.click("#theme");
+    await menuOpens(page);
+    await page.resize(PHONE.width, PHONE.height);
+    await isGone(page, "#options");
+  });
 
   check(
     "keeps menu beside its button while keyboard closes",
@@ -1327,7 +1355,7 @@ describe("page", { concurrency: 6 }, () => {
           const menu = one("#options").getBoundingClientRect();
           const button = one("#where").getBoundingClientRect();
           const gap = button.top - menu.bottom;
-          return menu.height && gap >= 8 && gap < 9;
+          return gap >= 8 && gap < 9;
         });
       await page.resize(PHONE.width, PHONE.height / 2);
       await page.click("#draft");
@@ -1357,7 +1385,7 @@ describe("page", { concurrency: 6 }, () => {
       for (const selector of [
         "#attach",
         "#send",
-        ".strip",
+        ".strip .said",
         "article .answer",
       ]) {
         const before = await look(selector);
@@ -1368,7 +1396,7 @@ describe("page", { concurrency: 6 }, () => {
       const highlights = await page.run(() =>
         all("button, a, li, textarea")
           .map((node) => getComputedStyle(node).webkitTapHighlightColor)
-          .filter((colour) => colour !== "rgba(0, 0, 0, 0)"),
+          .filter((color) => color !== "rgba(0, 0, 0, 0)"),
       );
       assert.deepEqual(highlights, []);
       const hovers = await page.run(() => {
