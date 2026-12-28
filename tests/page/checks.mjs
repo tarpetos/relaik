@@ -1296,6 +1296,29 @@ describe("page", { concurrency: 6 }, () => {
   );
 
   check(
+    "fits long channel name on phone",
+    { ...PHONE, messages: { ["m".repeat(32)]: 1 } },
+    async (page) => {
+      const isInside = () =>
+        page.run(() => {
+          const list = one("#list");
+          const menu = one("#options").getBoundingClientRect();
+          return (
+            list.scrollWidth <= list.clientWidth &&
+            menu.left >= 8 &&
+            menu.right <= innerWidth - 8
+          );
+        });
+      for (const button of ["#where", "#current"]) {
+        await page.click(button);
+        await menuOpens(page);
+        assert.ok(await isInside(), button);
+        await page.key("Escape");
+      }
+    },
+  );
+
+  check(
     "keeps menu beside its button while keyboard closes",
     PHONE,
     async (page) => {

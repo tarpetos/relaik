@@ -1,6 +1,7 @@
 #options {
   inset: auto;
   margin: 0;
+  max-inline-size: calc(100dvw - 16px);
   max-block-size: min(560px, 70dvh);
   overflow-y: auto;
   padding: 6px;
@@ -21,6 +22,7 @@
   white-space: nowrap;
 }
 
+#options span:not(.new) { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 #options .icon { inline-size: 16px; block-size: 16px; color: var(--soft); }
 #options button:focus-visible { background: var(--tint); outline: none; }
 #options .bad, #options .bad .icon { color: var(--bad); }
