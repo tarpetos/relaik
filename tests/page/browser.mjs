@@ -193,6 +193,7 @@ export async function startBrowser() {
     );
     await tell("Page.addScriptToEvaluateOnNewDocument", { source: OPEN_ROOMS });
     await tell("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await tell("Emulation.setTouchEmulationEnabled", { enabled: width < 500 });
     await tell("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-color-scheme", value: scheme }],
     });

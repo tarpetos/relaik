@@ -819,6 +819,14 @@ describe("page", { concurrency: 6 }, () => {
     },
   );
 
+  check("breaks line on phone", { path: "/#news", ...PHONE }, async (page) => {
+    await write(page, "one");
+    await page.type("two");
+    assert.equal(await page.run(() => one("#draft").value), "one\ntwo");
+    await page.click("#send");
+    await holds(page, "#messages", "one\ntwo");
+  });
+
   check("goes to end on phone", { path: "/#long", ...PHONE }, async (page) => {
     await isAtEnd(page);
     await page.until(() => {

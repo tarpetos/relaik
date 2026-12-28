@@ -14,6 +14,7 @@ import {
 const FIRST_CHANNEL = "general";
 const NEEDS_LINE = /(^|\n)$/;
 const EMPTY_LINE = "\u200b";
+const isTouched = matchMedia("(pointer: coarse)");
 const REST_OF_NAME = /^[\w./-]*/;
 const { draft, trace, hints: list } = claim("draft");
 const { answering } = claim("answering");
@@ -201,7 +202,7 @@ draft.onkeydown = (event) => {
   if (event.isComposing || event.shiftKey) return;
   const steer = hints.length ? HINT_KEYS[event.key] : null;
   if (steer) steer();
-  else if (event.key === "Enter") send();
+  else if (event.key === "Enter" && !isTouched.matches) send();
   else {
     if (event.key === "Escape") stopAnswer();
     return;
