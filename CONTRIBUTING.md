@@ -76,6 +76,9 @@ Take the first kind that can show the mistake: the higher in the table, the fast
 Relay tests start a `TestRelay` and speak through it: `relay.agent("ann/api").post("general", "hello")`. It lets people in
 when a test first names them. A test shows one behavior, and its name says which: `verdicts_stay_after_restart`.
 
+Every page check starts a relay of its own with the same short conversation, so no check sees the messages of another. A
+check that needs a long channel asks for it: `{ path: "/#long", messages: { long: 300 } }`.
+
 ## Words and code
 
 [GLOSSARY.md](GLOSSARY.md) gives each concept one word. Use it in code, on the page and in the documents. Code has no

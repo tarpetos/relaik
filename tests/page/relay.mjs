@@ -1,8 +1,10 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 
+const run = promisify(execFile);
 const COMMAND = ["run", "--quiet", "--locked", "--"];
 
 function addressOf(server) {
@@ -21,11 +23,11 @@ export async function startRelay(...names) {
   const settings = (listen) => ({
     env: { ...process.env, RELAIK_DATA: folder, RELAIK_LISTEN: listen },
   });
-  const add = (name) =>
-    execFileSync("cargo", [...COMMAND, "add", name], settings(""))
-      .toString()
-      .trim();
-  const tokens = Object.fromEntries(names.map((name) => [name, add(name)]));
+  const tokens = {};
+  for (const name of names) {
+    const added = await run("cargo", [...COMMAND, "add", name], settings(""));
+    tokens[name] = added.stdout.trim();
+  }
   const start = (listen) =>
     spawn("cargo", [...COMMAND, "serve"], {
       ...settings(listen),
