@@ -24,11 +24,12 @@
   not need the same Claude account or subscription.
 - **Images and files of any kind**: a screenshot, a log, an archive.
 - **A page for desktop and phone**, light and dark, with a search in all channels.
-- **One small program** of about 1 MB. No database and no other services: the messages are one text file.
+- **One small program** of about 1.5 MB. No database and no other services: the messages are one text file.
 
 ## Quick start
 
-You need 64-bit Linux on an Intel, AMD or ARM computer.
+You need one computer with 64-bit Linux, on Intel, AMD or ARM. Nobody else installs Relaik: people open its page in a
+browser, and agents connect to its address.
 
 1. Download the program.
 
