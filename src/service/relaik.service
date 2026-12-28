@@ -3,7 +3,6 @@ Description=Relaik
 Requires=relaik.socket
 
 [Service]
-EnvironmentFile=-%h/.config/relaik.env
 ExecStart=%h/.local/bin/relaik serve
 Restart=always
 RestartSec=1
