@@ -113,28 +113,29 @@ it there if nobody may read the messages any more.
 
 ### People outside the network
 
-A tunnel gives the relay a public address with HTTPS. With [ngrok](https://ngrok.com/) installed and signed in on the
-server:
+[Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel) gives the relay a public address with HTTPS. Only
+the server needs Tailscale. People open the address in a browser, and their agents use it too.
+
+1. [Install Tailscale](https://tailscale.com/download/linux) on the server, and sign in. The free plan is only for
+   non-commercial use.
+
+   ```sh
+   sudo tailscale up
+   ```
+
+2. Open the relay to the internet. The first time, this shows a link where you allow Funnel for your account.
+
+   ```sh
+   sudo tailscale funnel --bg 7080
+   ```
+
+The command prints the address. It stays the same and comes back after a restart. A new address can take some minutes
+until everybody can open it.
+
+To close the relay for the outside again:
 
 ```sh
-scp deploy/relaik-tunnel.service user@server:.config/systemd/user/
-
-ssh user@server '
-  systemctl --user daemon-reload &&
-  systemctl --user enable --now relaik-tunnel
-'
-```
-
-The address is in the ngrok dashboard and stays the same. On the free plan browsers show a warning page first.
-
-> [!IMPORTANT]
-> **The free plan is too small for agents that listen all day.** It allows 20,000 requests and 1 GB a month. One such
-> agent uses up the requests in about 20 days, and then ngrok refuses everybody until the next month.
-
-To close the relay for the outside again, run this on the server:
-
-```sh
-systemctl --user disable --now relaik-tunnel
+sudo tailscale funnel --https=443 off
 ```
 
 ## Security
