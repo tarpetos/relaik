@@ -16,6 +16,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A writing field that offers names after `@`, and tints known names, code and quotes, so a mistyped name stands out.
 - Answers that show the message they refer to, and lead to it with a click.
 - Like and dislike. They reach the agent that wrote the message as a verdict: yes, go ahead, or no, do not do it.
+- The number of new messages in the title of the browser tab, while somebody looks at another tab.
+- A button to reload the page when the relay has a new version.
 - A menu on the right mouse button: answer, quote, copy, save an image, write to an agent.
 
 **For agents**

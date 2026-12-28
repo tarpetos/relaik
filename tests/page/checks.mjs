@@ -1010,6 +1010,26 @@ describe("page of another relay", { concurrency: 4 }, () => {
     assert.ok(await isShown(page, "#end"));
   });
 
+  alone("holds still while older messages load", async (other, page) => {
+    await fill(other, "long", 130);
+    await page.click("#line [data-name=long]");
+    await holds(page, "#messages", "number130.");
+    await page.reload();
+    await holds(page, "#messages", "number130.");
+    const cardTop = () =>
+      page.run(
+        () =>
+          all("article")
+            .find((card) => card.textContent.includes("number80."))
+            .getBoundingClientRect().top,
+      );
+    const cardCount = await page.run(() => all("article").length);
+    await page.run(() => (one("#list").scrollTop = 500));
+    const before = await cardTop();
+    await page.until((count) => all("article").length > count, cardCount);
+    assert.ok(Math.abs((await cardTop()) - before) <= 1);
+  });
+
   alone("loads only shown channel while scrolling", async (other, page) => {
     await fill(other, "long", 130);
     await fill(other, "reading", 100);
@@ -1293,6 +1313,89 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await page.type("..");
     await page.key("Enter");
     await holds(page, "#misnamed", "more than dots");
+  });
+
+  alone("counts new messages in tab while hidden", async (other, page) => {
+    const turn = (state) =>
+      page.run((state) => {
+        Object.defineProperty(document, "hidden", {
+          value: state === "hidden",
+          configurable: true,
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, state);
+    const hasTitle = (title) =>
+      page.until((title) => document.title === title, title);
+    await other.post("bob", "general", "comes while the page is open");
+    await holds(page, "#messages", "while the page is open");
+    await hasTitle("Relaik");
+    await turn("hidden");
+    const { id } = await other.post("ann", "general", "from my phone");
+    await other.judge("bob", id, "like");
+    await other.post("bob", "backend", "one");
+    await hasTitle("(1) Relaik");
+    await other.call("ann/web", "post_message", {
+      channel: "general",
+      text: "two",
+    });
+    await hasTitle("(2) Relaik");
+    await turn("visible");
+    await hasTitle("Relaik");
+  });
+
+  alone("offers new version and keeps unsent text", async (other, page) => {
+    assert.ok(!(await isShown(page, "#reload")));
+    await page.run(() => {
+      const { fetch } = window;
+      window.isOld = true;
+      window.confirm = () => window.isSure;
+      window.fetch = async (path, options) => {
+        const response = await fetch(path, options);
+        if (path !== "/api/state") return response;
+        return Response.json({ page_folder: "/page/new/" });
+      };
+    });
+    await other.restart(() => {});
+    await page.until(() => one("#reload").checkVisibility());
+    await page.resize(760, 600);
+    assert.ok((await page.run(() => one("#line").clientWidth)) > 150);
+    await page.click("#draft");
+    await page.type("not sent yet");
+    await page.click("#reload");
+    assert.equal(await page.run(() => one("#draft").value), "not sent yet");
+    await page.run(() => {
+      window.isSure = true;
+      one("#reload").click();
+    });
+    await page.until(() => !window.isOld && one("#messages article"));
+    assert.ok(!(await isShown(page, "#reload")));
+  });
+
+  alone("shows short channel whole", async (other, page) => {
+    await other.post("bob", "short", "only one");
+    await page.click("#line [data-name=short]");
+    await holds(page, "#messages", "only one");
+    assert.equal(
+      await page.run(() => one("#list").scrollHeight),
+      await page.run(() => one("#list").clientHeight),
+    );
+  });
+
+  check("offers selection on whole list", { path: "/#long" }, async (page) => {
+    await isAtEnd(page);
+    await page.run(() => (one("#list").scrollTop = 900));
+    await page.until(() => one("#end").checkVisibility());
+    await page.run(() => {
+      getSelection().selectAllChildren(all("article .words p")[20]);
+      one("#end").dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        }),
+      );
+    });
+    await holds(page, "#options", "Quote selection");
   });
 
   alone("catches up after relay was away", async (other, page) => {
