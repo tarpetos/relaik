@@ -100,7 +100,8 @@ function closeFromOutside({ target }) {
 document.addEventListener(
   "pointerdown",
   (event) => {
-    closedOpener = menu.matches(":popover-open") ? opener : null;
+    const isLeft = event.button === 0;
+    closedOpener = isLeft && menu.matches(":popover-open") ? opener : null;
     closeFromOutside(event);
   },
   true,

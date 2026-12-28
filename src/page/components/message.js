@@ -130,15 +130,15 @@ export function drawMessage(message) {
 }
 
 export function partAt(target) {
-  const paper = target.closest(".file");
-  const picture = target.closest(".image");
+  const file = target.closest(".file");
+  const image = target.closest(".image");
   const link = target.closest("a");
   const code = target.closest(".block")?.querySelector("pre");
-  if (paper) return { file: { address: paper.href, name: paper.download } };
+  if (file) return { file: { address: file.href, name: file.download } };
   if (link) return { link: link.href };
-  if (picture) {
-    const { src, alt } = picture.firstElementChild;
-    const enlarge = () => picture.click();
+  if (image) {
+    const { src, alt } = image.firstElementChild;
+    const enlarge = () => image.click();
     return { image: { address: src, name: alt, enlarge } };
   }
   return code ? { code: code.textContent } : {};

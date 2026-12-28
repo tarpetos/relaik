@@ -29,7 +29,7 @@ const TOGETHER = 10 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 const LIT = 1800;
 const { room, stage, list, messages: content, end } = claim("list");
-const isCalm = matchMedia("(prefers-reduced-motion: reduce)");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const arrivals = new Set();
 
 let messages = [];
@@ -210,7 +210,6 @@ function append(newer) {
   const { run, end } = drawRun(newer, last);
   last = end;
   content.append(run);
-  completeStrips();
 }
 
 const leftBelow = () => list.scrollHeight - list.clientHeight - list.scrollTop;
@@ -252,7 +251,7 @@ function stay() {
 
 export function goToEnd(behavior) {
   if (hasNewer) return load().catch(complain);
-  const isSmooth = behavior === "smooth" && !isCalm.matches;
+  const isSmooth = behavior === "smooth" && !reducedMotion.matches;
   follow();
   if (isSmooth && leftBelow() > list.clientHeight)
     list.scrollTop = list.scrollHeight - 2 * list.clientHeight;
@@ -277,7 +276,9 @@ function onScroll() {
 
 export async function jump(id) {
   if (!isLoaded()) return;
+  const openChannel = current;
   if (!cardOf(id)) await loadAround(id);
+  if (current !== openChannel) return;
   const card = cardOf(id);
   if (!card) return jumpToOther(id);
   follows = false;
@@ -289,7 +290,9 @@ export async function jump(id) {
 }
 
 async function jumpToOther(id) {
+  const openChannel = current;
   const [message] = await askMessages({ after: id - 1, limit: 1 });
+  if (current !== openChannel) return;
   if (message?.id !== id) return complain("This message is not there any more");
   if (isHere(message)) return;
   await choose(message.channel);

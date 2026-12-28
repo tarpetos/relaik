@@ -825,6 +825,8 @@ describe("page", { concurrency: 6 }, () => {
     assert.equal(await page.run(() => one("#draft").value), "one\ntwo");
     await page.click("#send");
     await holds(page, "#messages", "one\ntwo");
+    await page.until(() => !one("#draft").value);
+    assert.equal(await page.run(() => one("#draft").scrollTop), 0);
   });
 
   check("goes to end on phone", { path: "/#long", ...PHONE }, async (page) => {
@@ -933,6 +935,55 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await isGone(page, "#line [data-name=old]");
     await isOpen(page, "general");
     await holds(page, "#messages", "stays");
+  });
+
+  alone("counts first message of new channel", async (other, page) => {
+    await page.click("#line [data-name=general]");
+    await isOpen(page, "general");
+    await page.run(() => {
+      const { fetch } = window;
+      window.fetch = async (...request) => {
+        const response = await fetch(...request);
+        await new Promise((done) => setTimeout(done, 400));
+        return response;
+      };
+    });
+    await other.post("bob", "backend", "starts the refresh");
+    await pause(150);
+    await other.post("bob", "fresh", "first message");
+    await holds(page, "#line [data-name=fresh]", "1 new");
+  });
+
+  alone("shows table cells in strip", async (other, page) => {
+    const cells = await other.post("bob", "general", "| a \\| b | c |");
+    await other.post("ann", "general", "about the cells", cells.id);
+    await page.until(() =>
+      all(".strip").some((strip) => strip.textContent.includes("a | b, c")),
+    );
+  });
+
+  alone("stays where person went during jump", async (other, page) => {
+    const { id } = await other.post("bob", "general", "an old one");
+    for (let number = 1; number <= 130; number++)
+      await other.post("bob", "general", `filler ${number}`);
+    await other.post("bob", "general", "about an old one", id);
+    await page.click("#line [data-name=general]");
+    await holds(page, "article:last-child", "about an old one");
+    await page.reload();
+    await holds(page, "article:last-child", "about an old one");
+    await page.run(() => {
+      const { fetch } = window;
+      window.fetch = async (...request) => {
+        await new Promise((done) => setTimeout(done, 500));
+        return fetch(...request);
+      };
+    });
+    await page.click("article:last-child [data-missing]");
+    await pause(100);
+    await page.click("#line [data-name=backend]");
+    await pause(1500);
+    await isOpen(page, "backend");
+    await holds(page, "#messages", "hello");
   });
 
   alone("shows rings only with Tab", async (other, page) => {
@@ -1068,6 +1119,21 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await complete("@bob/we", 5, "@bob/web ");
   });
 
+  check("keeps words after taken name", { path: "/#general" }, async (page) => {
+    for (const words of ["please fix it", ". Thanks", "a new one"]) {
+      await page.click("#draft");
+      await page.type(words);
+      await page.run(() => one("#draft").setSelectionRange(0, 0));
+      await page.type(words.startsWith("a") ? "@" : "@bob");
+      await page.until(() => !one("#hints").hidden);
+      await page.key("Enter");
+      await page.until(() => one("#hints").hidden);
+      const text = await page.run(() => one("#draft").value);
+      assert.ok(text.startsWith("@") && text.endsWith(` ${words}`), text);
+      await page.run(() => (one("#draft").value = ""));
+    }
+  });
+
   check(
     "follows strip into another channel",
     { path: "/#design" },
@@ -1157,6 +1223,12 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await pause(200);
     assert.ok(!(await isShown(page, "#options")));
     await page.click("#more");
+    await menuOpens(page);
+    await page.run(() => {
+      const press = { button: 2, bubbles: true };
+      document.dispatchEvent(new PointerEvent("pointerdown", press));
+      one("#more").click();
+    });
     await menuOpens(page);
   });
 

@@ -14,8 +14,8 @@ import {
 const FIRST_CHANNEL = "general";
 const NEEDS_LINE = /(^|\n)$/;
 const EMPTY_LINE = "\u200b";
-const isTouched = matchMedia("(pointer: coarse)");
-const REST_OF_NAME = /^[\w./-]*/;
+const touchscreen = matchMedia("(pointer: coarse)");
+const NAME_REST = /^[\w./-]*/;
 const { draft, trace, hints: list } = claim("draft");
 const { answering } = claim("answering");
 const { where } = claim("where");
@@ -70,7 +70,7 @@ function setDraft(text) {
   draft.value = text;
   draft.setSelectionRange(text.length, text.length);
   traceDraft();
-  draft.scrollTop = draft.scrollHeight;
+  draft.scrollTop = text ? draft.scrollHeight : 0;
 }
 
 export function removeSent(text, reply_to) {
@@ -168,9 +168,12 @@ function drawHints() {
 
 function takeHint(hint) {
   const caret = draft.selectionStart;
-  const [rest] = draft.value.slice(caret).match(REST_OF_NAME);
-  const start = caret - typedPart().length;
-  draft.setRangeText(`${hint.name} `, start, caret + rest.length, "end");
+  const part = typedPart();
+  const [rest] = draft.value.slice(caret).match(NAME_REST);
+  const word = (part + rest).toLowerCase();
+  const isInName = part && hint.name.toLowerCase().includes(word);
+  const end = isInName ? caret + rest.length : caret;
+  draft.setRangeText(`${hint.name} `, caret - part.length, end, "end");
   traceDraft();
   hideHints();
 }
@@ -202,7 +205,7 @@ draft.onkeydown = (event) => {
   if (event.isComposing || event.shiftKey) return;
   const steer = hints.length ? HINT_KEYS[event.key] : null;
   if (steer) steer();
-  else if (event.key === "Enter" && !isTouched.matches) send();
+  else if (event.key === "Enter" && !touchscreen.matches) send();
   else {
     if (event.key === "Escape") stopAnswer();
     return;

@@ -68,9 +68,12 @@ export async function choose(name) {
 }
 
 export function takeChannels(state) {
+  const before = made;
   made = state.channels;
   made.forEach(({ name }) => unmade.delete(name));
-  [...unseen.keys()].filter(isGone).forEach((name) => unseen.delete(name));
+  before
+    .filter(({ name }) => isGone(name))
+    .forEach(({ name }) => unseen.delete(name));
   drawChannels();
 }
 

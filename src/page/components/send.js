@@ -101,7 +101,7 @@ function showProgress({ kind, file, shown }, part) {
 
 async function sendDraft(text) {
   const place = destination();
-  const shown = current;
+  const openChannel = current;
   const entries = [...pending];
   for (const entry of entries) {
     entry.sent ??= await upload(`/${entry.kind}`, entry.file, (part) =>
@@ -118,7 +118,7 @@ async function sendDraft(text) {
   });
   removeSent(text, place.reply_to);
   drop(entries);
-  if (shown === current) goToEnd("instant");
+  if (current === openChannel) goToEnd("instant");
 }
 
 async function trySend() {

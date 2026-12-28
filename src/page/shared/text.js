@@ -187,7 +187,10 @@ function drawBriefLine(line) {
   const text = line
     .replace(/^\s*(?:#{1,4}|[-*•])\s+/, "")
     .replace(/^\s*\||\|\s*$/g, "");
-  return text.replace(/\s*\|\s*/g, ", ").trim();
+  return text
+    .replace(/\s*(?<!\\)\|\s*/g, ", ")
+    .replaceAll("\\|", "|")
+    .trim();
 }
 
 export function drawBrief({ text, files, images }) {
