@@ -4,7 +4,7 @@ const GAP = 8;
 const menu = $("options");
 let opener = null;
 let subject = null;
-let staysOnScroll = false;
+let anchor = null;
 
 function drawEntry({ picture, text, action, kind = "", count = 0 }) {
   const button = make("button", icon(picture), make("span", text), ...badge(count));
@@ -17,11 +17,11 @@ function drawEntry({ picture, text, action, kind = "", count = 0 }) {
   return button;
 }
 
-export function openMenu(entries, { left, top, bottom = top, about = null, stays = false }) {
+export function openMenu(entries, { left, top, bottom = top, about = null }) {
   closeMenu();
   opener = document.activeElement;
   subject = about;
-  staysOnScroll = stays;
+  anchor = null;
   menu.replaceChildren(...entries.filter(Boolean).map(drawEntry));
   menu.showPopover();
   placeWithin(menu, left, innerWidth);
@@ -35,6 +35,7 @@ export function openMenu(entries, { left, top, bottom = top, about = null, stays
 export function openMenuAt(button, entries, { gap = GAP, ...options } = {}) {
   const { left, top, bottom } = button.getBoundingClientRect();
   openMenu(entries, { left, top: top - gap, bottom: bottom + gap, ...options });
+  anchor = button;
 }
 
 export function closeMenu() {
@@ -79,7 +80,7 @@ document.addEventListener(
 );
 document.addEventListener(
   "scroll",
-  closeUnless((target) => target === menu || staysOnScroll),
+  closeUnless((target) => target === menu || anchor !== null),
   {
     capture: true,
     passive: true,

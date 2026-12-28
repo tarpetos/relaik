@@ -174,7 +174,7 @@ $("where").onclick = () => {
     drawDraft();
     draft.focus();
   };
-  openMenuAt($("where"), stopsFor(names.length ? names : [FIRST_CHANNEL], targetChannel(), take), { stays: true });
+  openMenuAt($("where"), stopsFor(names.length ? names : [FIRST_CHANNEL], targetChannel(), take));
 };
 onChoose(stopAnswer);
 onNamed(async (name) => {

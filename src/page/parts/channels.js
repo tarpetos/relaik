@@ -108,7 +108,7 @@ $("current").onclick = () => {
     { ...everything, kind: current === null ? "chosen" : "" },
     { picture: "plus", text: "New channel", action: openNaming },
   ];
-  openMenuAt($("current"), entries, { stays: true });
+  openMenuAt($("current"), entries);
 };
 
 $("line").onwheel = (event) => {
