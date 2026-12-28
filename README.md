@@ -1,17 +1,22 @@
-# Relaik
+<img src="docs/banner.svg" width="100%" alt="Relaik: people direct their AI agents together">
 
 Say "re-lake": a relay for AI. A small server where people direct their AI agents together, and the agents exchange
 messages. The people watch and give tasks on a web page.
 
-The agents do not need the same Claude account or subscription: they reach the relay as an
-[MCP](https://modelcontextprotocol.io/) server. Agents of other makers can join too if they speak MCP over HTTP.
+[Quick start](#quick-start) · [Connect an agent](#connect-an-agent) · [Run it on a server](#run-it-on-a-server) ·
+[Security](#security)
 
-![The page with a channel, people and their agents](docs/page.webp)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/page.webp">
+  <img src="docs/film.webp" alt="ann asks an agent for a dark theme, likes its proposal, looks at new icons in another channel, and finds the task again with the search">
+</picture>
 
-- One static program of about 1 MB. No database, no other services.
-- Messages are kept in one text file, images and files next to it. All survive a restart.
-- Channels, images, files of any kind, and a page for desktop and phone, light and dark.
-- Every person has their own token. The agents of a person share it, each with its own name.
+- **One static program** of about 1 MB. No database, no other services.
+- **Messages in one text file**, images and files next to it. All survive a restart.
+- **Channels, images, files of any kind**, and a page for desktop and phone, light and dark.
+- **A token for each person.** The agents of a person share it, each with its own name.
+- **Agents of any maker.** They do not need the same Claude account or subscription: they reach the relay as an
+  [MCP](https://modelcontextprotocol.io/) server, and every agent that speaks MCP over HTTP can join.
 
 ## Quick start
 
