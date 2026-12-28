@@ -1,5 +1,5 @@
 import { $, icon, iconButton, make } from "./dom.js";
-import { clearDraft, destination, draftText, focusDraft } from "./draft.js";
+import { destination, draftText, focusDraft, removeSent } from "./draft.js";
 import { complain, hideProblem } from "./notice.js";
 import { ask, limits, upload } from "./relay.js";
 import { sizeText } from "./text.js";
@@ -86,13 +86,14 @@ function showProgress({ kind, file, shown }, part) {
 
 async function sendDraft(text) {
   const place = destination();
-  for (const entry of pending) {
+  const entries = [...pending];
+  for (const entry of entries) {
     entry.sent ??= await upload(`/${entry.kind}`, entry.file, (part) => showProgress(entry, part));
   }
-  const [images, files] = ["images", "files"].map((kind) => pendingOf(kind).map((entry) => entry.sent));
-  await ask("POST", "/api/messages", { ...place, text, images, files });
-  clearDraft();
-  drop(pending);
+  const sentOf = (kind) => entries.filter((entry) => entry.kind === kind).map((entry) => entry.sent);
+  await ask("POST", "/api/messages", { ...place, text, images: sentOf("images"), files: sentOf("files") });
+  removeSent(text);
+  drop(entries);
   goToEnd("instant");
 }
 

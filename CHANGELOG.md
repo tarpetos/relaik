@@ -55,6 +55,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - A blue border appeared around the messages after a key press.
 - A jump to an own message did not highlight it.
+- Words typed and files added while a message was still being sent were lost.
 - On a phone the opened side panel did not get the focus, so Escape did not close it.
 - The writing field kept its height when the window became narrower, and its text had to be scrolled.
 - After the page was opened about six times in one tab, it could not send anything any more.

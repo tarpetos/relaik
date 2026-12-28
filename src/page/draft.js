@@ -48,8 +48,9 @@ function setDraft(text) {
   draft.scrollTop = draft.scrollHeight;
 }
 
-export function clearDraft() {
-  setDraft("");
+export function removeSent(text) {
+  const typed = draft.value.trimStart();
+  setDraft(typed.startsWith(text) ? typed.slice(text.length).trimStart() : typed);
   stopAnswer();
 }
 

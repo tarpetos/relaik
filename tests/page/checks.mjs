@@ -483,6 +483,24 @@ describe("page", { concurrency: 6 }, () => {
     await isGone(page, "#viewer");
   });
 
+  check("keeps words typed during upload", { path: "/#design" }, async (page) => {
+    await page.slowDown(200000);
+    await page.run(() => {
+      const files = new DataTransfer(),
+        input = document.getElementById("files");
+      files.items.add(new File(["x".repeat(200000)], "large.txt"));
+      input.files = files.files;
+      input.dispatchEvent(new Event("change"));
+    });
+    await holds(page, "#pending", "large.txt");
+    await write(page, "here it is");
+    await holds(page, "#pending", "%");
+    await page.type(" and one more thought");
+    await holds(page, "#messages", "large.txt");
+    await isGone(page, "#pending");
+    assert.equal(await page.run(() => document.getElementById("draft").value), "and one more thought");
+  });
+
   check("says what cannot be sent", { path: "/#general" }, async (page) => {
     await page.run(() => {
       const files = new DataTransfer(),
