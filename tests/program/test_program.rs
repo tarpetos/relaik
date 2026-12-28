@@ -1,10 +1,9 @@
-use std::fs;
 use std::net::TcpListener;
 use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
+use std::{env, fs};
 
-const PROGRAM: &str = env!("CARGO_BIN_EXE_relaik");
 const START_AS_SYSTEMD_DOES: &str = r#"LISTEN_PID=$$ LISTEN_FDS=1 exec "$0" serve 3<&0 </dev/null"#;
 
 pub struct TestProgram {
@@ -12,6 +11,10 @@ pub struct TestProgram {
 }
 
 pub struct RunningRelay(Child);
+
+fn program() -> String {
+    env::var("RELAIK_PROGRAM").unwrap_or_else(|_| env!("CARGO_BIN_EXE_relaik").to_owned())
+}
 
 impl TestProgram {
     pub fn in_empty_folder(name: &str) -> Self {
@@ -21,7 +24,7 @@ impl TestProgram {
     }
 
     pub fn run(&self, words: &[&str]) -> Output {
-        Command::new(PROGRAM).args(words).env("RELAIK_DATA", &self.folder).output().unwrap()
+        Command::new(program()).args(words).env("RELAIK_DATA", &self.folder).output().unwrap()
     }
 
     pub fn printed(&self, words: &[&str]) -> String {
@@ -32,7 +35,8 @@ impl TestProgram {
 
     pub fn serve_on(&self, socket: &TcpListener) -> RunningRelay {
         let socket = OwnedFd::from(socket.try_clone().unwrap());
-        let command = ["-c", START_AS_SYSTEMD_DOES, PROGRAM];
+        let program = program();
+        let command = ["-c", START_AS_SYSTEMD_DOES, &program];
         let mut shell = Command::new("sh");
         shell.args(command).env("RELAIK_DATA", &self.folder).env("RELAIK_LISTEN", "no address");
         RunningRelay(shell.stdin(Stdio::from(socket)).stdout(Stdio::null()).spawn().unwrap())
