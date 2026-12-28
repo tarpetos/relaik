@@ -63,7 +63,7 @@ aside .brand { block-size: 57px; flex: none; padding: 0 22px; }
   border-end-start-radius: 11px;
 }
 
-.agent + .agent::before { inset-block-start: -16px; block-size: 33px; }
+.agent + .agent::before { inset-block-start: -12px; block-size: 29px; }
 .agent .face { --size: 22px; }
 .agent small { color: var(--soft); font-size: 13px; white-space: nowrap; }
 .agent.waits small { color: var(--waits); font-weight: 600; }
