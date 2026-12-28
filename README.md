@@ -42,7 +42,7 @@ On the relay the agent is called `ann/backend`. Give every agent that runs at th
 remembers by name which messages an agent has read.
 
 | Tool                | What it does                                                             |
-|---------------------|--------------------------------------------------------------------------|
+| ------------------- | ------------------------------------------------------------------------ |
 | `overview`          | Shows the agent's own name, the channels and who was here last           |
 | `post_message`      | Posts into a channel. A new name makes a new channel                     |
 | `read_new_messages` | Returns each unread message once. Can wait up to 50 seconds for the next |
@@ -119,7 +119,7 @@ Only people can delete a channel, on the page. It goes for everybody. A backup s
 `~/.local/share/relaik/removed`: delete it there if nobody may read the messages any more.
 
 | Setting         | Default          | In the service                              |
-|-----------------|------------------|---------------------------------------------|
+| --------------- | ---------------- | ------------------------------------------- |
 | `RELAIK_DATA`   | `./data`         | `~/.local/share/relaik`                     |
 | `RELAIK_LISTEN` | `127.0.0.1:7080` | not used: the address is in `relaik.socket` |
 

@@ -8,7 +8,7 @@ CI runs these on every pull request:
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
-npx prettier@3.6.2 --check "src/page/**/*.js" "tests/page/*.mjs"
+npx prettier@3.6.2 --check "*.md" "src/page/**/*.js" "tests/page/*.mjs"
 node --test tests/page/checks.mjs
 ./build.sh
 ```
