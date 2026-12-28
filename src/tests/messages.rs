@@ -63,3 +63,13 @@ async fn null_counts_as_left_out() {
     let message = json!({"channel": "a", "text": "x", "reply_to": null, "images": null, "files": null});
     assert_eq!(relay.agent("ann/one").tool("post_message", message).await, "Posted as #1 in a.");
 }
+
+#[tokio::test]
+async fn wrong_arguments_are_refused() {
+    let relay = TestRelay::start();
+    let agent = relay.agent("ann/one");
+    for (tool, name) in [("read_new_messages", "wait_seconds"), ("read_history", "before"), ("read_history", "limit")] {
+        let refused = agent.tool(tool, json!({name: "20"})).await;
+        assert!(refused.contains("Wrong arguments") && refused.contains("\"20\""), "{refused}");
+    }
+}

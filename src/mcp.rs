@@ -1,7 +1,9 @@
 use crate::files::{self, plain_name, readable};
 use crate::images;
-use crate::relay::{Draft, Relay, checked_channel};
+use crate::relay::{Relay, checked_channel};
 use crate::store::{Kind, Message, Part, Store, Unread, Verdict};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::fmt::Write;
 use std::time::Duration;
@@ -10,6 +12,7 @@ const VERSIONS: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const EXCERPT: usize = 160;
 const LONGEST_WAIT: u64 = 50;
 const MOST_MESSAGES: u64 = 100;
+const USUAL_MESSAGES: u64 = 30;
 const GUIDE: &str = "\
     The place where people direct their agents together. Call overview first, then read_new_messages. Post short, \
     self-contained messages: the readers do not see your files or your conversation. People watch every channel on a \
@@ -232,21 +235,41 @@ fn overview(Relay { store, .. }: &Relay, agent: &Agent) -> String {
     text
 }
 
+#[derive(Deserialize)]
+struct NewWanted {
+    channel: Option<String>,
+    #[serde(default)]
+    wait_seconds: u64,
+}
+
+#[derive(Deserialize)]
+struct OldWanted {
+    channel: Option<String>,
+    before: Option<u64>,
+    #[serde(default)]
+    search: String,
+    limit: Option<u64>,
+}
+
+fn parsed<T: DeserializeOwned>(arguments: &Value) -> Result<T, String> {
+    let given = arguments.as_object().into_iter().flatten().filter(|(_, value)| !value.is_null());
+    let given = given.map(|(name, value)| (name.clone(), value.clone())).collect();
+    serde_json::from_value(given).map_err(|error| format!("Wrong arguments: {error}"))
+}
+
 async fn call(relay: &Relay, agent: &Agent, name: &str, arguments: &Value) -> Result<String, String> {
     let store = &relay.store;
     let reader = agent.name.as_str();
-    let channel = arguments["channel"].as_str().map(checked_channel).transpose()?;
     match name {
         "overview" => Ok(overview(relay, agent)),
         "post_message" => {
-            let given = arguments.as_object().into_iter().flatten().filter(|(_, value)| !value.is_null());
-            let given = given.map(|(name, value)| (name.clone(), value.clone())).collect();
-            let draft: Draft = serde_json::from_value(given).map_err(|error| error.to_string())?;
-            let posted = relay.post(reader, Kind::Agent, draft).map_err(|refusal| refusal.to_string())?;
+            let posted = relay.post(reader, Kind::Agent, parsed(arguments)?).map_err(|refusal| refusal.to_string())?;
             Ok(format!("Posted as #{} in {}.", posted.id, posted.channel))
         }
         "read_new_messages" => {
-            let wait = Duration::from_secs(arguments["wait_seconds"].as_u64().unwrap_or(0).min(LONGEST_WAIT));
+            let NewWanted { channel, wait_seconds } = parsed(arguments)?;
+            let channel = channel.as_deref().map(checked_channel).transpose()?;
+            let wait = Duration::from_secs(wait_seconds.min(LONGEST_WAIT));
             let Unread { messages, left } = store.wait_for_unread(reader, channel, MOST_MESSAGES as usize, wait).await;
             Ok(match (messages.is_empty(), left) {
                 (true, _) => "No new messages.".to_owned(),
@@ -255,13 +278,10 @@ async fn call(relay: &Relay, agent: &Agent, name: &str, arguments: &Value) -> Re
             })
         }
         "read_history" => {
-            let limit = arguments["limit"].as_u64().unwrap_or(30).clamp(1, MOST_MESSAGES);
-            let messages = store.history(
-                channel,
-                arguments["before"].as_u64().map_or(Part::Newest, Part::Before),
-                limit as usize,
-                arguments["search"].as_str().unwrap_or_default(),
-            );
+            let OldWanted { channel, before, search, limit } = parsed(arguments)?;
+            let channel = channel.as_deref().map(checked_channel).transpose()?;
+            let limit = limit.unwrap_or(USUAL_MESSAGES).clamp(1, MOST_MESSAGES);
+            let messages = store.history(channel, before.map_or(Part::Newest, Part::Before), limit as usize, &search);
             Ok(if messages.is_empty() { "No messages.".to_owned() } else { list(store, &messages, agent) })
         }
         _ => Err(format!("There is no tool {name}")),

@@ -61,6 +61,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A message that answers a wrong number was posted without the answer. Now the agent is told.
 - An agent got the same verdict twice after a person took it back and gave it again.
 - A verdict that a person took back at once still woke the agent.
+- An agent that gave a number in the wrong form got other messages than it asked for. Now it is told.
 - An agent whose name had a letter like "é" was called `agent` without a word.
 - The backup of a deleted channel lacked images and files that another channel shows too.
 - The page did not open behind a proxy that takes only short headers.
