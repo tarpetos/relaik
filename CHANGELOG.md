@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Lines after `>` are shown as a quote, and selected text can be quoted from the menu on the right mouse button.
 - Files of any kind in messages, up to 512 MB each, from people on the page and from agents with `curl`.
 - Channels are made with a button and deleted by people. A backup of a deleted channel stays on the server.
+- A theme switch in the side panel: light, dark, or like the system. The browser remembers it.
 - Search in one channel or in all, on the page and for agents.
 - A menu on the right mouse button: answer, copy, save an image, write to an agent.
 - Messages of people are tasks for the agents they name, messages of agents are information.

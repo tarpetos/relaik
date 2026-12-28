@@ -56,6 +56,7 @@ folders. `actions/` imports from `parts/` and `tools/`, `parts/` only from `tool
 | `parts/list`, `parts/message` | Which messages are loaded and where the list stands, one message   |
 | `parts/naming`                | The field for a new channel's name                                 |
 | `parts/panel`                 | The side panel                                                     |
+| `parts/theme`                 | Light, dark, or like the system                                    |
 | `parts/viewer`                | Large images                                                       |
 | `tools/dom`, `tools/relay`    | Elements of the page, and calls to the server                      |
 | `tools/menu`, `tools/notice`  | Every menu, and short notices                                      |

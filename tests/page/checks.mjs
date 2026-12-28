@@ -530,6 +530,27 @@ describe("page", { concurrency: 6 }, () => {
     page.problems.splice(0);
   });
 
+  check("keeps chosen theme", { scheme: "light" }, async (page) => {
+    const back = () => page.run(() => getComputedStyle(document.body).backgroundColor);
+    const choose = async (text) => {
+      await page.click("#theme");
+      await holds(page, "#options:popover-open", text);
+      const names = await page.run(() =>
+        [...document.querySelectorAll("#options button")].map((node) => node.innerText),
+      );
+      await page.click(`#options button:nth-child(${names.indexOf(text) + 1})`);
+    };
+    const light = await back();
+    await choose("Dark");
+    const dark = await back();
+    assert.notEqual(dark, light);
+    await page.reload();
+    await page.until(() => document.getElementById("inside")?.hidden === false);
+    assert.equal(await back(), dark);
+    await choose("Like the system");
+    assert.equal(await back(), light);
+  });
+
   check("chooses channel from list on phone", { path: "/#general", ...PHONE }, async (page) => {
     assert.deepEqual(await Promise.all(["#current", "#line", "#create"].map((selector) => isShown(page, selector))), [
       true,

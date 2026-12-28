@@ -83,6 +83,7 @@ aside .brand { block-size: 57px; flex: none; padding: 0 22px; }
 .nobody { padding: 4px 10px; color: var(--soft); }
 .self { display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 22px; }
 .self strong { font-weight: 600; }
+.self .tool + .tool { margin-inline-start: -10px; }
 #fold { display: none; }
 #scrim { display: none; }
 #menu { display: none; }
@@ -158,6 +159,7 @@ aside .brand { block-size: 57px; flex: none; padding: 0 22px; }
   .folded .mine::before { inset: 0; border-radius: 24px; mask: none; }
   .folded .nobody { font-size: 0; }
   .folded .self { flex-direction: column; gap: 6px; padding: 0 0 14px; }
+  .folded .self .tool + .tool { margin: -4px 0 0; }
 }
 
 @media (width <= 720px) {

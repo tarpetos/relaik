@@ -4,6 +4,7 @@ import { openSearch } from "./actions/search.js";
 import "./actions/send.js";
 import { choose, isGone } from "./parts/channels.js";
 import { closePanel } from "./parts/panel.js";
+import "./parts/theme.js";
 import { $ } from "./tools/dom.js";
 import { complain } from "./tools/notice.js";
 import { face, me } from "./tools/people.js";
