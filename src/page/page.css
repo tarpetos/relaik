@@ -1175,6 +1175,7 @@ tr > :last-child { padding-inline-end: 0; }
   article.arrives { animation: arrive .18s ease-out; }
   @keyframes arrive { from { opacity: 0; transform: translateY(5px); } }
   .glides aside { transition: transform .18s ease-out, visibility .18s; }
+  .glides.roams aside { transition: transform .18s ease-out; }
   button, .result { transition: background-color .12s, color .12s, opacity .12s, transform .12s; }
   .block button:active, .tool:active, button.main:active { transform: scale(.94); }
 
