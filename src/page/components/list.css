@@ -39,10 +39,13 @@
   font-size: 14px;
 }
 
-#end:hover { background: var(--tint); }
 #end span:empty { display: none; }
 #end.counts { background: var(--fill); color: var(--on-fill); padding: 0 12px 0 16px; }
-#end.counts:hover { background: color-mix(in oklab, var(--fill), #000 12%); }
+
+@media (pointer: fine) {
+  #end:hover { background: var(--tint); }
+  #end.counts:hover { background: color-mix(in oklab, var(--fill), #000 12%); }
+}
 
 @media (width <= 720px) {
   #list { scrollbar-gutter: auto; }

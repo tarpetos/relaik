@@ -1,6 +1,6 @@
 import { conversation } from "../shared/conversation.js";
 import { iconAddress, make, placeInWindow } from "../shared/dom.js";
-import { openMenu, openMenuBy, placeBeside } from "./menu.js";
+import { openMenu, openMenuBy } from "./menu.js";
 import { complain, hideNotice, hideProblem } from "./notice.js";
 import { limits } from "../shared/relay.js";
 import { claim, rememberFocus } from "../shared/room.js";
@@ -197,7 +197,7 @@ picker.onclick = () => {
     { ...all, kind: channel === null ? "chosen" : "" },
     { picture: "plus", text: "New channel", action: openNaming },
   ];
-  openMenu(entries, placeBeside(picker));
+  openMenu(entries, { button: picker });
 };
 
 everything.append(allChannels);
@@ -206,7 +206,8 @@ line.onwheel = (event) => {
 };
 more.onclick = () =>
   openMenu(entriesFor(conversation.channel), {
-    ...placeBeside(more, 4),
+    button: more,
+    gap: 4,
     about: conversation.channel,
   });
 conversation.addEventListener("received", drawChannels);

@@ -30,6 +30,9 @@
   background: var(--well);
 }
 
-#deletion button:hover { background: var(--line); }
 #deletion #delete { background: #b3352f; color: #fff; }
-#deletion #delete:hover { background: #972a25; }
+
+@media (pointer: fine) {
+  #deletion button:hover { background: var(--line); }
+  #deletion #delete:hover { background: #972a25; }
+}

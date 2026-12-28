@@ -1,5 +1,5 @@
 import { icon, label } from "../shared/dom.js";
-import { placeBeside, openMenu } from "./menu.js";
+import { openMenu } from "./menu.js";
 import { claim } from "../shared/room.js";
 
 const KEPT = "theme";
@@ -32,7 +32,7 @@ button.onclick = () => {
     action: () => takeTheme(theme),
     kind: theme === chosen ? "chosen" : "",
   }));
-  openMenu(entries, placeBeside(button));
+  openMenu(entries, { button });
 };
 addEventListener("storage", drawTheme);
 drawTheme();

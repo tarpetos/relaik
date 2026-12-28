@@ -1264,6 +1264,156 @@ describe("page", { concurrency: 6 }, () => {
     await menuOpens(page);
   });
 
+  check(
+    "writes above channel button on phone",
+    { ...PHONE, messages: { ["m".repeat(32)]: 1 } },
+    async (page) => {
+      const boxes = () =>
+        page.run(() =>
+          ["#draft", "#attach", "#where", "#send", ".row"].map((selector) =>
+            one(selector).getBoundingClientRect().toJSON(),
+          ),
+        );
+      const isInRow = async () => {
+        const [draft, attach, where, send, row] = await boxes();
+        assert.ok(row.width - draft.width < 20, `${draft.width}`);
+        for (const button of [attach, where, send])
+          assert.ok(button.top >= draft.bottom && button.bottom <= row.bottom);
+        assert.ok(attach.right < where.left && where.right < send.left);
+        assert.ok(send.right <= row.right);
+      };
+      await isInRow();
+      await page.click("#where");
+      await page.click("#options .stop:nth-child(4)");
+      await holds(page, "#where", "mmm");
+      await isInRow();
+      await page.click("article .answer");
+      await isGone(page, "#where");
+      const [draft, attach, , send] = await boxes();
+      assert.ok(attach.right < draft.left && draft.right < send.left);
+      assert.ok(Math.abs(attach.bottom - send.bottom) < 1);
+    },
+  );
+
+  check(
+    "fits long channel name on phone",
+    { ...PHONE, messages: { ["m".repeat(32)]: 1 } },
+    async (page) => {
+      const isInside = () =>
+        page.run(() => {
+          const list = one("#list");
+          const menu = one("#options").getBoundingClientRect();
+          return (
+            list.scrollWidth <= list.clientWidth &&
+            menu.left >= 8 &&
+            menu.right <= innerWidth - 8
+          );
+        });
+      for (const button of ["#where", "#current"]) {
+        await page.click(button);
+        await menuOpens(page);
+        assert.ok(await isInside(), button);
+        await page.key("Escape");
+      }
+      await page.click("#find");
+      await page.click("#anywhere");
+      await page.type("number1");
+      await holds(page, "#results", "mmm");
+      assert.ok(
+        await page.run(() => {
+          const found = one("#results").parentNode;
+          return found.scrollWidth <= found.clientWidth;
+        }),
+      );
+    },
+  );
+
+  check("keeps menu inside window after turning phone", PHONE, async (page) => {
+    await page.run((clientY) => {
+      const press = { clientX: 40, clientY, bubbles: true, cancelable: true };
+      one("article").dispatchEvent(new MouseEvent("contextmenu", press));
+    }, PHONE.height - 60);
+    await menuOpens(page);
+    await page.resize(PHONE.height, PHONE.width);
+    await page.until(() => {
+      const { top, bottom } = one("#options").getBoundingClientRect();
+      return top >= 8 && bottom <= innerHeight - 8 && bottom > top;
+    });
+    await page.key("Escape");
+    await page.click("#theme");
+    await menuOpens(page);
+    await page.resize(PHONE.width, PHONE.height);
+    await isGone(page, "#options");
+  });
+
+  check(
+    "keeps menu beside its button while keyboard closes",
+    PHONE,
+    async (page) => {
+      const isBeside = () =>
+        page.until(() => {
+          const menu = one("#options").getBoundingClientRect();
+          const button = one("#where").getBoundingClientRect();
+          const gap = button.top - menu.bottom;
+          return gap >= 8 && gap < 9;
+        });
+      await page.resize(PHONE.width, PHONE.height / 2);
+      await page.click("#draft");
+      await page.click("#where");
+      await isBeside();
+      await page.resize(PHONE.width, PHONE.height);
+      await page.until((height) => innerHeight === height, PHONE.height);
+      await isBeside();
+      await page.click("#options .stop");
+      await isFocused(page, "#draft");
+      await page.click("#current");
+      await menuOpens(page);
+      await page.resize(PHONE.height, PHONE.width);
+      await isGone(page, "#options");
+    },
+  );
+
+  check(
+    "looks released after touch",
+    { path: "/#general", ...PHONE },
+    async (page) => {
+      const look = (selector) =>
+        page.run((selector) => {
+          const { backgroundColor, color } = getComputedStyle(one(selector));
+          return `${backgroundColor} ${color}`;
+        }, selector);
+      for (const selector of [
+        "#attach",
+        "#send",
+        ".strip .said",
+        "article .answer",
+      ]) {
+        const before = await look(selector);
+        await page.click(selector);
+        await pause(400);
+        assert.equal(await look(selector), before, selector);
+      }
+      const highlights = await page.run(() =>
+        all("button, a, li, textarea")
+          .map((node) => getComputedStyle(node).webkitTapHighlightColor)
+          .filter((color) => color !== "rgba(0, 0, 0, 0)"),
+      );
+      assert.deepEqual(highlights, []);
+      const hovers = await page.run(() => {
+        const rulesIn = ({ cssRules, media }) =>
+          media && !matchMedia(media.mediaText).matches
+            ? []
+            : [...cssRules].flatMap((rule) =>
+                rule.media ? rulesIn(rule) : [rule.cssText],
+              );
+        return all("link[rel=stylesheet]")
+          .flatMap(({ sheet }) => rulesIn(sheet))
+          .filter((rule) => rule.includes(":hover"));
+      });
+      assert.deepEqual(hovers, []);
+    },
+  );
+
   check("refuses channel name of dots", { path: "/#general" }, async (page) => {
     await page.click("#create");
     await page.type("..");

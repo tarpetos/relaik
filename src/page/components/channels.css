@@ -31,7 +31,6 @@
 }
 
 .channel { display: flex; align-items: center; gap: 7px; padding: 3px 2px; white-space: nowrap; }
-button.channel:hover { color: var(--accent); }
 button.channel .new:empty { display: none; }
 
 .stop .channel::before {
@@ -57,7 +56,7 @@ button.channel .new:empty { display: none; }
 .channel.unmade { font-style: italic; }
 #everything { margin: 0 4px 0 22px; }
 #everything .channel { color: var(--soft); font-size: 14px; }
-#everything .channel:is(:hover, [aria-current=true]) { color: var(--accent); }
+#everything .channel[aria-current=true] { color: var(--accent); }
 
 #current { display: none; }
 #create, #more { inline-size: 32px; block-size: 32px; }
@@ -79,6 +78,10 @@ button.channel .new:empty { display: none; }
   box-shadow: var(--shadow);
   font-size: 13px;
   line-height: 1.35;
+}
+
+@media (pointer: fine) {
+  :is(button.channel, #everything .channel):hover { color: var(--accent); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
