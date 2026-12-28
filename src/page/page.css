@@ -1279,7 +1279,7 @@ tr > :last-child { padding-inline-end: 0; }
   #write { padding: 0 8px 8px; }
   #draft { font-size: 16px; }
   #hints { inset-inline-start: 8px; inline-size: calc(100% - 16px); }
-  #end { inset-block-end: 12px; }
+  #end { inset-block-end: calc(var(--write-height) + 12px); }
   #search form { flex-wrap: wrap; padding: 10px; }
   #wanted { order: -2; }
   #unfind { order: -1; }
