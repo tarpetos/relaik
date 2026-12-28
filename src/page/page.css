@@ -28,8 +28,8 @@
   --sans: "Inter", "Adwaita Sans", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   --shadow: 0 8px 28px rgb(0 0 0 / .2);
-  --notch-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='31' height='31'%3E%3Cpath transform='translate(2 2)' d='M-9 -9H27.87V0A6 6 0 0 0 22.11 4.34A23 23 0 0 1 4.76 20.50A6 6 0 0 0 0 26.37H-9z'/%3E%3C/svg%3E");
-  --notch-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='31' height='31'%3E%3Cpath transform='matrix(-1 0 0 1 29 2)' d='M-9 -9H27.87V0A6 6 0 0 0 22.11 4.34A23 23 0 0 1 4.76 20.50A6 6 0 0 0 0 26.37H-9z'/%3E%3C/svg%3E");
+  --notch-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='31' height='31'%3E%3Cpath transform='translate(2 2)' d='M-9 -9H25.22V0A6 6 0 0 0 19.59 3.93A23 23 0 0 1 4.34 18.11A6 6 0 0 0 0 23.87H-9z'/%3E%3C/svg%3E");
+  --notch-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='31' height='31'%3E%3Cpath transform='matrix(-1 0 0 1 29 2)' d='M-9 -9H25.22V0A6 6 0 0 0 19.59 3.93A23 23 0 0 1 4.34 18.11A6 6 0 0 0 0 23.87H-9z'/%3E%3C/svg%3E");
   --notch-card: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='41' height='41'%3E%3Cpath transform='translate(2 2)' d='M-9 -9H37.69V0A6 6 0 0 0 32 7.92A19 19 0 0 1 7.92 32A6 6 0 0 0 0 37.69H-9z'/%3E%3C/svg%3E");
   --notch-edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='60'%3E%3Cpath d='M39 5.73H30A6 6 0 0 1 25.44 11.56A19 19 0 0 0 25.44 48.44A6 6 0 0 1 30 54.27H39z'/%3E%3C/svg%3E");
 }
@@ -457,8 +457,8 @@ header :is(#create, #more) { inline-size: 32px; block-size: 32px; }
 
 .empty { color: var(--soft); text-align: center; padding: 18vh 20px 0; }
 
-.group { display: grid; gap: 5px; margin-block-start: 26px; padding-inline-start: 18px; }
-.ours { padding-inline: 0 18px; }
+.group { display: grid; gap: 5px; margin-block-start: 26px; padding-inline-start: 20px; }
+.ours { padding-inline: 0 20px; }
 
 .head {
   display: flex;
@@ -499,12 +499,12 @@ header :is(#create, #more) { inline-size: 32px; block-size: 32px; }
   --size: 36px;
   position: absolute;
   z-index: 1;
-  inset-block-start: -20px;
-  inset-inline-start: -18px;
+  inset-block-start: -22px;
+  inset-inline-start: -20px;
   border-radius: 50%;
 }
 
-.ours .stack > .face { inset-inline: auto -18px; }
+.ours .stack > .face { inset-inline: auto -20px; }
 
 article {
   --ground: var(--card);
@@ -552,6 +552,8 @@ article.shown { background: color-mix(in oklab, var(--ground), var(--accent) 30%
   white-space: nowrap;
 }
 
+.face + article .quote { padding-inline-start: 30px; }
+.ours .face + article .quote { padding-inline: 18px 30px; }
 .quote .face { --size: 20px; border-radius: 50%; }
 .quote .who { flex: none; color: var(--text); }
 .quote .said { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
