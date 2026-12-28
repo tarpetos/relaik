@@ -272,7 +272,7 @@ async fn call(relay: &Relay, agent: &Agent, name: &str, arguments: &Value) -> Re
             let wait = Duration::from_secs(wait_seconds.min(LONGEST_WAIT));
             let Unread { messages, left } = store.wait_for_unread(reader, channel, MOST_MESSAGES as usize, wait).await;
             Ok(match (messages.is_empty(), left) {
-                (true, _) => "No new messages.".to_owned(),
+                (true, 0) => "No new messages.".to_owned(),
                 (_, 0) => list(store, &messages, agent),
                 _ => format!("{}\n\n{left} more are waiting, call again.", list(store, &messages, agent)),
             })

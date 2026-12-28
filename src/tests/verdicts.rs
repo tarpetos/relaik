@@ -66,6 +66,39 @@ async fn verdict_taken_back_unseen_wakes_nobody() {
     assert!(agent.read().await.contains("no verdict any more"));
 }
 
+#[tokio::test(start_paused = true)]
+async fn verdict_changed_between_two_reads_comes() {
+    let relay = TestRelay::start();
+    let agent = agent_that_asked(&relay).await;
+    agent.read().await;
+    let (other, person) = (relay.agent("ann/web"), relay.person("bob"));
+    person.judge(1, "like").await;
+    for _ in 0..100 {
+        other.post("a", "x").await;
+    }
+    person.judge(1, "dislike").await;
+    assert!(agent.read().await.contains("👍 on #1"));
+    person.judge(1, "like").await;
+    assert_eq!(agent.listen().await, None);
+    agent.read().await;
+    person.judge(1, "dislike").await;
+    assert!(agent.read().await.contains("👎 on #1"));
+}
+
+#[tokio::test]
+async fn read_full_of_replaced_verdicts_says_that_more_wait() {
+    let relay = TestRelay::start();
+    let agent = agent_that_asked(&relay).await;
+    agent.read().await;
+    let person = relay.person("bob");
+    for number in 0..100 {
+        person.judge(1, if number % 2 == 0 { "like" } else { "withdrawn" }).await;
+    }
+    relay.agent("ann/web").post("a", "last").await;
+    assert!(agent.read().await.contains("1 more are waiting"));
+    assert!(agent.read().await.contains("last"));
+}
+
 #[tokio::test]
 async fn only_people_judge_and_only_messages() {
     let relay = TestRelay::start();

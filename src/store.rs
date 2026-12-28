@@ -199,9 +199,20 @@ impl Marks {
             channel.is_none_or(|name| message.channel == name)
                 && message.from != reader
                 && message.id > self.mark_in(Some(&message.channel))
-                && is_news(messages, message, self.mark_in(Some(&message.channel)))
         })
     }
+
+    fn is_news(&self, messages: &[Option<Message>], entry: &Message, end: u64) -> bool {
+        let Some(verdict) = entry.verdict else { return true };
+        let known = last_verdict(messages, entry, self.mark_in(Some(&entry.channel))).and_then(|last| last.verdict);
+        let is_last = last_verdict(messages, entry, end).is_some_and(|last| last.id == entry.id);
+        is_last && known.unwrap_or(Verdict::Withdrawn) != verdict
+    }
+}
+
+fn last_verdict<'a>(messages: &'a [Option<Message>], entry: &Message, end: u64) -> Option<&'a Message> {
+    let is_same = |other: &&Message| other.reply_to == entry.reply_to && other.from == entry.from;
+    messages[..end as usize].iter().rev().flatten().filter(|other| other.verdict.is_some()).find(is_same)
 }
 
 fn judge(messages: &mut [Option<Message>], entry: &Message) {
@@ -211,15 +222,6 @@ fn judge(messages: &mut [Option<Message>], entry: &Message) {
         Verdict::Withdrawn => message.verdicts.remove(&entry.from),
         verdict => message.verdicts.insert(entry.from.clone(), verdict),
     };
-}
-
-fn is_news(messages: &[Option<Message>], entry: &Message, mark: u64) -> bool {
-    let (Some(verdict), Some(about)) = (entry.verdict, entry.reply_to) else { return true };
-    let is_same_judge =
-        |other: &&Message| other.verdict.is_some() && other.reply_to == entry.reply_to && other.from == entry.from;
-    let is_replaced = messages[entry.id as usize..].iter().flatten().any(|later| is_same_judge(&later));
-    let seen = messages[about as usize..].iter().flatten().take_while(|other| other.id <= mark).filter(is_same_judge);
-    !is_replaced && seen.last().and_then(|other| other.verdict).unwrap_or(Verdict::Withdrawn) != verdict
 }
 
 fn open_messages(folder: &Path) -> io::Result<File> {
@@ -481,6 +483,7 @@ impl Store {
         let left = unread.len().saturating_sub(limit);
         unread.truncate(limit);
         let mark = unread.last().filter(|_| left > 0).map_or(newest, |message| message.id);
+        unread.retain(|message| marks.is_news(messages, message, mark));
         if marks.0.insert(channel.unwrap_or(ALL).to_owned(), mark) != Some(mark) {
             let written = serde_json::to_vec(marks_by_reader).map_err(io::Error::from);
             if let Err(error) = written.and_then(|bytes| write_private(&self.marks_file, &bytes)) {
@@ -513,7 +516,7 @@ impl Store {
     }
 
     pub async fn wait_for_unread(&self, reader: &str, channel: Option<&str>, limit: usize, wait: Duration) -> Unread {
-        let is_enough = |unread: &Unread| !unread.messages.is_empty();
+        let is_enough = |unread: &Unread| !unread.messages.is_empty() || unread.left > 0;
         self.wait_until(is_enough, || self.take_unread(reader, channel, limit), reader, wait).await
     }
 
@@ -531,9 +534,11 @@ impl Store {
         wakes.retain(|&at| at + HOUR > now());
         let is_rested = wakes.len() < WAKES;
         let is_answer = |id| message_in(messages, id).is_some_and(|message| message.from == reader);
+        let newest = messages.len() as u64;
         let call = marks.unread(messages, reader, None).find(|message| {
             (message.kind == Kind::Person || is_rested)
                 && (names(&message.text, reader) || message.reply_to.is_some_and(is_answer))
+                && marks.is_news(messages, message, newest)
         })?;
         if call.kind == Kind::Agent {
             wakes.push(now());
