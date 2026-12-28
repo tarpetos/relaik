@@ -42,7 +42,7 @@ let olderLoad = null;
 let newerLoad = null;
 
 let follows = true;
-let waiting = 0;
+let newCount = 0;
 let firstNew = null;
 let lastTop = 0;
 let lastSize = "";
@@ -55,14 +55,7 @@ export function fillMessageMenu(entries) {
 const cardOf = (id) => cardIn(room, id);
 
 function messageOf(id, among = messages) {
-  let low = 0;
-  let high = among.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (among[middle].id < id) low = middle + 1;
-    else high = middle;
-  }
-  return among[low]?.id === id ? among[low] : undefined;
+  return among.find((message) => message.id === id);
 }
 
 function messageAt(node) {
@@ -93,12 +86,12 @@ function drawStrip(message) {
   const old = messageOf(message.reply_to);
   const strip = old
     ? make(
-        "button.quote",
+        "button.strip",
         face(old.from),
         nameTag(old.from),
         make("span.said", ...drawBrief(old)),
       )
-    : make("button.quote", `Answers #${message.reply_to}`);
+    : make("button.strip", `Answers #${message.reply_to}`);
   if (!old) strip.dataset.missing = message.id;
   strip.onclick = () => jump(message.reply_to).catch(complain);
   return strip;
@@ -109,6 +102,17 @@ function completeStrips() {
     const message = messageOf(Number(strip.dataset.missing));
     if (messageOf(message.reply_to)) strip.replaceWith(drawStrip(message));
   }
+}
+
+function drawDay(at) {
+  const day = make("div.day", dayOf(at));
+  day.dataset.at = at;
+  return day;
+}
+
+export function nameDays() {
+  for (const day of content.querySelectorAll(".day"))
+    day.textContent = dayOf(Number(day.dataset.at));
 }
 
 function dayOf(at) {
@@ -149,13 +153,13 @@ function drawGroup(message, stack) {
 function drawRun(entries, before) {
   const run = document.createDocumentFragment();
   for (const message of entries) {
-    const day = dayOf(message.at);
+    const day = new Date(message.at).toDateString();
     const card = drawMessage(message);
     const isNewDay = day !== before?.day;
     const isFirstNew = message.id === firstNew;
     let stack = before?.stack;
     if (message.reply_to) card.prepend(drawStrip(message));
-    if (isNewDay) run.append(make("div.day", day));
+    if (isNewDay) run.append(drawDay(message.at));
     if (isFirstNew) run.append(make("div.fresh-line", "New"));
     if (isNewDay || isFirstNew || !continues(message, before.message)) {
       stack = make("div.stack", face(message.from));
@@ -222,21 +226,21 @@ function rememberPlace() {
 }
 
 function drawEnd() {
-  const isNeeded = !follows && (hasNewer || waiting > 0 || isFarFromEnd());
+  const isNeeded = !follows && (hasNewer || newCount > 0 || isFarFromEnd());
   if (!isNeeded && room.activeElement === end) focusStill(list);
   end.hidden = !isNeeded;
-  end.classList.toggle("counts", waiting > 0);
-  end.firstElementChild.textContent = waiting ? `${waiting} new` : "";
+  end.classList.toggle("counts", newCount > 0);
+  end.firstElementChild.textContent = newCount ? `${newCount} new` : "";
   end.setAttribute(
     "aria-label",
-    waiting ? `${waiting} new, go to the end` : "Go to the end",
+    newCount ? `${newCount} new, go to the end` : "Go to the end",
   );
   end.title = "Go to the end";
 }
 
 function follow() {
   follows = true;
-  waiting = 0;
+  newCount = 0;
 }
 
 function stay() {
@@ -272,15 +276,24 @@ function onScroll() {
 }
 
 export async function jump(id) {
+  if (!isLoaded()) return;
   if (!cardOf(id)) await loadAround(id);
   const card = cardOf(id);
-  if (!card) return;
+  if (!card) return jumpToOther(id);
   follows = false;
   stay();
   card.scrollIntoView({ block: "center" });
   onScroll();
   card.classList.add("shown");
   setTimeout(() => card.classList.remove("shown"), LIT);
+}
+
+async function jumpToOther(id) {
+  const [message] = await askMessages({ after: id - 1, limit: 1 });
+  if (message?.id !== id) return complain("This message is not there any more");
+  if (isHere(message)) return;
+  await choose(message.channel);
+  await jump(id);
 }
 
 async function fetchPart(part) {
@@ -314,10 +327,10 @@ function withArrivals({ found, meanwhile }) {
 }
 
 export async function load() {
-  const own = ++turn;
+  const ownTurn = ++turn;
   const wanted = current;
   const part = await fetchPart({});
-  if (own !== turn) return;
+  if (ownTurn !== turn) return;
   messages = withArrivals(part);
   hasOlder = part.isFull;
   hasNewer = false;
@@ -327,12 +340,12 @@ export async function load() {
 }
 
 async function loadAround(id) {
-  const own = ++turn;
+  const ownTurn = ++turn;
   const [before, after] = await Promise.all([
     fetchPart({ before: id + 1 }),
     fetchPart({ after: id }),
   ]);
-  if (own !== turn || before.found.at(-1)?.id !== id) return;
+  if (ownTurn !== turn || before.found.at(-1)?.id !== id) return;
   hasOlder = before.isFull;
   hasNewer = after.isFull;
   messages = [
@@ -350,9 +363,10 @@ function loadOlder() {
 }
 
 async function takeOlder() {
-  const own = turn;
+  if (!isLoaded()) return;
+  const ownTurn = turn;
   const { found, isFull } = await fetchPart({ before: messages[0].id });
-  if (own !== turn) return;
+  if (ownTurn !== turn) return;
   hasOlder = isFull;
   const fromEnd = list.scrollHeight - list.scrollTop;
   prepend(found);
@@ -368,9 +382,10 @@ function loadNewer() {
 }
 
 async function takeNewer() {
-  const own = turn;
+  if (!isLoaded()) return;
+  const ownTurn = turn;
   const part = await fetchPart({ after: messages.at(-1).id });
-  if (own !== turn) return;
+  if (ownTurn !== turn) return;
   hasNewer = part.isFull;
   append(hasNewer ? part.found : withArrivals(part));
   stay();
@@ -386,7 +401,7 @@ function takeVerdict({ from, reply_to: id, verdict }, among = messages) {
 }
 
 function takeMessage(message) {
-  if ((hasNewer || !follows) && !isOwn(message) && waiting++ === 0) {
+  if ((hasNewer || !follows) && !isOwn(message) && newCount++ === 0) {
     content.querySelector(".fresh-line")?.remove();
     firstNew = message.id;
   }
@@ -419,14 +434,14 @@ export async function forgetMessages(channel) {
   if (firstNew !== null && !hasNewer) {
     const unread = messages.filter((message) => message.id >= firstNew);
     firstNew = unread[0]?.id ?? null;
-    waiting = Math.min(waiting, unread.length);
+    newCount = Math.min(newCount, unread.length);
   }
   drawAll();
   if (!follows && kept) list.scrollTop += topOf(kept) - before;
   stay();
 }
 
-list.addEventListener("scroll", onScroll, { passive: true });
+list.onscroll = onScroll;
 end.onclick = () => goToEnd("smooth");
 onChoose((firstUnseen) => {
   firstNew = firstUnseen;

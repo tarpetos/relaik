@@ -111,6 +111,24 @@ const write = async (page, text) => {
   await page.key("Enter");
 };
 
+const addFiles = (page, ...files) =>
+  page.run(async (files) => {
+    const picture = document.createElement("canvas");
+    picture.getContext("2d").fillRect(0, 0, 9, 9);
+    const image = await new Promise((done) => picture.toBlob(done));
+    const chosen = new DataTransfer();
+    for (const [name, text] of files)
+      chosen.items.add(
+        text === undefined
+          ? new File([image], name, { type: "image/png" })
+          : new File([text], name),
+      );
+    one("#files").files = chosen.files;
+    one("#files").dispatchEvent(new Event("change"));
+  }, files);
+const menuOpens = (page) =>
+  page.until(() => one("#options").matches(":popover-open"));
+
 async function openMessage(page, number) {
   await page.key("k", { withControl: true });
   await page.type(`number${number}.`);
@@ -209,17 +227,17 @@ describe("page", { concurrency: 6 }, () => {
     { path: "/#long" },
     async (page) => {
       const [{ id }] = await page.run(() =>
-        fetch("/api/messages?limit=1&channel=long&before=230").then((answer) =>
-          answer.json(),
+        fetch("/api/messages?limit=1&channel=long&before=230").then(
+          (response) => response.json(),
         ),
       );
       await relay.post("bob", "long", "late answer", id);
       await holds(page, "#messages", "late answer");
       assert.equal(
-        await textIn(page, "article:last-child .quote[data-missing]"),
+        await textIn(page, "article:last-child .strip[data-missing]"),
         `Answers #${id}`,
       );
-      await page.click(".quote[data-missing]");
+      await page.click(".strip[data-missing]");
       await page.until((id) => one(`#m${id}`)?.matches(".shown"), id);
       await page.click(`#m${id} button.answer`);
       await isFocused(page, "#draft");
@@ -236,7 +254,7 @@ describe("page", { concurrency: 6 }, () => {
       for (const kind of [".group.ours", ".group:not(.ours)"]) {
         const target = await page.run((kind) => {
           const cards = all(`${kind} article`),
-            strips = all(".quote");
+            strips = all(".strip");
           const isTarget = (strip, card) =>
             strip.querySelector(".said").textContent.slice(0, 8) ===
             card.querySelector(".words").textContent.trim().slice(0, 8);
@@ -493,14 +511,14 @@ describe("page", { concurrency: 6 }, () => {
         list = box("#list");
       one("#find").click();
       const wanted = box("#wanted"),
-        unfind = box("#unfind");
+        endSearch = box("#endSearch");
       const above = one("#wanted")
         .getRootNode()
         .elementFromPoint(wanted.left + 50, wanted.top + 4).id;
-      one("#unfind").click();
+      one("#endSearch").click();
       return {
-        strips: all(".quote").flatMap((quote) =>
-          [...quote.children].map((part) => middle(part) - middle(quote)),
+        strips: all(".strip").flatMap((strip) =>
+          [...strip.children].map((part) => middle(part) - middle(strip)),
         ),
         gaps: {
           edges:
@@ -511,7 +529,7 @@ describe("page", { concurrency: 6 }, () => {
           ),
           search: Math.max(
             Math.abs(wanted.left - field.left),
-            Math.abs(unfind.right - field.right),
+            Math.abs(endSearch.right - field.right),
           ),
           bottom: innerHeight - list.bottom,
           above: above === "wanted" ? 0 : above,
@@ -605,36 +623,26 @@ describe("page", { concurrency: 6 }, () => {
   );
 
   check("sends images and files", { path: "/#design" }, async (page) => {
-    await page.run(async () => {
-      const canvas = document.createElement("canvas");
-      canvas.getContext("2d").fillRect(0, 0, 9, 9);
-      const picture = await new Promise((done) => canvas.toBlob(done)),
-        files = new DataTransfer();
-      files.items.add(new File([picture], "square.png", { type: "image/png" }));
-      files.items.add(new File([picture], "circle.png", { type: "image/png" }));
-      files.items.add(
-        new File(["some words"], "notes.txt", { type: "text/plain" }),
-      );
-      files.items.add(
-        new File(["more words"], "other.txt", { type: "text/plain" }),
-      );
-      const input = one("#files");
-      input.files = files.files;
-      input.dispatchEvent(new Event("change"));
-    });
+    await addFiles(
+      page,
+      ["square.png"],
+      ["circle.png"],
+      ["notes.txt", "some words"],
+      ["other.txt", "more words"],
+    );
     await page.until(() => all("#pending li").length === 4);
     await page.click("#pending li:last-child button");
     await page.until(() => all("#pending li").length === 3);
     await page.click("#send");
-    await holds(page, ".paper", "notes.txt10 bytes");
+    await holds(page, "article .file", "notes.txt10 bytes");
     await isGone(page, "#pending");
     assert.equal(
       await page.run(() =>
-        fetch(one(".paper").href).then((answer) => answer.text()),
+        fetch(one("article .file").href).then((response) => response.text()),
       ),
       "some words",
     );
-    await page.click(".picture");
+    await page.click(".image");
     await holds(page, "#viewer", "square.pngann, 300 × 150, 1 of 2");
     await page.click("#next");
     await holds(page, "#viewer", "circle.png");
@@ -647,13 +655,7 @@ describe("page", { concurrency: 6 }, () => {
     { path: "/#uploads" },
     async (page) => {
       await page.slowDown(200000);
-      await page.run(() => {
-        const files = new DataTransfer(),
-          input = one("#files");
-        files.items.add(new File(["x".repeat(200000)], "large.txt"));
-        input.files = files.files;
-        input.dispatchEvent(new Event("change"));
-      });
+      await addFiles(page, ["large.txt", "x".repeat(200000)]);
       await holds(page, "#pending", "large.txt");
       await write(page, "here it is");
       await holds(page, "#pending", "%");
@@ -668,14 +670,11 @@ describe("page", { concurrency: 6 }, () => {
   );
 
   check("says what cannot be sent", { path: "/#general" }, async (page) => {
-    await page.run(() => {
-      const files = new DataTransfer(),
-        input = one("#files");
-      for (let number = 0; number < 11; number++)
-        files.items.add(new File(["words"], `${number}.txt`));
-      input.files = files.files;
-      input.dispatchEvent(new Event("change"));
-    });
+    const files = Array.from({ length: 11 }, (_, number) => [
+      `${number}.txt`,
+      "words",
+    ]);
+    await addFiles(page, ...files);
     await holds(page, "#failed", "A message has at most 10 files");
     assert.equal(await page.run(() => all("#pending li").length), 10);
   });
@@ -800,7 +799,7 @@ describe("page", { concurrency: 6 }, () => {
     async (page) => {
       await page.click("#current");
       await page.click("#options button:last-child");
-      await isFocused(page, "#newname");
+      await isFocused(page, "#newName");
       assert.ok(!(await isShown(page, "#current")));
       assert.ok(
         await page.run(
@@ -860,10 +859,10 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await page.click("#line [data-name=general]");
     await isOpen(page, "general");
     await page.click("#create");
-    await isFocused(page, "#newname");
+    await isFocused(page, "#newName");
     await page.until(() => {
       const box = (node) => node.getBoundingClientRect(),
-        field = box(one("#newname"));
+        field = box(one("#newName"));
       const last = box(all("#channels .stop").at(-1)),
         naming = box(one("#naming"));
       return [
@@ -880,7 +879,7 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await page.type("ideas");
     await other.post("bob", "backend", "comes while somebody types");
     await holds(page, "#line [data-name=backend]", "new");
-    await isFocused(page, "#newname");
+    await isFocused(page, "#newName");
     await page.key("Enter");
     await isOpen(page, "ideas");
     await isFocused(page, "#draft");
@@ -930,14 +929,15 @@ describe("page of another relay", { concurrency: 4 }, () => {
     await click("#messages .day");
     for (const name of ["Shift", "PageUp", "End", "ArrowUp", "a"])
       await press(name);
-    for (const selector of ["#find", "#unfind", "#find"]) await click(selector);
+    for (const selector of ["#find", "#endSearch", "#find"])
+      await click(selector);
     await press("Escape");
     await click("#create");
     await press("Escape");
     await click("#draft");
     await click("#more");
     await press("Escape");
-    await click(".quote");
+    await click(".strip");
     await press("ArrowDown");
     await page.key("Tab");
     assert.notEqual(await ring(), "");
@@ -989,6 +989,157 @@ describe("page of another relay", { concurrency: 4 }, () => {
       list.top >= 8 && list.isSeen && list.text.startsWith("more30"),
       JSON.stringify(list),
     );
+  });
+
+  check(
+    "keeps answer begun during upload",
+    { path: "/#news" },
+    async (page) => {
+      await page.slowDown(200000);
+      await addFiles(page, ["large.txt", "x".repeat(200000)]);
+      await holds(page, "#pending", "large.txt");
+      await write(page, "the file");
+      await holds(page, "#pending", "%");
+      await page.click("article button.answer");
+      await page.type("my answer");
+      await holds(page, "#messages", "large.txt");
+      await isGone(page, "#pending");
+      assert.ok(await isShown(page, "#answering"));
+    },
+  );
+
+  check("stays in place after upload", { path: "/#backend" }, async (page) => {
+    await page.slowDown(200000);
+    await addFiles(page, ["large.txt", "x".repeat(200000)]);
+    await holds(page, "#pending", "large.txt");
+    await page.click("#send");
+    await holds(page, "#pending", "%");
+    await page.click("#line [data-name=long]");
+    await holds(page, "#messages", `number${LONG}.`);
+    await page.run(() => (one("#list").scrollTop = 1500));
+    await isGone(page, "#pending");
+    await pause(200);
+    assert.ok(await isShown(page, "#end"));
+  });
+
+  check("completes names in place", { path: "/#general" }, async (page) => {
+    const complete = async (text, caret, expected) => {
+      await page.click("#draft");
+      await page.type(text);
+      await page.until(() => !one("#hints").hidden);
+      await page.run(
+        (caret) => one("#draft").setSelectionRange(caret, caret),
+        caret,
+      );
+      await pause(100);
+      await page.key("Enter");
+      await page.until(
+        (expected) => one("#draft").value === expected,
+        expected,
+      );
+      await page.run(() => (one("#draft").value = ""));
+    };
+    await complete("thanks @bob", 11, "thanks @bob ");
+    await complete("@bob/we", 5, "@bob/web ");
+  });
+
+  check(
+    "follows strip into another channel",
+    { path: "/#design" },
+    async (page) => {
+      const [{ id }] = await page.run(() =>
+        fetch("/api/messages?channel=backend&search=endpoint").then(
+          (response) => response.json(),
+        ),
+      );
+      await relay.call("bob/web", "post_message", {
+        channel: "design",
+        text: "about the endpoint",
+        reply_to: id,
+      });
+      await holds(page, "#messages", "about the endpoint");
+      await page.click("article:last-child [data-missing]");
+      await isOpen(page, "backend");
+      await holds(page, "article.shown", "The endpoint is gone.");
+    },
+  );
+
+  check(
+    "loads only shown channel while scrolling",
+    { path: "/#reading" },
+    async (page) => {
+      await page.run(() => {
+        const { fetch } = window;
+        window.fetch = async (...request) => {
+          const response = await fetch(...request);
+          await new Promise((done) => setTimeout(done, 400));
+          return response;
+        };
+      });
+      await page.click("#line [data-name=long]");
+      await page.run(() => (one("#list").scrollTop = 300));
+      await pause(100);
+      await page.run(() => (one("#list").scrollTop = 100));
+      await holds(page, "#messages", `number${LONG}.`);
+      await pause(900);
+      assert.ok(isUnbroken(await numbersIn(page)));
+      assert.ok(await isShown(page, "#older"));
+    },
+  );
+
+  check("names days anew after midnight", { path: "/#news" }, async (page) => {
+    const days = () =>
+      page.run(() => all("#messages .day").map((day) => day.textContent));
+    await page.run(() => {
+      const { now } = Date;
+      window.passMidnight = () => (Date.now = now);
+      Date.now = () => now() + 24 * 60 * 60 * 1000;
+    });
+    await page.click("#line [data-name=design]");
+    await holds(page, "#messages", "New icons are ready.");
+    assert.equal((await days())[0], "Yesterday");
+    await page.run(() => window.passMidnight());
+    await relay.post("bob", "news", "wakes the page");
+    await page.until(() => one("#messages .day").textContent === "Today");
+  });
+
+  check("shows links and tables whole", { path: "/#design" }, async (page) => {
+    const wiki = "https://example.org/wiki/Relay_(disambiguation)";
+    await relay.post(
+      "bob",
+      "design",
+      `${wiki} [a](https://a.org/a),[b](https://b.org)\n\n| x | y |\n|---|---|\n| - | - |\n| a \\| b | c |`,
+    );
+    await holds(page, "#messages", "disambiguation");
+    const shown = await page.run(() => ({
+      links: all(".words a").map((link) => link.href),
+      rows: all(".table tr").map((row) =>
+        [...row.children].map((cell) => cell.textContent),
+      ),
+    }));
+    assert.deepEqual(shown.links, [wiki, "https://a.org/a", "https://b.org/"]);
+    assert.deepEqual(shown.rows, [
+      ["x", "y"],
+      ["-", "-"],
+      ["a | b", "c"],
+    ]);
+  });
+
+  check("closes menu by its button", { path: "/#general" }, async (page) => {
+    await page.click("#more");
+    await menuOpens(page);
+    await page.click("#more");
+    await pause(200);
+    assert.ok(!(await isShown(page, "#options")));
+    await page.click("#more");
+    await menuOpens(page);
+  });
+
+  check("refuses channel name of dots", { path: "/#general" }, async (page) => {
+    await page.click("#create");
+    await page.type("..");
+    await page.key("Enter");
+    await holds(page, "#misnamed", "more than dots");
   });
 
   alone("catches up after relay was away", async (other, page) => {

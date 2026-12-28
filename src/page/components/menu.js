@@ -5,6 +5,8 @@ const GAP = 8;
 const { room, options: menu } = claim("menu");
 let giveFocusBack = () => {};
 let subject = null;
+let opener = null;
+let closedOpener = null;
 
 function drawEntry({ picture, text, action, kind = "", count = 0 }) {
   const button = make(
@@ -22,8 +24,13 @@ function drawEntry({ picture, text, action, kind = "", count = 0 }) {
   return button;
 }
 
-export function openMenu(entries, { left, top, bottom = top, about = null }) {
+export function openMenu(
+  entries,
+  { left, top, bottom = top, about = null, button },
+) {
+  if (button && button === closedOpener) return;
   closeMenu();
+  opener = button;
   giveFocusBack = rememberFocus();
   subject = about;
   menu.replaceChildren(...entries.filter(Boolean).map(drawEntry));
@@ -38,7 +45,7 @@ export function openMenu(entries, { left, top, bottom = top, about = null }) {
 
 export function placeBeside(button, gap = GAP) {
   const { left, top, bottom } = button.getBoundingClientRect();
-  return { left, top: top - gap, bottom: bottom + gap };
+  return { button, left, top: top - gap, bottom: bottom + gap };
 }
 
 export function openMenuBy(event, entries) {
@@ -70,10 +77,10 @@ function leaveMenu() {
 
 menu.onkeydown = (event) => {
   const all = [...menu.children];
-  const at = all.indexOf(room.activeElement);
+  const index = all.indexOf(room.activeElement);
   const next = {
-    ArrowDown: at + 1,
-    ArrowUp: at - 1,
+    ArrowDown: index + 1,
+    ArrowUp: index - 1,
     Home: 0,
     End: all.length - 1,
   }[event.key];
@@ -90,7 +97,17 @@ function closeFromOutside({ target }) {
   if (target !== room.host) closeMenu();
 }
 
-document.addEventListener("pointerdown", closeFromOutside, true);
+document.addEventListener(
+  "pointerdown",
+  (event) => {
+    closedOpener = menu.matches(":popover-open") ? opener : null;
+    closeFromOutside(event);
+  },
+  true,
+);
+addEventListener("click", () => {
+  closedOpener = null;
+});
 document.addEventListener("wheel", closeFromOutside, { passive: true });
 addEventListener("blur", closeMenu);
 addEventListener("resize", closeMenu);

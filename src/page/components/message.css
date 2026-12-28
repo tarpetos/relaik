@@ -61,10 +61,10 @@ article.shown { background: color-mix(in oklab, var(--ground), var(--accent) 30%
   article:is(:hover, :focus-within) .facts button { opacity: 1; }
 }
 
-.pictures { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 2px; }
-.words + .pictures { margin-block-start: 9px; }
+.images { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 2px; }
+.words + .images { margin-block-start: 9px; }
 
-.picture {
+.image {
   display: block;
   border-radius: 12px;
   overflow: hidden;
@@ -73,7 +73,7 @@ article.shown { background: color-mix(in oklab, var(--ground), var(--accent) 30%
   max-inline-size: 100%;
 }
 
-.picture img {
+.image img {
   display: block;
   inline-size: auto;
   block-size: auto;
@@ -81,12 +81,12 @@ article.shown { background: color-mix(in oklab, var(--ground), var(--accent) 30%
   max-block-size: 340px;
 }
 
-.pictures:has(.picture + .picture) .picture { flex: 1 1 220px; }
-.pictures:has(.picture + .picture) img { inline-size: 100%; }
-.papers { display: grid; justify-items: start; gap: 6px; margin-block-start: 2px; }
-:is(.words, .pictures) + .papers { margin-block-start: 9px; }
+.images:has(.image + .image) .image { flex: 1 1 220px; }
+.images:has(.image + .image) img { inline-size: 100%; }
+.files { display: grid; justify-items: start; gap: 6px; margin-block-start: 2px; }
+:is(.words, .images) + .files { margin-block-start: 9px; }
 
-.paper {
+.file {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -98,9 +98,9 @@ article.shown { background: color-mix(in oklab, var(--ground), var(--accent) 30%
   text-decoration: none;
 }
 
-.paper:hover { background: var(--line); }
-.paper .icon { color: var(--soft); }
-.paper:hover .icon:last-child { color: var(--mark); }
+.file:hover { background: var(--line); }
+.file .icon { color: var(--soft); }
+.file:hover .icon:last-child { color: var(--mark); }
 @media (prefers-reduced-motion: no-preference) {
   article { transition: background-color .3s; }
   article.arrives { animation: arrive .18s ease-out; }

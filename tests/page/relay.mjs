@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 const COMMAND = ["run", "--quiet", "--locked", "--"];
 
-function listening(server) {
+function addressOf(server) {
   return new Promise((done, fail) => {
     server.stdout.once("data", (line) =>
       done(String(line).match(/http:\/\/[^,]+/)[0]),
@@ -32,7 +32,7 @@ export async function startRelay(...names) {
       stdio: ["ignore", "pipe", "inherit"],
     });
   let server = start("127.0.0.1:0");
-  const address = await listening(server);
+  const address = await addressOf(server);
 
   async function ask(path, headers, body, method = "POST") {
     const options = {
@@ -40,9 +40,9 @@ export async function startRelay(...names) {
       headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify(body),
     };
-    const answer = await fetch(address + path, options);
-    if (!answer.ok) throw new Error(`${path}: ${await answer.text()}`);
-    return answer.json();
+    const response = await fetch(address + path, options);
+    if (!response.ok) throw new Error(`${path}: ${await response.text()}`);
+    return response.json();
   }
 
   const asPerson = (name) => ({ cookie: `agent-relay=${tokens[name]}` });
@@ -53,12 +53,12 @@ export async function startRelay(...names) {
       authorization: `Bearer ${tokens[person]}`,
       "x-agent-name": name,
     };
-    const params = { name: tool, arguments: parameters };
+    const call = { name: tool, arguments: parameters };
     return ask("/mcp", headers, {
       jsonrpc: "2.0",
       id: 1,
       method: "tools/call",
-      params,
+      params: call,
     });
   }
 
@@ -82,7 +82,7 @@ export async function startRelay(...names) {
       await stop();
       await meanwhile();
       server = start(new URL(address).host);
-      await listening(server);
+      await addressOf(server);
     },
     async end() {
       await stop();

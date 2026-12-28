@@ -58,14 +58,17 @@ function drawTeam(person, agents) {
 
 export function drawPanel() {
   const agents = [...present].sort(
-    (a, b) => b.is_waiting - a.is_waiting || b.last_seen - a.last_seen,
+    (one, other) =>
+      other.is_waiting - one.is_waiting || other.last_seen - one.last_seen,
   );
-  const agentsOf = Map.groupBy(agents, (agent) => personOf(agent.name));
-  const people = [...agentsOf.keys()].sort((a, b) => isMine(b) - isMine(a));
+  const agentsByPerson = Map.groupBy(agents, (agent) => personOf(agent.name));
+  const people = [...agentsByPerson.keys()].sort(
+    (one, other) => isMine(other) - isMine(one),
+  );
   const nobody = make("li.nobody", "No agents yet");
   teams.replaceChildren(
     ...(people.length
-      ? people.map((person) => drawTeam(person, agentsOf.get(person)))
+      ? people.map((person) => drawTeam(person, agentsByPerson.get(person)))
       : [nobody]),
   );
   self.replaceChildren(face(me), make("strong", me));

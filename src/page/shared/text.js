@@ -6,9 +6,10 @@ const DEEPEST_ITEM = 4;
 const LONGEST_BRIEF = 600;
 const COPIED = 1600;
 const PHRASE =
-  /`(?<code>[^`\n]+)`|\*\*(?<bold>[^*\n]+)\*\*|(?<address>https?:\/\/[^\s<>"'`]*[^\s<>"'`.,;:!?)\]])|(?<![\w./-])@(?<name>[\w./-]*[\w-])/g;
+  /`(?<code>[^`\n]+)`|\*\*(?<bold>[^*\n]+)\*\*|(?<address>https?:\/\/(?:[^\s<>"'`()]|\([^\s<>"'`()]*\))*(?:[^\s<>"'`.,;:!?()\]]|\([^\s<>"'`()]*\)))|(?<![\w./-])@(?<name>[\w./-]*[\w-])/g;
 const CODE_BLOCK = /```([^\n`]*)\n([\s\S]*?)```/;
 const QUOTE = /^\s*> ?/;
+const QUOTES = /^\s*(?:> ?)+/gm;
 const ITEM = /^(\s*)([-*•]|\d{1,3}[.)])\s+(.+)/;
 const TITLE = /^#{1,4}\s+(.+)/;
 const ROW = /^\s*\|.*\|\s*$/;
@@ -71,16 +72,15 @@ const cellsOf = (row) =>
   row
     .trim()
     .slice(1, -1)
-    .split("|")
-    .map((cell) => cell.trim());
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.replaceAll("\\|", "|").trim());
 const isRule = (cells) => cells.every((cell) => RULE_CELL.test(cell));
 
 function drawTable(lines) {
   const rows = lines.map(cellsOf);
-  const rule = rows.find(isRule) ?? [];
   const hasHead = isRule(rows[1]);
-  const drawCell = (text, column, isHead) => {
-    const kind = isHead ? "th" : "td";
+  const [rule] = hasHead ? rows.splice(1, 1) : [[]];
+  const drawCell = (text, column, kind) => {
     return make(
       /^-+:$/.test(rule[column]) ? `${kind}.right` : kind,
       ...phrase(text),
@@ -90,13 +90,10 @@ function drawTable(lines) {
     make(
       "tr",
       ...cells.map((text, column) =>
-        drawCell(text, column, hasHead && index === 0),
+        drawCell(text, column, hasHead && index === 0 ? "th" : "td"),
       ),
     );
-  return make(
-    "div.table",
-    make("table", ...rows.filter((cells) => !isRule(cells)).map(drawRow)),
-  );
+  return make("div.table", make("table", ...rows.map(drawRow)));
 }
 
 function drawItem([, indent, sign, text]) {
@@ -140,8 +137,8 @@ function drawProse(text) {
 function drawUnquoted(text) {
   const parts = text.split(CODE_BLOCK);
   const nodes = [];
-  for (let at = 0; at < parts.length; at += 3) {
-    const [prose, language, code] = parts.slice(at, at + 3);
+  for (let index = 0; index < parts.length; index += 3) {
+    const [prose, language, code] = parts.slice(index, index + 3);
     nodes.push(...drawProse(prose));
     if (code !== undefined)
       nodes.push(drawCode(code.replace(/\n$/, ""), language.trim() || "code"));
@@ -155,9 +152,9 @@ function linesOf(text) {
   let isCode = false;
   return text.split("\n").map((line) => {
     const isQuote = !isCode && QUOTE.test(line);
-    const turns = !isQuote && turnsCode(line);
-    const isInCode = isCode || turns;
-    if (turns) isCode = !isCode;
+    const isFence = !isQuote && turnsCode(line);
+    const isInCode = isCode || isFence;
+    if (isFence) isCode = !isCode;
     return { line, isQuote, isCode: isInCode };
   });
 }
@@ -197,8 +194,7 @@ export function drawBrief({ text, files, images }) {
   if (!text) return [files?.[0].name ?? (images ? "Image" : "")];
   const start = text.slice(0, 2000);
   const own =
-    start.replace(/^\s*>.*$/gm, "").trim() ||
-    start.replace(/^\s*(?:> ?)+/gm, "");
+    start.replace(/^\s*>.*$/gm, "").trim() || start.replace(QUOTES, "");
   const parts = own
     .slice(0, LONGEST_BRIEF)
     .split(/```[^\n`]*\n([\s\S]*?)(?:```|$)/);
@@ -217,7 +213,7 @@ export function plainOf(text) {
     .replace(/```[^\n`]*(?:\n|$)/g, " ")
     .replace(/`([^`\n]+)`/g, "$1")
     .replace(/\*\*([^*\n]+)\*\*/g, "$1")
-    .replace(/^\s*(?:> ?)+/gm, "")
+    .replace(QUOTES, "")
     .replace(/^\s*#{1,4}\s+/gm, "")
     .replace(/\s+/g, " ");
 }

@@ -64,7 +64,7 @@ button.channel .new:empty { display: none; }
 
 #naming { display: flex; align-items: center; }
 #naming:has([aria-invalid=true]) .channel::before { border-color: var(--bad); }
-#newname { inline-size: 160px; padding: 0; border: 0; border-radius: 0; background: none; }
+#newName { inline-size: 160px; padding: 0; border: 0; border-radius: 0; background: none; }
 #finish { inline-size: 32px; block-size: 32px; color: var(--accent); }
 
 #misnamed {
@@ -94,5 +94,5 @@ button.channel .new:empty { display: none; }
   #current:has(~ #line #naming:not([hidden])) { display: none; }
   #line:has(#naming:not([hidden])) :is(#channels, #everything) { display: none; }
   #channels + #naming::before { display: none; }
-  #newname { flex: 1 1 0; min-inline-size: 0; font-size: 16px; }
+  #newName { flex: 1 1 0; min-inline-size: 0; font-size: 16px; }
 }

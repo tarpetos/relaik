@@ -82,7 +82,12 @@ export function namesWith(part) {
     })),
     { name: EVERYBODY, about: "everybody" },
   ];
-  return all.filter(({ name }) =>
-    name.toLowerCase().includes(part.toLowerCase()),
-  );
+  const wanted = part.toLowerCase();
+  const isWhole = ({ name }) => name.toLowerCase() === wanted;
+  return [
+    ...all.filter(isWhole),
+    ...all.filter(
+      (hint) => !isWhole(hint) && hint.name.toLowerCase().includes(wanted),
+    ),
+  ];
 }

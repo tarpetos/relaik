@@ -39,11 +39,11 @@ export const pause = (time) => new Promise((done) => setTimeout(done, time));
 function connect(address) {
   const socket = new WebSocket(address),
     calls = new Map(),
-    listeners = new Map();
+    eventHandlers = new Map();
   let number = 0;
   socket.onmessage = ({ data }) => {
     const { id, sessionId, method, params, result, error } = JSON.parse(data);
-    if (!id) return listeners.get(sessionId)?.(method, params);
+    if (!id) return eventHandlers.get(sessionId)?.(method, params);
     const { done, fail } = calls.get(id);
     calls.delete(id);
     if (error) fail(new Error(error.message));
@@ -56,7 +56,7 @@ function connect(address) {
     });
   return new Promise((done) => {
     socket.onopen = () =>
-      done({ send, listeners, close: () => socket.close() });
+      done({ send, eventHandlers, close: () => socket.close() });
   });
 }
 
@@ -78,7 +78,7 @@ export async function startBrowser() {
       if (found) done(found[0]);
     });
   });
-  const { send, listeners, close } = await connect(address);
+  const { send, eventHandlers, close } = await connect(address);
 
   async function openPage({
     address,
@@ -98,7 +98,7 @@ export async function startBrowser() {
     });
     const tell = (method, params) => send(method, params, sessionId);
     const problems = [];
-    listeners.set(sessionId, (method, params) => {
+    eventHandlers.set(sessionId, (method, params) => {
       if (method === "Runtime.exceptionThrown")
         problems.push(params.exceptionDetails.exception?.description);
       if (method === "Log.entryAdded" && params.entry.level === "error")

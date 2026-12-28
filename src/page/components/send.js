@@ -1,3 +1,4 @@
+import { current } from "./channels.js";
 import {
   destination,
   draftText,
@@ -37,7 +38,7 @@ function refusalOf(file, kind) {
     : "";
 }
 
-async function canBeShown(address) {
+function canBeShown(address) {
   const picture = new Image();
   picture.src = address;
   return picture.decode().then(
@@ -76,7 +77,7 @@ function drawEntry(entry) {
   entry.shown =
     kind === "images"
       ? Object.assign(make("img"), { src: address, alt: name })
-      : make("div.kept", icon("paper"), drawFileName(name, file.size));
+      : make("div.file", icon("paper"), drawFileName(name, file.size));
   entry.shown.title = name;
   const remove = iconButton("button", "close", `Remove ${name}`, () => {
     if (!isSending) drop([entry]);
@@ -100,6 +101,7 @@ function showProgress({ kind, file, shown }, part) {
 
 async function sendDraft(text) {
   const place = destination();
+  const shown = current;
   const entries = [...pending];
   for (const entry of entries) {
     entry.sent ??= await upload(`/${entry.kind}`, entry.file, (part) =>
@@ -114,9 +116,9 @@ async function sendDraft(text) {
     images: sentOf("images"),
     files: sentOf("files"),
   });
-  removeSent(text);
+  removeSent(text, place.reply_to);
   drop(entries);
-  goToEnd("instant");
+  if (shown === current) goToEnd("instant");
 }
 
 async function trySend() {

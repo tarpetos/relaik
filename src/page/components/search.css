@@ -81,7 +81,7 @@
 @media (width <= 720px) {
   #search form { flex-wrap: wrap; scrollbar-gutter: auto; padding: 10px; }
   #wanted { order: -2; }
-  #unfind { order: -1; }
+  #endSearch { order: -1; }
   .scope { flex: 1 0 100%; }
   .scope button { flex: 1 1 0; max-inline-size: none; }
   .found { padding: 0 6px calc(var(--write-height) + 12px); scrollbar-gutter: auto; }

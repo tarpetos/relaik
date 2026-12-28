@@ -14,13 +14,14 @@ import {
 const FIRST_CHANNEL = "general";
 const NEEDS_LINE = /(^|\n)$/;
 const EMPTY_LINE = "\u200b";
+const REST_OF_NAME = /^[\w./-]*/;
 const { draft, trace, hints: list } = claim("draft");
 const { answering } = claim("answering");
 const { where } = claim("where");
 let hints = [];
 let chosen = 0;
 let answered = null;
-let target = null;
+let chosenChannel = null;
 let send = () => {};
 
 export function onSend(action) {
@@ -39,7 +40,7 @@ export function drawDraft() {
 function targetChannel() {
   const names = channelNames();
   return (
-    [target, FIRST_CHANNEL].find((name) => names.includes(name)) ??
+    [chosenChannel, FIRST_CHANNEL].find((name) => names.includes(name)) ??
     names[0] ??
     FIRST_CHANNEL
   );
@@ -71,12 +72,12 @@ function setDraft(text) {
   draft.scrollTop = draft.scrollHeight;
 }
 
-export function removeSent(text) {
+export function removeSent(text, reply_to) {
   const typed = draft.value.trimStart();
   setDraft(
     typed.startsWith(text) ? typed.slice(text.length).trimStart() : typed,
   );
-  stopAnswer();
+  if (answered?.id === reply_to) stopAnswer();
 }
 
 export function startAnswer(message) {
@@ -165,8 +166,10 @@ function drawHints() {
 }
 
 function takeHint(hint) {
-  const end = draft.selectionStart;
-  draft.setRangeText(`${hint.name} `, end - typedPart().length, end, "end");
+  const caret = draft.selectionStart;
+  const [rest] = draft.value.slice(caret).match(REST_OF_NAME);
+  const start = caret - typedPart().length;
+  draft.setRangeText(`${hint.name} `, start, caret + rest.length, "end");
   traceDraft();
   hideHints();
 }
@@ -191,6 +194,9 @@ draft.oninput = () => {
 draft.onscroll = followDraft;
 draft.onblur = hideHints;
 draft.onclick = showHints;
+draft.onselectionchange = () => {
+  if (hints.length) showHints();
+};
 draft.onkeydown = (event) => {
   if (event.isComposing || event.shiftKey) return;
   const steer = hints.length ? HINT_KEYS[event.key] : null;
@@ -206,7 +212,7 @@ answering.querySelector("button").onclick = stopAnswer;
 where.onclick = () => {
   const names = channelNames();
   const take = (name) => {
-    target = name;
+    chosenChannel = name;
     drawDraft();
     draft.focus();
   };

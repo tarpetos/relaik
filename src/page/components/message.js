@@ -1,6 +1,6 @@
 import { focusStill, icon, iconButton, make } from "../shared/dom.js";
 import { drawFileName } from "../shared/file.js";
-import { complain } from "./notice.js";
+import { complain, hideProblem } from "./notice.js";
 import { me } from "../shared/people.js";
 import { ask } from "../shared/relay.js";
 import { drawText } from "../shared/text.js";
@@ -24,6 +24,7 @@ export const isOwn = (message) =>
 
 export async function judge(message, wanted) {
   const verdict = message.verdicts?.[me] === wanted ? "withdrawn" : wanted;
+  hideProblem();
   try {
     await ask("POST", "/api/verdicts", { message: message.id, verdict });
   } catch (problem) {
@@ -82,11 +83,11 @@ export function redrawFacts(card, message) {
   if (focused) focusStill(facts.querySelector(`[data-verdict=${focused}]`));
 }
 
-function drawPictures(message) {
-  const pictures = message.images.map((image, index) => {
+function drawImages(message) {
+  const images = message.images.map((image, index) => {
     const { name, width, height } = image;
     const button = make(
-      "button.picture",
+      "button.image",
       Object.assign(make("img"), {
         src: imageAddress(image),
         alt: name,
@@ -98,12 +99,12 @@ function drawPictures(message) {
     button.onclick = () => view(message, index);
     return button;
   });
-  return make("div.pictures", ...pictures);
+  return make("div.images", ...images);
 }
 
-function drawPaper({ id, name, size }) {
+function drawFile({ id, name, size }) {
   const link = make(
-    "a.paper",
+    "a.file",
     icon("paper"),
     drawFileName(name, size),
     icon("save"),
@@ -119,8 +120,8 @@ export function drawMessage(message) {
   const words = make("div.words", ...drawText(text));
   const content = make("div.content");
   if (words.hasChildNodes()) content.append(words);
-  if (images) content.append(drawPictures(message));
-  if (files) content.append(make("div.papers", ...files.map(drawPaper)));
+  if (images) content.append(drawImages(message));
+  if (files) content.append(make("div.files", ...files.map(drawFile)));
   const last = images || files ? null : words.lastElementChild;
   (last?.matches("p") ? last : content).append(drawFacts(message));
   const card = make(isOwn(message) ? "article.own" : "article", content);
@@ -129,8 +130,8 @@ export function drawMessage(message) {
 }
 
 export function partAt(target) {
-  const paper = target.closest(".paper");
-  const picture = target.closest(".picture");
+  const paper = target.closest(".file");
+  const picture = target.closest(".image");
   const link = target.closest("a");
   const code = target.closest(".block")?.querySelector("pre");
   if (paper) return { file: { address: paper.href, name: paper.download } };

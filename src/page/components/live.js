@@ -1,6 +1,6 @@
 import { current, isGone, onChoose, takeChannels } from "./channels.js";
 import { drawDraft } from "./draft.js";
-import { isLoaded, load, receive, shownChannels } from "./list.js";
+import { isLoaded, load, nameDays, receive, shownChannels } from "./list.js";
 import { drawPanel } from "./panel.js";
 import { icon, make } from "../shared/dom.js";
 import { complain, hideProblem } from "./notice.js";
@@ -28,6 +28,7 @@ export async function refresh() {
   takeChannels(state);
   takePeople(state);
   drawPanel();
+  nameDays();
   drawDraft();
   drawLoss();
 }
@@ -47,7 +48,7 @@ function showLost() {
   link.replaceChildren(icon("lost"), make("span", "Connecting again"));
 }
 
-function listen() {
+function openSource() {
   source?.close();
   if (!isStarted) return;
   source = new EventSource(`/api/events?after=${newest}`);
@@ -63,7 +64,7 @@ function listen() {
     lostTimer ||= setTimeout(showLost, LOST_AFTER);
     if (source.readyState !== EventSource.CLOSED) return;
     setTimeout(
-      () => askState().then(listen, () => setTimeout(listen, LATER)),
+      () => askState().then(openSource, () => setTimeout(openSource, LATER)),
       RETRY,
     );
   };
@@ -79,20 +80,20 @@ function listen() {
   };
 }
 
-export function startListening(after) {
+export function connect(after) {
   newest = after;
   isStarted = true;
-  listen();
+  openSource();
 }
 
-export function stopListening() {
+export function disconnect() {
   isStarted = false;
   source?.close();
 }
 
-function listenAgain() {
+function connectAgain() {
   wasLost = true;
-  listen();
+  openSource();
 }
 
 function wake() {
@@ -102,14 +103,14 @@ function wake() {
   }
   const isStale =
     source?.readyState !== EventSource.OPEN || Date.now() - hiddenAt > SLEPT;
-  if (isStarted && isStale) listenAgain();
+  if (isStarted && isStale) connectAgain();
 }
 
 document.addEventListener("visibilitychange", wake);
 addEventListener("online", wake);
 addEventListener("pagehide", () => source?.close());
 addEventListener("pageshow", (event) => {
-  if (event.persisted) listenAgain();
+  if (event.persisted) connectAgain();
 });
 setInterval(() => {
   if (isStarted && !document.hidden) refresh().catch(ignore);

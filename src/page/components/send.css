@@ -46,7 +46,7 @@
   border-radius: 12px;
 }
 
-.kept {
+.file {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -58,7 +58,7 @@
   background: linear-gradient(to right, var(--tint) var(--sent, 0%), var(--well) var(--sent, 0%));
 }
 
-.kept > .icon { inline-size: 20px; block-size: 20px; color: var(--soft); }
+.file > .icon { inline-size: 20px; block-size: 20px; color: var(--soft); }
 
 #pending button {
   position: absolute;

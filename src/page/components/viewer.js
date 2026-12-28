@@ -50,6 +50,7 @@ sheet.onclick = (event) => {
   else sheet.classList.toggle("actual");
 };
 viewer.onkeydown = (event) => {
+  if (images.length < 2) return;
   if (event.key === "ArrowLeft") show(shown - 1);
   if (event.key === "ArrowRight") show(shown + 1);
 };

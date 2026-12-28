@@ -1,5 +1,5 @@
 import { entriesForNothing } from "./components/context.js";
-import { refresh, startListening, stopListening } from "./components/live.js";
+import { refresh, connect, disconnect } from "./components/live.js";
 import { isRemovalOpen } from "./components/removal.js";
 import { openSearch } from "./components/search.js";
 import { addFiles } from "./components/send.js";
@@ -23,7 +23,7 @@ const write = document.getElementById("write");
 const drop = document.getElementById("drop");
 
 function leave() {
-  stopListening();
+  disconnect();
   closePanel();
   inside.hidden = true;
   showLogin();
@@ -36,22 +36,22 @@ async function begin() {
   inside.hidden = false;
   const [newest] = await askMessages({ limit: 1 });
   await choose(isGone(last) ? null : last);
-  startListening(newest?.id ?? 0);
+  connect(newest?.id ?? 0);
 }
 
 inside.addEventListener("contextmenu", (event) =>
   openMenuBy(event, entriesForNothing()),
 );
 
-main.ondragenter = main.ondragover = (event) => {
+inside.ondragenter = inside.ondragover = (event) => {
   if (!event.dataTransfer.types.includes("Files")) return;
   event.preventDefault();
   drop.hidden = false;
 };
-main.ondragleave = (event) => {
-  if (!main.contains(event.relatedTarget)) drop.hidden = true;
+inside.ondragleave = (event) => {
+  if (!inside.contains(event.relatedTarget)) drop.hidden = true;
 };
-main.ondrop = (event) => {
+inside.ondrop = (event) => {
   drop.hidden = true;
   if (!event.dataTransfer.files.length) return;
   event.preventDefault();

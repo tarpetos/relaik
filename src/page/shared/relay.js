@@ -12,14 +12,14 @@ export async function ask(method, path, body) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   };
-  const answer = await fetch(path, { method, ...json });
-  if (answer.status === 401 && path !== "/api/login") {
+  const response = await fetch(path, { method, ...json });
+  if (response.status === 401 && path !== "/api/login") {
     signOut();
     throw new Error(REFUSED);
   }
-  if (!answer.ok) throw new Error(await answer.text());
-  return answer.headers.get("content-type")?.includes("json")
-    ? answer.json()
+  if (!response.ok) throw new Error(await response.text());
+  return response.headers.get("content-type")?.includes("json")
+    ? response.json()
     : null;
 }
 

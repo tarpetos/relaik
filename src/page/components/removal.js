@@ -1,4 +1,4 @@
-import { choose, current, dropChannel, messagesIn } from "./channels.js";
+import { choose, current, dropChannel, messageCount } from "./channels.js";
 import { stopAnswerIn } from "./draft.js";
 import { focusList, forgetMessages } from "./list.js";
 import { closeMenu, closeMenuAbout } from "./menu.js";
@@ -21,7 +21,7 @@ export const isRemovalOpen = () => dialog.open;
 
 export function drawLoss() {
   if (!dialog.open) return;
-  const count = messagesIn(asked);
+  const count = messageCount(asked);
   const lost = count === 1 ? "1 message goes" : `${count} messages go`;
   question.textContent = `Delete #${asked}?`;
   loss.textContent = `${lost} with it, for everybody. This cannot be undone here.`;

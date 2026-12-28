@@ -113,7 +113,7 @@
 
 .face + article .content:first-child { padding-block-start: 15px; }
 
-.quote {
+.strip {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -127,14 +127,14 @@
   white-space: nowrap;
 }
 
-.face + article .quote { padding-inline-start: 24px; }
-.ours .face + article .quote { padding-inline: 18px 24px; }
-.quote .face { --size: 20px; border-radius: 50%; }
-.quote .who { flex: none; color: var(--text); }
-.quote .said { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
-.quote code { font: inherit; color: inherit; background: none; padding: 0; }
-.quote:hover .said { color: var(--text); }
-.quote:focus-visible { outline-offset: -4px; border-radius: 20px; }
+.face + article .strip { padding-inline-start: 24px; }
+.ours .face + article .strip { padding-inline: 18px 24px; }
+.strip .face { --size: 20px; border-radius: 50%; }
+.strip .who { flex: none; color: var(--text); }
+.strip .said { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+.strip code { font: inherit; color: inherit; background: none; padding: 0; }
+.strip:hover .said { color: var(--text); }
+.strip:focus-visible { outline-offset: -4px; border-radius: 20px; }
 
 #end {
   position: absolute;
@@ -161,7 +161,7 @@
 #end.counts:hover { background: color-mix(in oklab, var(--fill), #000 12%); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .quote { transition: background-color .3s; }
+  .strip { transition: background-color .3s; }
 }
 
 @media (width <= 720px) {

@@ -18,7 +18,7 @@ const {
   wanted,
   here,
   anywhere,
-  unfind,
+  endSearch,
   tally,
   results,
 } = claim("search");
@@ -56,7 +56,7 @@ function tallyOf(text, count, where) {
 }
 
 async function find() {
-  const own = ++turn;
+  const ownTurn = ++turn;
   const text = wanted.value.trim();
   const channel = isEverywhere ? null : current;
   const part = {
@@ -65,7 +65,7 @@ async function find() {
     ...(channel !== null && { channel }),
   };
   const found = text ? await askMessages(part) : [];
-  if (own !== turn) return;
+  if (ownTurn !== turn) return;
   tally.textContent = tallyOf(
     text,
     found.length,
@@ -96,7 +96,7 @@ function patternOf(text) {
     .split(/\s+/)
     .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   return new RegExp(
-    `(${words.sort((a, b) => b.length - a.length).join("|")})`,
+    `(${words.sort((one, other) => other.length - one.length).join("|")})`,
     "giu",
   );
 }
@@ -158,7 +158,7 @@ function step(event) {
 }
 
 opener.onclick = () => (area.hidden ? openSearch("here") : closeSearch());
-unfind.onclick = leaveSearch;
+endSearch.onclick = leaveSearch;
 here.onclick = anywhere.onclick = (event) => {
   isEverywhere = event.target === anywhere;
   wanted.focus();
