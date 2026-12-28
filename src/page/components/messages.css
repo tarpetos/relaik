@@ -9,8 +9,6 @@
   padding: 7px 14px;
 }
 
-#older:hover { background: var(--tint); }
-
 .day, .fresh-line {
   display: flex;
   align-items: center;
@@ -57,7 +55,6 @@
 }
 
 .place .icon { inline-size: 13px; block-size: 13px; }
-.place:hover { color: var(--text); text-decoration: underline; }
 
 .stack {
   position: relative;
@@ -112,8 +109,13 @@
 .strip .who { flex: none; color: var(--text); }
 .strip .said { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 .strip code { font: inherit; color: inherit; background: none; padding: 0; }
-.strip:hover .said { color: var(--text); }
 .strip:focus-visible { outline-offset: -4px; border-radius: 20px; }
+
+@media (pointer: fine) {
+  #older:hover { background: var(--tint); }
+  .place:hover { color: var(--text); text-decoration: underline; }
+  .strip:hover .said { color: var(--text); }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .strip { transition: background-color .3s; }

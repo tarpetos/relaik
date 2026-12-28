@@ -10,9 +10,12 @@
 #link { color: var(--bad); }
 #link:empty { display: none; }
 #reload { block-size: 36px; padding: 0 10px; color: var(--accent); font-weight: 600; }
-#reload:hover { background: var(--line); }
 
 #version { display: contents; }
+
+@media (pointer: fine) {
+  #reload:hover { background: var(--line); }
+}
 
 @media (width <= 900px) {
   #reload { gap: 0; font-size: 0; }

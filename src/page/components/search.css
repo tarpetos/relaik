@@ -34,7 +34,6 @@
   white-space: nowrap;
 }
 
-.scope button:hover { color: var(--text); }
 .scope button[aria-pressed=true] { background: var(--card); color: var(--text); font-weight: 600; }
 
 .found {
@@ -57,7 +56,7 @@
   border-radius: 16px;
 }
 
-.result:hover, .result:focus-visible { background: var(--card); }
+.result:focus-visible { background: var(--card); }
 .result > .face { --size: 32px; grid-row: span 2; margin-block-start: 2px; }
 .result > div { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
 .result small { color: var(--soft); font-size: 13px; }
@@ -72,6 +71,11 @@
 }
 
 .result mark { background: var(--tint); color: var(--mark); font-weight: 600; border-radius: 3px; }
+
+@media (pointer: fine) {
+  .scope button:hover { color: var(--text); }
+  .result:hover { background: var(--card); }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   #search { transition: opacity .12s ease-out, display .12s allow-discrete; }

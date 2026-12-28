@@ -4,7 +4,6 @@
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; border-radius: 10px; background: none; padding: 0; }
 button.main { background: var(--fill); color: var(--on-fill); padding: 9px 16px; font-weight: 600; }
-button.main:hover { background: color-mix(in oklab, var(--fill), #000 12%); }
 button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: none; }
 :focus-visible:not(input, textarea) { outline: var(--ring); outline-offset: 2px; }
@@ -63,7 +62,6 @@ ul { list-style: none; }
   flex: none;
 }
 
-.tool:hover { background: var(--line); color: var(--text); }
 .problem { color: var(--bad); }
 .problem:empty { display: none; }
 .brand { display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 600; }
@@ -95,7 +93,16 @@ ul { list-style: none; }
 .picker .new { flex: none; }
 .picker .icon:first-child { inline-size: 16px; block-size: 16px; color: var(--accent); }
 .picker .icon:last-child { inline-size: 12px; block-size: 12px; color: var(--soft); stroke-width: 2.4; }
-.picker:hover { background: var(--line); }
+
+@media (pointer: fine) {
+  button.main:hover { background: color-mix(in oklab, var(--fill), #000 12%); }
+  .tool:hover { background: var(--line); color: var(--text); }
+  .picker:hover { background: var(--line); }
+}
+
+@media (pointer: coarse) {
+  :is(button, a):active { opacity: .6; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   button { transition: background-color .12s, color .12s, opacity .12s, transform .12s; }

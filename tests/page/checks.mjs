@@ -1291,6 +1291,47 @@ describe("page", { concurrency: 6 }, () => {
     },
   );
 
+  check(
+    "looks released after touch",
+    { path: "/#general", ...PHONE },
+    async (page) => {
+      const look = (selector) =>
+        page.run((selector) => {
+          const { backgroundColor, color } = getComputedStyle(one(selector));
+          return `${backgroundColor} ${color}`;
+        }, selector);
+      for (const selector of [
+        "#attach",
+        "#send",
+        ".strip",
+        "article .answer",
+      ]) {
+        const before = await look(selector);
+        await page.click(selector);
+        await pause(400);
+        assert.equal(await look(selector), before, selector);
+      }
+      const highlights = await page.run(() =>
+        all("button, a, li, textarea")
+          .map((node) => getComputedStyle(node).webkitTapHighlightColor)
+          .filter((colour) => colour !== "rgba(0, 0, 0, 0)"),
+      );
+      assert.deepEqual(highlights, []);
+      const hovers = await page.run(() => {
+        const rulesIn = ({ cssRules, media }) =>
+          media && !matchMedia(media.mediaText).matches
+            ? []
+            : [...cssRules].flatMap((rule) =>
+                rule.media ? rulesIn(rule) : [rule.cssText],
+              );
+        return all("link[rel=stylesheet]")
+          .flatMap(({ sheet }) => rulesIn(sheet))
+          .filter((rule) => rule.includes(":hover"));
+      });
+      assert.deepEqual(hovers, []);
+    },
+  );
+
   check("refuses channel name of dots", { path: "/#general" }, async (page) => {
     await page.click("#create");
     await page.type("..");

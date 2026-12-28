@@ -57,8 +57,12 @@ code { font: .89em/1.5 var(--mono); }
 }
 
 .block button { display: grid; padding: 6px; border-radius: 8px; color: var(--soft); }
-.block button:hover { color: var(--text); background: var(--line); }
 .block .icon { inline-size: 16px; block-size: 16px; }
+
+@media (pointer: fine) {
+  .block button:hover { color: var(--text); background: var(--line); }
+}
+
 .block button.done { color: var(--waits); }
 .block button.undone { color: var(--bad); }
 

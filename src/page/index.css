@@ -51,6 +51,7 @@ body {
   font: 15.5px/1.6 var(--sans);
   background: var(--back);
   color: var(--text);
+  -webkit-tap-highlight-color: transparent;
 }
 
 #inside {

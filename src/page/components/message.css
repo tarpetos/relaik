@@ -47,16 +47,16 @@ article.shown { background: color-mix(in oklab, var(--ground), var(--accent) 30%
 
 .facts .icon { inline-size: 15px; block-size: 15px; }
 
-.facts button:hover {
-  color: var(--mark);
-  background: color-mix(in oklab, var(--mark), transparent 86%);
-}
-
 .verdict.given { color: var(--waits); font-weight: 600; padding: 0 4px; }
 .verdict.no.given { color: var(--bad); }
 .verdict.given .icon { fill: color-mix(in oklab, currentColor, transparent 70%); }
 
-@media (hover: hover) {
+@media (pointer: fine) {
+  .facts button:hover {
+    color: var(--mark);
+    background: color-mix(in oklab, var(--mark), transparent 86%);
+  }
+
   .facts button:not(.given) { opacity: 0; }
   article:is(:hover, :focus-within) .facts button { opacity: 1; }
 }
@@ -98,9 +98,13 @@ article.shown { background: color-mix(in oklab, var(--ground), var(--accent) 30%
   text-decoration: none;
 }
 
-.file:hover { background: var(--line); }
 .file .icon { color: var(--soft); }
-.file:hover .icon:last-child { color: var(--mark); }
+
+@media (pointer: fine) {
+  .file:hover { background: var(--line); }
+  .file:hover .icon:last-child { color: var(--mark); }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   article { transition: background-color .3s; }
   article.arrives { animation: arrive .18s ease-out; }

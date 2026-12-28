@@ -22,13 +22,13 @@
 }
 
 #options .icon { inline-size: 16px; block-size: 16px; color: var(--soft); }
-#options button:hover, #options button:focus-visible { background: var(--tint); outline: none; }
+#options button:focus-visible { background: var(--tint); outline: none; }
 #options .bad, #options .bad .icon { color: var(--bad); }
 #options .stop { position: relative; padding-block: 3px; gap: 4px; }
 #options .stop ~ :not(.stop) { gap: 14px; }
 #options .stop span:not(.new) { flex: 1 1 0; padding: 4px 10px; border-radius: 10px; }
-#options .stop:is(:hover, :focus-visible) { background: none; }
-#options .stop:is(:hover, :focus-visible) span:not(.new) { background: var(--tint); }
+#options .stop:focus-visible { background: none; }
+#options .stop:focus-visible span:not(.new) { background: var(--tint); }
 
 #options .stop + .stop::before {
   content: "";
@@ -43,6 +43,12 @@
 
 #options .chosen { font-weight: 600; }
 #options .chosen .icon { color: var(--accent); }
+
+@media (pointer: fine) {
+  #options button:hover { background: var(--tint); }
+  #options .stop:hover { background: none; }
+  #options .stop:hover span:not(.new) { background: var(--tint); }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   #options:popover-open { animation: open .12s ease-out; }

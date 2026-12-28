@@ -118,7 +118,6 @@ aside .brand { block-size: 57px; flex: none; padding: 0 22px; }
     color: var(--soft);
   }
 
-  #fold:hover { color: var(--text); }
   #fold .icon { inline-size: 15px; block-size: 15px; stroke-width: 2.4; }
   .folded { inline-size: 76px; }
   .folded .brand { padding: 0; justify-content: center; font-size: 0; gap: 0; }
@@ -167,6 +166,10 @@ aside .brand { block-size: 57px; flex: none; padding: 0 22px; }
   .folded .foot { flex-direction: column; gap: 6px; padding: 0 0 14px; }
   .folded #self { flex: none; }
   .folded .tools { flex-direction: column; }
+}
+
+@media (pointer: fine) {
+  #fold:hover { color: var(--text); }
 }
 
 @media (width <= 720px) {
