@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - A blue border appeared around the messages after a key press.
+- After the page was opened about six times in one tab, it could not send anything any more.
 - The page was wider than a phone's screen while the connection was lost.
 - The side panel slid across the page when the width changed.
 - `Code` inside **bold** text was shown with its backticks.

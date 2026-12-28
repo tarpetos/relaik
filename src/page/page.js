@@ -1371,6 +1371,12 @@ $("viewer").onkeydown = event => {
 
 document.addEventListener("visibilitychange", wake);
 addEventListener("online", wake);
+addEventListener("pagehide", () => source?.close());
+addEventListener("pageshow", event => {
+  if (!event.persisted) return;
+  wasLost = true;
+  listen();
+});
 new ResizeObserver(stay).observe($("list"));
 new ResizeObserver(stay).observe($("thread"));
 $("fold").onclick = () => {
