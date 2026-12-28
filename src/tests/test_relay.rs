@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use tower::ServiceExt;
 
-pub const ADDRESS: &str = "127.0.0.1:7080";
+const ADDRESS: &str = "127.0.0.1:7080";
 pub const LARGEST_FILE: usize = 1 << 20;
 
 pub struct TestRelay {

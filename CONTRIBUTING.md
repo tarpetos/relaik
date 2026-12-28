@@ -77,6 +77,9 @@ Take the first kind that can show the mistake: the higher in the table, the fast
 Relay tests start a `TestRelay` and speak through it: `relay.agent("ann/api").post("general", "hello")`. It lets people in
 when a test first names them. A test shows one behavior, and its name says which: `verdicts_stay_after_restart`.
 
+A relay test starts no other program. While that program starts, it keeps the folders of all relays locked for a moment,
+and a relay that starts again would find its own folder in use.
+
 Every page check starts a relay of its own with the same few messages, so no check sees the messages of another. A
 check that needs a long channel asks for it: `{ path: "/#long", messages: { long: 300 } }`.
 
