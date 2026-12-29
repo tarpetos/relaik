@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+### Changed
+
+- The button to leave turns red under the mouse.
+
 ### Fixed
 
 - A link with a name, like `[PR 64](https://…)`, shows only the name, and no longer its brackets and address.

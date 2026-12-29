@@ -16,6 +16,8 @@ const CODES = {
 };
 const CONTROL = 2;
 const NARROWEST_COMPUTER = 500;
+const WITH_MOUSE =
+  "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2";
 
 const OPEN_ROOMS = `(${() => {
   const rooms = [document];
@@ -69,6 +71,7 @@ export async function startBrowser() {
     "--remote-debugging-port=0",
     `--user-data-dir=${profile}`,
     "--no-first-run",
+    WITH_MOUSE,
   ];
   const browser = spawn(process.env.BROWSER_PROGRAM ?? "chromium", options, {
     stdio: ["ignore", "ignore", "pipe"],
@@ -195,6 +198,11 @@ export async function startBrowser() {
       throw new Error(`Never hit: ${selector}`);
     }
 
+    async function hover(selector) {
+      const [x, y] = await locate(selector);
+      await tell("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    }
+
     async function key(name, { withControl = false } = {}) {
       const event = {
         key: name,
@@ -248,6 +256,7 @@ export async function startBrowser() {
       run,
       until,
       click,
+      hover,
       key,
       resize,
       slowDown: (bytes) =>

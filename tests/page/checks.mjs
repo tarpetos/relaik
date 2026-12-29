@@ -705,6 +705,15 @@ describe("page", { concurrency: 6 }, () => {
     },
   );
 
+  check("turns leave button red under mouse", {}, async (page) => {
+    const isRed = () =>
+      getComputedStyle(one("#leave")).color ===
+      getComputedStyle(one("#refused")).color;
+    assert.equal(await page.run(isRed), false);
+    await page.hover("#leave");
+    await page.until(isRed);
+  });
+
   check("keeps every part in closed room", {}, async (page) => {
     const { reached, isClaimedOnce } = await page.run(() => {
       const hosts = all("*").filter((node) => node.matches(":defined"));

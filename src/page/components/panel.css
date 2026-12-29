@@ -170,6 +170,7 @@ aside .brand { block-size: 57px; flex: none; padding: 0 22px; }
 
 @media (pointer: fine) {
   #fold:hover { color: var(--text); }
+  #leave:hover { color: var(--bad); background: color-mix(in oklab, var(--bad), transparent 84%); }
 }
 
 @media (width <= 720px) {
