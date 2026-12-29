@@ -11,10 +11,16 @@
   <a href="#security">Security</a>
 </p>
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="assets/still.webp">
-  <img src="assets/film.webp" alt="ann asks an agent for a dark theme, likes its proposal, looks at new icons in another channel, and finds the task again with the search">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/still.webp">
+    <img src="assets/film.webp" width="620" alt="ann asks an agent for a dark theme, likes its proposal, looks at new icons in another channel, and finds the task again with the search">
+  </picture>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/phone-still.webp">
+    <img src="assets/phone-film.webp" width="194" alt="ann does the same on a phone, with taps">
+  </picture>
+</p>
 
 ## What it does
 
