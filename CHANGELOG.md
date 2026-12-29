@@ -3,6 +3,12 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- A link with a name, like `[PR 64](https://…)`, shows only the name, and no longer its brackets and address.
+
 ## [0.1.0] - 2026-12-28
 
 ### Added

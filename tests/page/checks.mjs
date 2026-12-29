@@ -1212,6 +1212,44 @@ describe("page", { concurrency: 6 }, () => {
     },
   );
 
+  check(
+    "shows links by their names",
+    { path: "/#design" },
+    async (page, relay) => {
+      const text =
+        '[PR **64**](https://a.org/pull/64): [[x] y](https://b.org/a_(b)), ![plan](https://c.org/plan.png "Plan") and [local](src/main.rs)';
+      const shown = "PR 64: [x] y, plan and [local](src/main.rs)";
+      const { id } = await relay.post("bob", "design", text);
+      await relay.post("bob", "design", "Merged.", id);
+      await holds(page, "#messages", "Merged.");
+      const links = await page.run(() =>
+        all(".words a").map((link) => [link.textContent, link.href]),
+      );
+      assert.deepEqual(links, [
+        ["PR 64", "https://a.org/pull/64"],
+        ["[x] y", "https://b.org/a_(b)"],
+        ["plan", "https://c.org/plan.png"],
+      ]);
+      await holds(page, ".words:has(a)", shown);
+      await holds(page, ".strip .said", shown);
+      assert.equal(await page.run(() => all(".strip a").length), 0);
+      await page.click("#find");
+      await page.type("pull/64");
+      await holds(page, ".result p", shown);
+    },
+  );
+
+  check("keeps link as typed in draft", {}, async (page) => {
+    const text = "see [PR 64](https://a.org/pull/64)";
+    await page.click("#draft");
+    await page.type(text);
+    await page.until(
+      (text) =>
+        one("#draft").value === text && one("#trace").textContent === text,
+      text,
+    );
+  });
+
   check("draws tables without outer lines", {}, async (page, relay) => {
     const texts = [
       "Columns: part | side | FPS\n\n**new land**\nfort|old|23/34\nfort|new|33/36",
