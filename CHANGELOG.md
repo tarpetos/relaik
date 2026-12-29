@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - A link with a name, like `[PR 64](https://…)`, shows only the name, and no longer its brackets and address.
+- Words between single asterisks, like `*this*`, are italic, and no longer show the asterisks.
 
 ## [0.1.0] - 2026-12-28
 

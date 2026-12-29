@@ -8,16 +8,21 @@ const COPIED = 1600;
 const CODE = /`(?<code>[^`\n]+)`/;
 const NAMED_LINK =
   /!?\[(?<label>(?:[^[\]\n]|\[[^[\]\n]*\])+)\]\((?<target>https?:\/\/(?:[^\s<>"'`()]|\([^\s<>"'`()]*\))+)(?:\s+"[^"\n]*")?\)/;
-const BOLD = /\*\*(?<bold>[^*\n]+)\*\*/;
+const BOLD =
+  /\*\*(?<bold>[^*\n]+|(?:`[^`\n]+`|[^*`\n]|\*(?![\s.,;:)/])[^*\n]+(?<![\s(/])\*)+)\*\*/;
+const ITALIC =
+  /(?<=^|[\s(|“‘«—–])\*(?![\s.,;:)/\]}>|_-])(?<italic>(?:`[^`\n]+`|[^*`\n]|\*\*[^*\n]+\*\*)+)(?<![\s(/])\*(?=$|[\s,;:!?)|"'”’»…—–]|\.(?!\w))/;
 const ADDRESS =
   /(?<address>https?:\/\/(?:[^\s<>"'`()]|\([^\s<>"'`()]*\))*(?:[^\s<>"'`.,;:!?()\]]|\([^\s<>"'`()]*\)))/;
 const NAME = /(?<![\w./-])@(?<name>[\w./-]*[\w-])/;
 const PHRASE = new RegExp(
-  [CODE, NAMED_LINK, BOLD, ADDRESS, NAME].map(({ source }) => source).join("|"),
+  [CODE, NAMED_LINK, BOLD, ITALIC, ADDRESS, NAME]
+    .map(({ source }) => source)
+    .join("|"),
   "g",
 );
-const NAMED_LINKS = new RegExp(NAMED_LINK, "g");
 const CODE_BLOCK = /```([^\n`]*)\n([\s\S]*?)```/;
+const FENCED_CODE = /```[^\n`]*\n([\s\S]*?)(?:```|$)/;
 const QUOTE = /^\s*> ?/;
 const QUOTES = /^\s*(?:> ?)+/gm;
 const ITEM = /^(\s*)([-*•]|\d{1,3}[.)])\s+(.+)/;
@@ -36,7 +41,15 @@ function linkTo(address, ...words) {
 
 function drawMatch(match, detail) {
   const [whole] = match;
-  const { code, label: words, target, bold, address, name } = match.groups;
+  const {
+    code,
+    label: words,
+    target,
+    bold,
+    italic,
+    address,
+    name,
+  } = match.groups;
   if (code) return make("code", detail === "exact" ? whole : code);
   if (words && detail === "exact") return whole;
   if (words && detail === "brief")
@@ -45,6 +58,9 @@ function drawMatch(match, detail) {
   if (bold && detail === "exact")
     return make("span", "**", ...phrase(bold, detail), "**");
   if (bold) return make("strong", ...phrase(bold, detail));
+  if (italic && detail === "exact")
+    return make("span", "*", ...phrase(italic, detail), "*");
+  if (italic) return make("em", ...phrase(italic, detail));
   if (address && detail === "full") return linkTo(address, address);
   if (name && isKnown(name)) return make("span.at", whole);
   return whole;
@@ -236,9 +252,7 @@ export function drawBrief({ text, files, images }) {
   const start = text.slice(0, 2000);
   const own =
     start.replace(/^\s*>.*$/gm, "").trim() || start.replace(QUOTES, "");
-  const parts = own
-    .slice(0, LONGEST_BRIEF)
-    .split(/```[^\n`]*\n([\s\S]*?)(?:```|$)/);
+  const parts = own.slice(0, LONGEST_BRIEF).split(FENCED_CODE);
   return parts.flatMap((part, index) => {
     if (index % 2)
       return [" ", make("code", part.trim().replace(/\s+/g, " ")), " "];
@@ -247,13 +261,16 @@ export function drawBrief({ text, files, images }) {
   });
 }
 
+function plainProse(text) {
+  const prose = text.replace(/^\s*#{1,4}\s+/gm, "");
+  return make("p", ...phrase(prose, "brief")).textContent;
+}
+
 export function plainOf(text) {
   return text
-    .replace(/```[^\n`]*(?:\n|$)/g, " ")
-    .replace(NAMED_LINKS, "$<label>")
-    .replace(/`([^`\n]+)`/g, "$1")
-    .replace(/\*\*([^*\n]+)\*\*/g, "$1")
     .replace(QUOTES, "")
-    .replace(/^\s*#{1,4}\s+/gm, "")
+    .split(FENCED_CODE)
+    .map((part, index) => (index % 2 ? part : plainProse(part)))
+    .join(" ")
     .replace(/\s+/g, " ");
 }

@@ -1248,8 +1248,63 @@ describe("page", { concurrency: 6 }, () => {
     },
   );
 
-  check("keeps link as typed in draft", {}, async (page) => {
-    const text = "see [PR 64](https://a.org/pull/64)";
+  check("shows italic words", { path: "/#design" }, async (page, relay) => {
+    const text =
+      "Forces *NVIDIA's files* open, **not *ours* or `*.rs`**, ***ever***, (*see `*.js` and **this***).";
+    const shown =
+      "Forces NVIDIA's files open, not ours or *.rs, ever, (see *.js and this).";
+    const { id } = await relay.post("bob", "design", text);
+    await relay.post("bob", "design", "Merged.", id);
+    await holds(page, "#messages", "Merged.");
+    const drawn = await page.run(() => {
+      const textsOf = (selector) =>
+        all(`.words ${selector}`).map((node) => node.textContent);
+      return {
+        italic: textsOf("em"),
+        bold: textsOf("strong"),
+        style: getComputedStyle(one(".words em")).fontStyle,
+      };
+    });
+    assert.deepEqual(drawn, {
+      italic: ["NVIDIA's files", "ours", "ever", "see *.js and this"],
+      bold: ["not ours or *.rs", "ever", "this"],
+      style: "italic",
+    });
+    await holds(page, ".words:has(em)", shown);
+    await holds(page, ".strip .said", shown);
+    await page.click("#find");
+    await page.type("NVIDIA");
+    await holds(page, ".result p", shown);
+  });
+
+  check(
+    "keeps asterisks that mark nothing",
+    { path: "/#design" },
+    async (page, relay) => {
+      const lines = [
+        "2*3*4, 2 * 3 * 4, (w+1)*(h+1)*(d+1), ширина*висота*глибина",
+        "*.js and *.ts, src/*, lib/*, *_test.go or test_*, *test*.js",
+        "src/**/*.js, lib/**/*.js, test/**/*.js",
+        "f(*args, **more), g(*args, **more), h(*args, **more), count(*)",
+        'data[*].id and items[*].name, {"Action": "*", "Resource": "*"}',
+        "^.*error.*$ and --exclude=*test* here",
+      ];
+      const code = "glob *foo* **bar**";
+      const text = `${lines.join("\n\n")}\n\n\`\`\`sh\n${code}\n\`\`\``;
+      await relay.post("bob", "design", text);
+      for (const line of [...lines, code])
+        await holds(page, "article:last-child .words", line);
+      const marked = "article:last-child .words :is(em, strong)";
+      assert.equal(await page.run((marked) => all(marked).length, marked), 0);
+      await page.click("#find");
+      await page.type("ширина");
+      await holds(page, ".result p", [...lines, code].join(" "));
+    },
+  );
+
+  check("keeps marks as typed in draft", {}, async (page) => {
+    const text =
+      "see [PR 64](https://a.org/pull/64), *soft* and **hard *both***";
     await page.click("#draft");
     await page.type(text);
     await page.until(
